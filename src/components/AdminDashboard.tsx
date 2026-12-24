@@ -56,6 +56,8 @@ interface AdminDashboardProps {
   onRecordRestock: (id: string, entry: RestockEntry) => void;
   onDeleteInventory: (id: string) => void;
   onAddExpense: (expense: Omit<ExpenseItem, 'id'>) => void;
+  onUpdateExpense: (id: string, updated: Partial<ExpenseItem>) => void;
+  onDeleteExpense: (id: string) => void;
 }
 
 type AdminTab = 'overview' | 'bookings' | 'inventory' | 'finance' | 'cms' | 'profile';
@@ -81,6 +83,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onRecordRestock,
   onDeleteInventory,
   onAddExpense,
+  onUpdateExpense,
+  onDeleteExpense,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [bookingSearch, setBookingSearch] = useState('');
@@ -95,6 +99,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [expModalOpen, setExpModalOpen] = useState(false);
   const [bkModalOpen, setBkModalOpen] = useState(false);
   const [editingBkId, setEditingBkId] = useState<string | null>(null);
+  const [editingExpId, setEditingExpId] = useState<string | null>(null);
 
   const [newInv, setNewInv] = useState({
     name: '',
@@ -1212,21 +1217,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <>
             <div className="kpi-grid-3">
               <div className="kpi-card">
-                <div className="kpi-label">Pemasukan Booking (Des)</div>
-                <div className="kpi-value">{formatIDR(24800000)}</div>
-                <div className="kpi-hint">+26.5% dibanding bulan lalu</div>
+                <div className="kpi-label">Pemasukan Masuk (Live)</div>
+                <div className="kpi-value">{formatIDR(totalDpCollected)}</div>
+                <div className="kpi-hint">
+                  Dari total booking {formatIDR(totalRevenue)} ({bookings.length} jadwal)
+                </div>
               </div>
               <div className="kpi-card">
                 <div className="kpi-label">Pengeluaran Tercatat</div>
                 <div className="kpi-value">{formatIDR(totalExpenses)}</div>
-                <div className="kpi-hint">{expenses.length} transaksi operasional</div>
+                <div className="kpi-hint">{expenses.length} transaksi & restock</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">Estimasi Laba Bersih</div>
-                <div className="kpi-value" style={{ color: 'var(--status-ok)' }}>
-                  {formatIDR(24800000 - totalExpenses)}
+                <div className="kpi-label">Laba Bersih (Kas)</div>
+                <div
+                  className="kpi-value"
+                  style={{
+                    color:
+                      totalDpCollected - totalExpenses >= 0
+                        ? 'var(--status-ok)'
+                        : 'var(--status-danger)',
+                  }}
+                >
+                  {formatIDR(totalDpCollected - totalExpenses)}
                 </div>
-                <div className="kpi-hint">Margin sehat di atas 75%</div>
+                <div className="kpi-hint">
+                  Sisa piutang booking {formatIDR(Math.max(0, totalRevenue - totalDpCollected))}
+                </div>
               </div>
             </div>
 
@@ -1279,6 +1296,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <th>Kategori</th>
                       <th>Deskripsi</th>
                       <th>Nominal</th>
+                      <th style={{ width: 64, textAlign: 'right' }}>Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1292,6 +1310,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <td style={{ fontWeight: 600, color: 'var(--status-danger)' }}>
                           − {formatIDR(exp.amount)}
                         </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div className="action-menu-wrap">
+                            <button
+                              type="button"
+                              className={`action-trigger ${openMenuId === exp.id ? 'open' : ''}`}
+                              onClick={() =>
+                                setOpenMenuId(openMenuId === exp.id ? null : exp.id)
+                              }
+                              aria-label="Menu aksi pengeluaran"
+                            >
+                              <MoreVertical size={16} />
+                            </button>
+                            {openMenuId === exp.id && (
+                              <div className="action-popover">
+                                <button
+                                  type="button"
+                                  className="action-popover-item"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    setEditingExpId(exp.id);
+                                    setNewExp({
+                                      date: exp.date,
+                                      category: exp.category,
+                                      description: exp.description,
+                                      amount: exp.amount,
+                                    });
+                                    setExpModalOpen(true);
+                                  }}
+                                >
+                                  <Pencil size={14} /> Edit Pengeluaran
+                                </button>
+                                <button
+                                  type="button"
+                                  className="action-popover-item danger"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    if (
+                                      window.confirm(
+                                        `Hapus pengeluaran "${exp.description}"?`
+                                      )
+                                    ) {
+                                      onDeleteExpense(exp.id);
+                                    }
+                                  }}
+                                >
+                                  <Trash2 size={14} /> Hapus Pengeluaran
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -1301,10 +1370,62 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* Mobile Expense Cards */}
               <div className="mobile-exp-list">
                 {expenses.map((exp) => (
-                  <div key={exp.id} className="alert-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+                  <div key={exp.id} className="alert-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{exp.date}</span>
-                      <span className="badge badge-neutral">{exp.category}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{exp.date}</span>
+                        <span className="badge badge-neutral">{exp.category}</span>
+                      </div>
+                      <div className="action-menu-wrap">
+                        <button
+                          type="button"
+                          className={`action-trigger ${openMenuId === exp.id ? 'open' : ''}`}
+                          style={{ width: 30, height: 30 }}
+                          onClick={() =>
+                            setOpenMenuId(openMenuId === exp.id ? null : exp.id)
+                          }
+                          aria-label="Menu aksi pengeluaran"
+                        >
+                          <MoreVertical size={15} />
+                        </button>
+                        {openMenuId === exp.id && (
+                          <div className="action-popover">
+                            <button
+                              type="button"
+                              className="action-popover-item"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                setEditingExpId(exp.id);
+                                setNewExp({
+                                  date: exp.date,
+                                  category: exp.category,
+                                  description: exp.description,
+                                  amount: exp.amount,
+                                });
+                                setExpModalOpen(true);
+                              }}
+                            >
+                              <Pencil size={14} /> Edit Pengeluaran
+                            </button>
+                            <button
+                              type="button"
+                              className="action-popover-item danger"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                if (
+                                  window.confirm(
+                                    `Hapus pengeluaran "${exp.description}"?`
+                                  )
+                                ) {
+                                  onDeleteExpense(exp.id);
+                                }
+                              }}
+                            >
+                              <Trash2 size={14} /> Hapus Pengeluaran
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
                       <span style={{ fontSize: '0.84rem', color: 'var(--text-primary)', flex: 1, minWidth: 0 }}>
@@ -1842,12 +1963,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Modal: Add Expense */}
+      {/* Modal: Add / Edit Expense */}
       {expModalOpen && (
         <div className="modal-backdrop" onClick={() => setExpModalOpen(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="modal-title">Catat Pengeluaran</h3>
+              <h3 className="modal-title">
+                {editingExpId ? 'Edit Pengeluaran' : 'Catat Pengeluaran'}
+              </h3>
               <button type="button" onClick={() => setExpModalOpen(false)}>
                 <X size={20} />
               </button>
@@ -1856,7 +1979,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  onAddExpense(newExp);
+                  if (editingExpId) {
+                    onUpdateExpense(editingExpId, newExp);
+                    setEditingExpId(null);
+                  } else {
+                    onAddExpense(newExp);
+                  }
                   setExpModalOpen(false);
                 }}
               >

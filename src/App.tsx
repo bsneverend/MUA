@@ -288,6 +288,20 @@ export function App() {
       prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
     );
     updateDoc(doc(db, 'inventory', id), patch).catch(() => {});
+
+    // Auto-connect restock to Laporan Keuangan (Expenses)
+    const expId = `EXP-${Date.now().toString().slice(-6)}`;
+    const autoExpense: ExpenseItem = {
+      id: expId,
+      date: entry.date,
+      category: 'Restock Kosmetik',
+      description: `Restock ${target.brand} ${target.name} (+${entry.qty} ${target.unit})${
+        entry.note ? ` · ${entry.note}` : ''
+      }`,
+      amount: entry.qty * entry.unitPrice,
+    };
+    setExpenses((prev) => [autoExpense, ...prev]);
+    setDoc(doc(db, 'expenses', expId), autoExpense).catch(() => {});
   };
 
   const handleAddExpense = (expense: Omit<ExpenseItem, 'id'>) => {
@@ -295,6 +309,18 @@ export function App() {
     const newItem: ExpenseItem = { ...expense, id: nextId };
     setExpenses((prev) => [newItem, ...prev]);
     setDoc(doc(db, 'expenses', nextId), newItem).catch(() => {});
+  };
+
+  const handleUpdateExpense = (id: string, updated: Partial<ExpenseItem>) => {
+    setExpenses((prev) =>
+      prev.map((e) => (e.id === id ? { ...e, ...updated } : e))
+    );
+    updateDoc(doc(db, 'expenses', id), updated).catch(() => {});
+  };
+
+  const handleDeleteExpense = (id: string) => {
+    setExpenses((prev) => prev.filter((e) => e.id !== id));
+    deleteDoc(doc(db, 'expenses', id)).catch(() => {});
   };
 
   if (view === 'admin') {
@@ -426,6 +452,8 @@ export function App() {
         onRecordRestock={handleRecordRestock}
         onDeleteInventory={handleDeleteInventory}
         onAddExpense={handleAddExpense}
+        onUpdateExpense={handleUpdateExpense}
+        onDeleteExpense={handleDeleteExpense}
       />
     );
   }
