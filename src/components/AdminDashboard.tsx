@@ -47,6 +47,8 @@ interface AdminDashboardProps {
   onUpdateBookingStatus: (id: string, status: BookingItem['status']) => void;
   onToggleReminder: (id: string) => void;
   onAddBooking: (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => void;
+  onUpdateBooking: (id: string, updated: Partial<BookingItem>) => void;
+  onDeleteBooking: (id: string) => void;
   onAdjustStock: (id: string, delta: number) => void;
   onAddInventory: (item: Omit<InventoryItem, 'id'>) => void;
   onUpdateInventory: (id: string, updated: Partial<InventoryItem>) => void;
@@ -70,6 +72,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onUpdateBookingStatus,
   onToggleReminder,
   onAddBooking,
+  onUpdateBooking,
+  onDeleteBooking,
   onAdjustStock,
   onAddInventory,
   onUpdateInventory,
@@ -89,6 +93,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [expModalOpen, setExpModalOpen] = useState(false);
   const [bkModalOpen, setBkModalOpen] = useState(false);
+  const [editingBkId, setEditingBkId] = useState<string | null>(null);
 
   const [newInv, setNewInv] = useState({
     name: '',
@@ -592,6 +597,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <th>Total / DP</th>
                     <th>Status Pembayaran</th>
                     <th>Pengingat H-1</th>
+                    <th style={{ width: 64, textAlign: 'right' }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -650,6 +656,63 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         >
                           {b.reminderSent ? 'Sudah Diingatkan' : 'Tandai Terkirim'}
                         </button>
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <div className="action-menu-wrap">
+                          <button
+                            type="button"
+                            className={`action-trigger ${openMenuId === b.id ? 'open' : ''}`}
+                            onClick={() =>
+                              setOpenMenuId(openMenuId === b.id ? null : b.id)
+                            }
+                            aria-label="Menu aksi booking"
+                          >
+                            <MoreVertical size={16} />
+                          </button>
+                          {openMenuId === b.id && (
+                            <div className="action-popover">
+                              <button
+                                type="button"
+                                className="action-popover-item"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  setEditingBkId(b.id);
+                                  setNewBk({
+                                    clientName: b.clientName,
+                                    phone: b.phone,
+                                    eventDate: b.eventDate,
+                                    eventTime: b.eventTime,
+                                    service: b.service,
+                                    location: b.location,
+                                    totalPrice: b.totalPrice,
+                                    dpPaid: b.dpPaid,
+                                    status: b.status,
+                                    lookNotes: b.lookNotes,
+                                  });
+                                  setBkModalOpen(true);
+                                }}
+                              >
+                                <Pencil size={14} /> Edit Booking
+                              </button>
+                              <button
+                                type="button"
+                                className="action-popover-item danger"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  if (
+                                    window.confirm(
+                                      `Hapus jadwal booking "${b.clientName}"?`
+                                    )
+                                  ) {
+                                    onDeleteBooking(b.id);
+                                  }
+                                }}
+                              >
+                                <Trash2 size={14} /> Hapus Booking
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1568,12 +1631,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Modal: Add Booking */}
+      {/* Modal: Add / Edit Booking */}
       {bkModalOpen && (
         <div className="modal-backdrop" onClick={() => setBkModalOpen(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="modal-title">Tambah Booking Manual</h3>
+              <h3 className="modal-title">
+                {editingBkId ? 'Edit Jadwal Booking' : 'Tambah Booking Manual'}
+              </h3>
               <button type="button" onClick={() => setBkModalOpen(false)}>
                 <X size={20} />
               </button>
@@ -1582,7 +1647,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  onAddBooking(newBk);
+                  if (editingBkId) {
+                    onUpdateBooking(editingBkId, newBk);
+                    setEditingBkId(null);
+                  } else {
+                    onAddBooking(newBk);
+                  }
                   setBkModalOpen(false);
                 }}
               >
@@ -1656,8 +1726,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                 </div>
+                <div className="form-group">
+                  <label className="form-label">Catatan Makeup / Referensi Look</label>
+                  <textarea
+                    className="form-textarea"
+                    rows={2}
+                    value={newBk.lookNotes}
+                    onChange={(e) => setNewBk({ ...newBk, lookNotes: e.target.value })}
+                  />
+                </div>
                 <button type="submit" className="btn-primary" style={{ width: '100%' }}>
-                  Simpan Jadwal Booking
+                  {editingBkId ? 'Simpan Perubahan Booking' : 'Simpan Jadwal Booking'}
                 </button>
               </form>
             </div>

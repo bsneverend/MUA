@@ -197,6 +197,18 @@ export function App() {
     updateDoc(doc(db, 'bookings', id), { reminderSent: nextVal }).catch(() => {});
   };
 
+  const handleUpdateBooking = (id: string, updated: Partial<BookingItem>) => {
+    setBookings((prev) =>
+      prev.map((b) => (b.id === id ? { ...b, ...updated } : b))
+    );
+    updateDoc(doc(db, 'bookings', id), updated).catch(() => {});
+  };
+
+  const handleDeleteBooking = (id: string) => {
+    setBookings((prev) => prev.filter((b) => b.id !== id));
+    deleteDoc(doc(db, 'bookings', id)).catch(() => {});
+  };
+
   const handleAdjustStock = (id: string, delta: number) => {
     const target = inventory.find((i) => i.id === id);
     if (!target) return;
@@ -382,6 +394,8 @@ export function App() {
         onUpdateBookingStatus={handleUpdateBookingStatus}
         onToggleReminder={handleToggleReminder}
         onAddBooking={handleAddBooking}
+        onUpdateBooking={handleUpdateBooking}
+        onDeleteBooking={handleDeleteBooking}
         onAdjustStock={handleAdjustStock}
         onAddInventory={handleAddInventory}
         onUpdateInventory={handleUpdateInventory}
