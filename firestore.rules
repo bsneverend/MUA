@@ -1,0 +1,30 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    match /siteContent/{docId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    match /bookings/{bookingId} {
+      allow get, list, create, update, delete: if isAuthenticated();
+    }
+
+    match /inventory/{itemId} {
+      allow get, list, create, update, delete: if isAuthenticated();
+    }
+
+    match /expenses/{expenseId} {
+      allow get, list, create, update, delete: if isAuthenticated();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
