@@ -259,7 +259,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="admin-shell">
-      {/* Sidebar */}
+      {/* Compact Mobile PWA Topbar */}
+      <header className="mobile-admin-topbar">
+        <div className="brand-name" style={{ fontSize: '0.96rem', color: '#f7f3ec', letterSpacing: '0.06em' }}>
+          {siteContent.brandName}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button
+            type="button"
+            onClick={onBackToSite}
+            aria-label="Website Publik"
+            style={{ color: '#e4c99b', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.72rem' }}
+          >
+            <ArrowLeft size={15} /> Web
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            aria-label="Keluar"
+            style={{ color: 'rgba(247,243,236,0.72)', display: 'inline-flex', alignItems: 'center' }}
+          >
+            <LogOut size={16} />
+          </button>
+        </div>
+      </header>
+
+      {/* Sidebar (Desktop) */}
       <aside className="admin-sidebar">
         <div className="sidebar-brand">
           <div className="brand-name" style={{ fontSize: '1.05rem', color: '#f7f3ec', letterSpacing: '0.06em' }}>
@@ -587,7 +612,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 />
               </div>
             </div>
-            <div className="table-wrap">
+            <div className="desktop-only-table">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -718,6 +743,123 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Mobile / iPhone Booking Cards (Zero Horizontal Scroll) */}
+            <div className="mobile-bk-list">
+              {filteredBookings.map((b) => (
+                <div key={b.id} className="bk-card">
+                  <div className="bk-card-top">
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: 2 }}>
+                        {b.eventDate} · {b.eventTime} WIB · {b.id}
+                      </div>
+                      <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-primary)' }}>
+                        {b.clientName}
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                        {b.phone} · {b.location}
+                      </div>
+                    </div>
+
+                    <div className="action-menu-wrap">
+                      <button
+                        type="button"
+                        className={`action-trigger ${openMenuId === b.id ? 'open' : ''}`}
+                        onClick={() =>
+                          setOpenMenuId(openMenuId === b.id ? null : b.id)
+                        }
+                        aria-label="Menu aksi booking"
+                      >
+                        <MoreVertical size={17} />
+                      </button>
+                      {openMenuId === b.id && (
+                        <div className="action-popover">
+                          <button
+                            type="button"
+                            className="action-popover-item"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setEditingBkId(b.id);
+                              setNewBk({
+                                clientName: b.clientName,
+                                phone: b.phone,
+                                eventDate: b.eventDate,
+                                eventTime: b.eventTime,
+                                service: b.service,
+                                location: b.location,
+                                totalPrice: b.totalPrice,
+                                dpPaid: b.dpPaid,
+                                status: b.status,
+                                lookNotes: b.lookNotes,
+                              });
+                              setBkModalOpen(true);
+                            }}
+                          >
+                            <Pencil size={14} /> Edit Booking
+                          </button>
+                          <button
+                            type="button"
+                            className="action-popover-item danger"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              if (window.confirm(`Hapus jadwal booking "${b.clientName}"?`)) {
+                                onDeleteBooking(b.id);
+                              }
+                            }}
+                          >
+                            <Trash2 size={14} /> Hapus Booking
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="badge badge-gold">{b.service}</span>
+                    {b.lookNotes && (
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: 6 }}>
+                        {b.lookNotes}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+                    <div>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem', display: 'block' }}>Total</span>
+                      <strong>{formatIDR(b.totalPrice)}</strong>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem', display: 'block' }}>DP Masuk</span>
+                      <strong>{formatIDR(b.dpPaid)}</strong>
+                    </div>
+                  </div>
+
+                  <div className="bk-card-controls">
+                    <select
+                      className="form-select"
+                      style={{ padding: '6px 10px', fontSize: '0.76rem', width: 'auto', flex: 1 }}
+                      value={b.status}
+                      onChange={(e) =>
+                        onUpdateBookingStatus(b.id, e.target.value as BookingItem['status'])
+                      }
+                    >
+                      <option value="Menunggu DP">Menunggu DP</option>
+                      <option value="DP Diterima">DP Diterima</option>
+                      <option value="Lunas">Lunas</option>
+                      <option value="Selesai">Selesai</option>
+                    </select>
+                    <button
+                      type="button"
+                      className={`badge ${b.reminderSent ? 'badge-ok' : 'badge-neutral'}`}
+                      style={{ padding: '7px 11px' }}
+                      onClick={() => onToggleReminder(b.id)}
+                    >
+                      {b.reminderSent ? 'H-1 Terkirim' : 'Kirim H-1'}
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -1757,6 +1899,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         </div>
       )}
+      {/* Fixed Mobile PWA Bottom Icon Navigation */}
+      <nav className="mobile-bottom-nav" aria-label="Navigasi bawah mobile">
+        <button
+          type="button"
+          className={`mobile-tab-btn ${activeTab === 'overview' ? 'active' : ''}`}
+          onClick={() => setActiveTab('overview')}
+        >
+          <LayoutDashboard size={19} />
+          <span>Ringkasan</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-tab-btn ${activeTab === 'bookings' ? 'active' : ''}`}
+          onClick={() => setActiveTab('bookings')}
+        >
+          <Calendar size={19} />
+          <span>Booking</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-tab-btn ${activeTab === 'inventory' ? 'active' : ''}`}
+          onClick={() => setActiveTab('inventory')}
+        >
+          <Package size={19} />
+          {restockItems.length > 0 && (
+            <span className="mobile-tab-badge">{restockItems.length}</span>
+          )}
+          <span>Inventory</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-tab-btn ${activeTab === 'finance' ? 'active' : ''}`}
+          onClick={() => setActiveTab('finance')}
+        >
+          <Wallet size={19} />
+          <span>Keuangan</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-tab-btn ${activeTab === 'cms' ? 'active' : ''}`}
+          onClick={() => setActiveTab('cms')}
+        >
+          <FileEdit size={19} />
+          <span>CMS</span>
+        </button>
+      </nav>
     </div>
   );
 };
