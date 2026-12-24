@@ -1300,8 +1300,19 @@ img {
     width: 100%;
     max-width: 100vw;
   }
+  .public-site {
+    padding-top: calc(64px + env(safe-area-inset-top));
+  }
   .container {
     padding: 0 18px;
+  }
+  .site-nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding-top: env(safe-area-inset-top);
+    z-index: 60;
   }
   .site-nav-inner {
     height: 64px;
