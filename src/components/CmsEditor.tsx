@@ -1,0 +1,554 @@
+import React, { useState } from 'react';
+import { Check, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import type { SiteContent, PortfolioLook } from '../data/studioData';
+
+interface CmsEditorProps {
+  content: SiteContent;
+  onSave: (next: SiteContent) => void;
+  onReset: () => void;
+}
+
+type CmsSection = 'hero' | 'kit' | 'portfolio' | 'packages' | 'footer';
+
+export const CmsEditor: React.FC<CmsEditorProps> = ({
+  content,
+  onSave,
+  onReset,
+}) => {
+  const [section, setSection] = useState<CmsSection>('hero');
+  const [draft, setDraft] = useState<SiteContent>(content);
+  const [brandsText, setBrandsText] = useState(content.kitBrands.join(', '));
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const handleSaveAll = () => {
+    const updated: SiteContent = {
+      ...draft,
+      kitBrands: brandsText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    };
+    onSave(updated);
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 2600);
+  };
+
+  const handleUpdatePortfolio = (
+    idx: number,
+    patch: Partial<PortfolioLook>
+  ) => {
+    setDraft((prev) => ({
+      ...prev,
+      portfolio: prev.portfolio.map((item, i) =>
+        i === idx ? { ...item, ...patch } : item
+      ),
+    }));
+  };
+
+  const handleAddPortfolio = () => {
+    const newItem: PortfolioLook = {
+      id: `look-${Date.now()}`,
+      title: 'Look Baru',
+      category: 'Bridal',
+      image: '/images/look-soft-glam.jpg',
+      note: 'Deskripsi singkat tampilan makeup ini.',
+      productsUsed: 'Armani Luminous Silk · Charlotte Tilbury',
+    };
+    setDraft((prev) => ({ ...prev, portfolio: [...prev.portfolio, newItem] }));
+  };
+
+  const handleDeletePortfolio = (idx: number) => {
+    setDraft((prev) => ({
+      ...prev,
+      portfolio: prev.portfolio.filter((_, i) => i !== idx),
+    }));
+  };
+
+  return (
+    <div>
+      {/* Section Tabs & Save Bar */}
+      <div
+        className="panel"
+        style={{
+          padding: '16px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {(
+            [
+              ['hero', 'Header & Hero'],
+              ['kit', 'Pro-Kit & Narasi'],
+              ['portfolio', 'Foto Portofolio'],
+              ['packages', 'Paket & Harga'],
+              ['footer', 'Footer & Kontak'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`filter-btn ${section === id ? 'active' : ''}`}
+              onClick={() => setSection(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {savedNotice && (
+            <span className="badge badge-ok">
+              <Check size={13} /> Tersimpan & Live
+            </span>
+          )}
+          <button
+            type="button"
+            className="btn-outline btn-sm"
+            onClick={() => {
+              onReset();
+              setDraft(content);
+            }}
+            title="Kembalikan konten awal"
+          >
+            <RotateCcw size={14} /> Reset
+          </button>
+          <button type="button" className="btn-primary btn-sm" onClick={handleSaveAll}>
+            <Save size={14} /> Simpan Perubahan
+          </button>
+        </div>
+      </div>
+
+      {/* HERO & HEADER */}
+      {section === 'hero' && (
+        <div className="panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Header & Hero Utama</h2>
+          </div>
+          <div className="panel-body">
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Nama Brand (Header & Footer)</label>
+                <input
+                  className="form-input"
+                  value={draft.brandName}
+                  onChange={(e) => setDraft({ ...draft, brandName: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Sub-judul Brand</label>
+                <input
+                  className="form-input"
+                  value={draft.brandSub}
+                  onChange={(e) => setDraft({ ...draft, brandSub: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Eyebrow Lokasi / Tagline</label>
+                <input
+                  className="form-input"
+                  value={draft.heroEyebrow}
+                  onChange={(e) => setDraft({ ...draft, heroEyebrow: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">URL Foto Hero</label>
+                <input
+                  className="form-input"
+                  placeholder="/images/hero-bridal.jpg atau https://..."
+                  value={draft.heroImage}
+                  onChange={(e) => setDraft({ ...draft, heroImage: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Headline Awal</label>
+                <input
+                  className="form-input"
+                  value={draft.heroTitleStart}
+                  onChange={(e) => setDraft({ ...draft, heroTitleStart: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Kata Aksen (Miring Gold)</label>
+                <input
+                  className="form-input"
+                  value={draft.heroTitleAccent}
+                  onChange={(e) => setDraft({ ...draft, heroTitleAccent: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Headline Akhir</label>
+              <input
+                className="form-input"
+                value={draft.heroTitleEnd}
+                onChange={(e) => setDraft({ ...draft, heroTitleEnd: e.target.value })}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Deskripsi Hero</label>
+              <textarea
+                className="form-textarea"
+                rows={3}
+                value={draft.heroDesc}
+                onChange={(e) => setDraft({ ...draft, heroDesc: e.target.value })}
+              />
+            </div>
+
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Stat 1 (Angka / Label)</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    className="form-input"
+                    value={draft.heroStat1Value}
+                    onChange={(e) => setDraft({ ...draft, heroStat1Value: e.target.value })}
+                  />
+                  <input
+                    className="form-input"
+                    value={draft.heroStat1Label}
+                    onChange={(e) => setDraft({ ...draft, heroStat1Label: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Stat 2 (Angka / Label)</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    className="form-input"
+                    value={draft.heroStat2Value}
+                    onChange={(e) => setDraft({ ...draft, heroStat2Value: e.target.value })}
+                  />
+                  <input
+                    className="form-input"
+                    value={draft.heroStat2Label}
+                    onChange={(e) => setDraft({ ...draft, heroStat2Label: e.target.value })}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PRO-KIT & NARASI */}
+      {section === 'kit' && (
+        <div className="panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Bagian Pro-Kit & Narasi</h2>
+          </div>
+          <div className="panel-body">
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Eyebrow</label>
+                <input
+                  className="form-input"
+                  value={draft.kitEyebrow}
+                  onChange={(e) => setDraft({ ...draft, kitEyebrow: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">URL Foto Pro-Kit</label>
+                <input
+                  className="form-input"
+                  value={draft.kitImage}
+                  onChange={(e) => setDraft({ ...draft, kitImage: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Judul Bagian</label>
+              <input
+                className="form-input"
+                value={draft.kitTitle}
+                onChange={(e) => setDraft({ ...draft, kitTitle: e.target.value })}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Paragraf 1</label>
+              <textarea
+                className="form-textarea"
+                rows={3}
+                value={draft.kitDesc1}
+                onChange={(e) => setDraft({ ...draft, kitDesc1: e.target.value })}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Paragraf 2</label>
+              <textarea
+                className="form-textarea"
+                rows={2}
+                value={draft.kitDesc2}
+                onChange={(e) => setDraft({ ...draft, kitDesc2: e.target.value })}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Daftar Brand (pisahkan dengan koma)</label>
+              <input
+                className="form-input"
+                value={brandsText}
+                onChange={(e) => setBrandsText(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PORTFOLIO */}
+      {section === 'portfolio' && (
+        <div className="panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Foto & Narasi Portofolio ({draft.portfolio.length})</h2>
+            <button type="button" className="btn-outline btn-sm" onClick={handleAddPortfolio}>
+              <Plus size={14} /> Tambah Foto
+            </button>
+          </div>
+          <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {draft.portfolio.map((look, idx) => (
+              <div
+                key={look.id}
+                style={{
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: 16,
+                  background: 'var(--bg-ivory)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <strong style={{ fontSize: '0.9rem' }}>Foto #{idx + 1}: {look.title}</strong>
+                  <button
+                    type="button"
+                    className="badge badge-danger"
+                    onClick={() => handleDeletePortfolio(idx)}
+                  >
+                    <Trash2 size={12} /> Hapus
+                  </button>
+                </div>
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Judul Look</label>
+                    <input
+                      className="form-input"
+                      value={look.title}
+                      onChange={(e) => handleUpdatePortfolio(idx, { title: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Kategori</label>
+                    <select
+                      className="form-select"
+                      value={look.category}
+                      onChange={(e) =>
+                        handleUpdatePortfolio(idx, {
+                          category: e.target.value as PortfolioLook['category'],
+                        })
+                      }
+                    >
+                      <option value="Bridal">Bridal</option>
+                      <option value="Editorial">Editorial</option>
+                      <option value="Graduation">Graduation</option>
+                      <option value="Evening">Evening</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">URL Foto</label>
+                  <input
+                    className="form-input"
+                    value={look.image}
+                    onChange={(e) => handleUpdatePortfolio(idx, { image: e.target.value })}
+                  />
+                </div>
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Deskripsi Look</label>
+                    <input
+                      className="form-input"
+                      value={look.note}
+                      onChange={(e) => handleUpdatePortfolio(idx, { note: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Produk yang Digunakan</label>
+                    <input
+                      className="form-input"
+                      value={look.productsUsed}
+                      onChange={(e) => handleUpdatePortfolio(idx, { productsUsed: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* PACKAGES */}
+      {section === 'packages' && (
+        <div className="panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Paket Layanan & Harga</h2>
+          </div>
+          <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {draft.packages.map((pkg, idx) => (
+              <div
+                key={pkg.id}
+                style={{
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: 16,
+                  background: 'var(--bg-ivory)',
+                }}
+              >
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Nama Paket</label>
+                    <input
+                      className="form-input"
+                      value={pkg.name}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          packages: prev.packages.map((p, i) =>
+                            i === idx ? { ...p, name: e.target.value } : p
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Harga (IDR)</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      value={pkg.price}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          packages: prev.packages.map((p, i) =>
+                            i === idx ? { ...p, price: Number(e.target.value) } : p
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Label / Tag</label>
+                    <input
+                      className="form-input"
+                      value={pkg.tag}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          packages: prev.packages.map((p, i) =>
+                            i === idx ? { ...p, tag: e.target.value } : p
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Durasi</label>
+                    <input
+                      className="form-input"
+                      value={pkg.duration}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          packages: prev.packages.map((p, i) =>
+                            i === idx ? { ...p, duration: e.target.value } : p
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* FOOTER & KONTAK */}
+      {section === 'footer' && (
+        <div className="panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Footer & Informasi Kontak</h2>
+          </div>
+          <div className="panel-body">
+            <div className="form-group">
+              <label className="form-label">Deskripsi Singkat Footer</label>
+              <textarea
+                className="form-textarea"
+                rows={2}
+                value={draft.footerDesc}
+                onChange={(e) => setDraft({ ...draft, footerDesc: e.target.value })}
+              />
+            </div>
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Alamat Studio</label>
+                <input
+                  className="form-input"
+                  value={draft.footerAddress}
+                  onChange={(e) => setDraft({ ...draft, footerAddress: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Jam Operasional</label>
+                <input
+                  className="form-input"
+                  value={draft.footerHours}
+                  onChange={(e) => setDraft({ ...draft, footerHours: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Instagram Handle</label>
+                <input
+                  className="form-input"
+                  value={draft.footerInstagram}
+                  onChange={(e) => setDraft({ ...draft, footerInstagram: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Email Kontak</label>
+                <input
+                  className="form-input"
+                  value={draft.footerEmail}
+                  onChange={(e) => setDraft({ ...draft, footerEmail: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Teks Copyright</label>
+              <input
+                className="form-input"
+                value={draft.footerCopyright}
+                onChange={(e) => setDraft({ ...draft, footerCopyright: e.target.value })}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

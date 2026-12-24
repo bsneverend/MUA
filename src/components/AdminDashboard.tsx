@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   X,
   TrendingUp,
+  FileEdit,
+  LogOut,
 } from 'lucide-react';
 import {
   MONTHLY_STATS,
@@ -19,12 +21,19 @@ import {
   type BookingItem,
   type InventoryItem,
   type ExpenseItem,
+  type SiteContent,
 } from '../data/studioData';
+import { CmsEditor } from './CmsEditor';
 
 interface AdminDashboardProps {
   bookings: BookingItem[];
   inventory: InventoryItem[];
   expenses: ExpenseItem[];
+  siteContent: SiteContent;
+  userEmail?: string | null;
+  onLogout: () => void;
+  onSaveSiteContent: (next: SiteContent) => void;
+  onResetSiteContent: () => void;
   onBackToSite: () => void;
   onUpdateBookingStatus: (id: string, status: BookingItem['status']) => void;
   onToggleReminder: (id: string) => void;
@@ -34,12 +43,17 @@ interface AdminDashboardProps {
   onAddExpense: (expense: Omit<ExpenseItem, 'id'>) => void;
 }
 
-type AdminTab = 'overview' | 'bookings' | 'inventory' | 'finance';
+type AdminTab = 'overview' | 'bookings' | 'inventory' | 'finance' | 'cms';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   bookings,
   inventory,
   expenses,
+  siteContent,
+  userEmail,
+  onLogout,
+  onSaveSiteContent,
+  onResetSiteContent,
   onBackToSite,
   onUpdateBookingStatus,
   onToggleReminder,
@@ -165,7 +179,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <aside className="admin-sidebar">
         <div className="sidebar-brand">
           <div className="brand-name" style={{ fontSize: '1.05rem', color: '#f7f3ec', letterSpacing: '0.06em' }}>
-            Makeupartist.byagnayu
+            {siteContent.brandName}
           </div>
           <div className="brand-sub" style={{ color: 'rgba(247,243,236,0.45)' }}>
             Studio Management
@@ -219,19 +233,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               Keuangan
             </span>
           </button>
+
+          <button
+            type="button"
+            className={`sidebar-link ${activeTab === 'cms' ? 'active' : ''}`}
+            onClick={() => setActiveTab('cms')}
+          >
+            <span className="sidebar-link-left">
+              <FileEdit size={17} />
+              Konten Website
+            </span>
+          </button>
         </nav>
 
-        <button
-          type="button"
-          className="sidebar-link"
-          style={{ marginTop: 18, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 18 }}
-          onClick={onBackToSite}
-        >
-          <span className="sidebar-link-left">
-            <ArrowLeft size={16} />
-            Website Publik
-          </span>
-        </button>
+        <div style={{ marginTop: 18, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {userEmail && (
+            <div style={{ fontSize: '0.72rem', color: 'rgba(247,243,236,0.52)', padding: '0 14px 4px', wordBreak: 'break-all' }}>
+              {userEmail}
+            </div>
+          )}
+          <button type="button" className="sidebar-link" onClick={onBackToSite}>
+            <span className="sidebar-link-left">
+              <ArrowLeft size={16} />
+              Website Publik
+            </span>
+          </button>
+          <button type="button" className="sidebar-link" onClick={onLogout}>
+            <span className="sidebar-link-left">
+              <LogOut size={16} />
+              Keluar
+            </span>
+          </button>
+        </div>
       </aside>
 
       {/* Main Content */}
@@ -244,6 +277,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {activeTab === 'bookings' && 'Jadwal Booking & Klien'}
               {activeTab === 'inventory' && 'Inventory Alat & Produk'}
               {activeTab === 'finance' && 'Laporan Keuangan'}
+              {activeTab === 'cms' && 'Konten Website (CMS)'}
             </h1>
             <p className="admin-page-sub">
               {activeTab === 'overview' &&
@@ -254,6 +288,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 'Kontrol stok produk pro-kit, harga satuan, nilai aset, dan pengingat restock otomatis.'}
               {activeTab === 'finance' &&
                 'Rekap pemasukan booking, pengeluaran restock, dan laba bersih bulanan.'}
+              {activeTab === 'cms' &&
+                'Ubah foto, header, hero, narasi, paket harga, dan footer website secara langsung.'}
             </p>
           </div>
           <div className="toolbar">
@@ -759,6 +795,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
           </>
+        )}
+        {/* =====================================================
+            TAB: CMS (Content Management)
+           ===================================================== */}
+        {activeTab === 'cms' && (
+          <CmsEditor
+            content={siteContent}
+            onSave={onSaveSiteContent}
+            onReset={onResetSiteContent}
+          />
         )}
       </main>
 

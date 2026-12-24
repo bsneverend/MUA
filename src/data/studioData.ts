@@ -142,7 +142,46 @@ export const SERVICE_PACKAGES: ServicePackage[] = [
   },
 ];
 
-export const TESTIMONIALS = [
+export interface TestimonialItem {
+  id: string;
+  quote: string;
+  author: string;
+  event: string;
+}
+
+export interface SiteContent {
+  brandName: string;
+  brandSub: string;
+  heroEyebrow: string;
+  heroTitleStart: string;
+  heroTitleAccent: string;
+  heroTitleEnd: string;
+  heroDesc: string;
+  heroImage: string;
+  heroStat1Value: string;
+  heroStat1Label: string;
+  heroStat2Value: string;
+  heroStat2Label: string;
+  heroStat3Value: string;
+  heroStat3Label: string;
+  kitEyebrow: string;
+  kitTitle: string;
+  kitDesc1: string;
+  kitDesc2: string;
+  kitImage: string;
+  kitBrands: string[];
+  footerDesc: string;
+  footerAddress: string;
+  footerHours: string;
+  footerInstagram: string;
+  footerEmail: string;
+  footerCopyright: string;
+  portfolio: PortfolioLook[];
+  packages: ServicePackage[];
+  testimonials: TestimonialItem[];
+}
+
+export const TESTIMONIALS: TestimonialItem[] = [
   {
     id: 't1',
     quote:
@@ -165,6 +204,51 @@ export const TESTIMONIALS = [
     event: 'Engagement Client · Menteng',
   },
 ];
+
+export const DEFAULT_SITE_CONTENT: SiteContent = {
+  brandName: 'Makeupartist.byagnayu',
+  brandSub: 'Luxury Makeup Artistry',
+  heroEyebrow: 'Jakarta · Bali · Destination',
+  heroTitleStart: 'Keindahan abadi, ',
+  heroTitleAccent: 'disempurnakan',
+  heroTitleEnd: ' untuk hari teristimewa Anda.',
+  heroDesc:
+    'Sentuhan editorial yang menonjolkan karakter asli kulit Anda—luminous, tahan lama, dan dirancang dengan kurasi produk luxury kelas dunia.',
+  heroImage: '/images/hero-bridal.jpg',
+  heroStat1Value: '320+',
+  heroStat1Label: 'Bridal & Editorial',
+  heroStat2Value: '14 Jam',
+  heroStat2Label: 'Ketahanan Formula',
+  heroStat3Value: '100%',
+  heroStat3Label: 'High-End Pro Kit',
+  kitEyebrow: 'Standar Kelas Dunia',
+  kitTitle: 'Kulit yang tampak sehat, bukan riasan yang menutupi.',
+  kitDesc1:
+    'Mengadaptasi teknik skin-prep dari MUA editorial dunia seperti Lisa Eldridge dan Makeup by Mario, setiap sesi dimulai dari hidrasi presisi, sanitasi ketat, dan layering tipis agar hasil terlihat sempurna di mata maupun lensa kamera.',
+  kitDesc2:
+    'Seluruh stok produk, shade, dan kuas dipantau melalui sistem inventori studio kami untuk memastikan kesegaran dan higienitas maksimal.',
+  kitImage: '/images/luxury-kit.jpg',
+  kitBrands: [
+    'Giorgio Armani Beauty',
+    'Dior Backstage',
+    'Charlotte Tilbury',
+    'Makeup by Mario',
+    'Hourglass',
+    'Rare Beauty',
+    'Hakuhodo Japan',
+    'Embryolisse',
+  ],
+  footerDesc:
+    'Studio tata rias pengantin & editorial dengan pendekatan personal, higienis, dan berstandar luxury internasional.',
+  footerAddress: 'Jl. Kemang Raya No. 28, Jakarta Selatan',
+  footerHours: 'By Appointment Only · 05.00 – 21.00 WIB',
+  footerInstagram: '@makeupartist.byagnayu',
+  footerEmail: 'hello@makeupartistbyagnayu.id',
+  footerCopyright: '© 2026 Makeupartist.byagnayu. Seluruh hak cipta dilindungi.',
+  portfolio: PORTFOLIO_LOOKS,
+  packages: SERVICE_PACKAGES,
+  testimonials: TESTIMONIALS,
+};
 
 export const INITIAL_BOOKINGS: BookingItem[] = [
   {

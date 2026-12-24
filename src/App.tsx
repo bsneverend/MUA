@@ -6,22 +6,32 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import { Lock, ArrowLeft } from 'lucide-react';
+import { auth, db, googleProvider } from './firebase';
 import { PublicWebsite } from './components/PublicWebsite';
 import { AdminDashboard } from './components/AdminDashboard';
 import {
+  DEFAULT_SITE_CONTENT,
   INITIAL_BOOKINGS,
   INITIAL_EXPENSES,
   INITIAL_INVENTORY,
   type BookingItem,
   type ExpenseItem,
   type InventoryItem,
+  type SiteContent,
 } from './data/studioData';
 
 const STORAGE_KEYS = {
   bookings: 'makeupartist_byagnayu_bookings_v1',
   inventory: 'makeupartist_byagnayu_inventory_v1',
   expenses: 'makeupartist_byagnayu_expenses_v1',
+  siteContent: 'makeupartist_byagnayu_cms_v1',
 };
 
 function loadState<T>(key: string, fallback: T): T {
@@ -35,7 +45,13 @@ function loadState<T>(key: string, fallback: T): T {
 
 export function App() {
   const [view, setView] = useState<'public' | 'admin'>('public');
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
 
+  const [siteContent, setSiteContent] = useState<SiteContent>(() =>
+    loadState(STORAGE_KEYS.siteContent, DEFAULT_SITE_CONTENT)
+  );
   const [bookings, setBookings] = useState<BookingItem[]>(() =>
     loadState(STORAGE_KEYS.bookings, INITIAL_BOOKINGS)
   );
@@ -46,7 +62,19 @@ export function App() {
     loadState(STORAGE_KEYS.expenses, INITIAL_EXPENSES)
   );
 
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthLoading(false);
+    });
+    return () => unsub();
+  }, []);
+
   // Local backup cache
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.siteContent, JSON.stringify(siteContent));
+  }, [siteContent]);
+
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(bookings));
   }, [bookings]);
@@ -61,6 +89,16 @@ export function App() {
 
   // Real-time Firestore sync (gracefully falls back to local state if rules deny access)
   useEffect(() => {
+    const unsubContent = onSnapshot(
+      doc(db, 'siteContent', 'main'),
+      (snap) => {
+        if (snap.exists()) {
+          setSiteContent({ ...DEFAULT_SITE_CONTENT, ...(snap.data() as Partial<SiteContent>) });
+        }
+      },
+      () => {}
+    );
+
     const unsubBookings = onSnapshot(
       collection(db, 'bookings'),
       (snap) => {
@@ -95,11 +133,40 @@ export function App() {
     );
 
     return () => {
+      unsubContent();
       unsubBookings();
       unsubInventory();
       unsubExpenses();
     };
   }, []);
+
+  const handleGoogleSignIn = async () => {
+    setAuthError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal masuk dengan Google. Silakan coba lagi.'
+      );
+    }
+  };
+
+  const handleLogout = async () => {
+    await signOut(auth);
+    setView('public');
+  };
+
+  const handleSaveSiteContent = (next: SiteContent) => {
+    setSiteContent(next);
+    setDoc(doc(db, 'siteContent', 'main'), next).catch(() => {});
+  };
+
+  const handleResetSiteContent = () => {
+    setSiteContent(DEFAULT_SITE_CONTENT);
+    setDoc(doc(db, 'siteContent', 'main'), DEFAULT_SITE_CONTENT).catch(() => {});
+  };
 
   const handleAddBooking = (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => {
     const nextId = `BK-2026-${String(bookings.length + 18).padStart(3, '0')}`;
@@ -158,11 +225,122 @@ export function App() {
   };
 
   if (view === 'admin') {
+    if (authLoading) {
+      return (
+        <div
+          style={{
+            minHeight: '100vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'var(--bg-ivory)',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          Memeriksa sesi login...
+        </div>
+      );
+    }
+
+    if (!user) {
+      return (
+        <div
+          style={{
+            minHeight: '100vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'var(--bg-ivory)',
+            padding: 20,
+          }}
+        >
+          <div
+            className="panel"
+            style={{
+              maxWidth: 420,
+              width: '100%',
+              padding: '38px 32px',
+              textAlign: 'center',
+              boxShadow: 'var(--shadow-card)',
+            }}
+          >
+            <div
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: '50%',
+                background: 'var(--accent-gold-light)',
+                color: 'var(--accent-gold-dark)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 18,
+              }}
+            >
+              <Lock size={22} />
+            </div>
+            <h1 className="font-serif" style={{ fontSize: '2rem', marginBottom: 8 }}>
+              Studio Admin Login
+            </h1>
+            <p
+              style={{
+                fontSize: '0.88rem',
+                color: 'var(--text-secondary)',
+                marginBottom: 26,
+              }}
+            >
+              Masuk dengan akun Google untuk mengelola jadwal klien, inventory
+              pro-kit, keuangan, dan konten website{' '}
+              <strong>{siteContent.brandName}</strong>.
+            </p>
+
+            {authError && (
+              <div
+                style={{
+                  background: 'var(--status-danger-bg)',
+                  color: 'var(--status-danger)',
+                  fontSize: '0.8rem',
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  marginBottom: 16,
+                }}
+              >
+                {authError}
+              </div>
+            )}
+
+            <button
+              type="button"
+              id="btn-google-login"
+              className="btn-primary"
+              style={{ width: '100%', marginBottom: 12 }}
+              onClick={handleGoogleSignIn}
+            >
+              Masuk dengan Google
+            </button>
+            <button
+              type="button"
+              className="btn-outline btn-sm"
+              style={{ width: '100%' }}
+              onClick={() => setView('public')}
+            >
+              <ArrowLeft size={14} /> Kembali ke Website Publik
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <AdminDashboard
         bookings={bookings}
         inventory={inventory}
         expenses={expenses}
+        siteContent={siteContent}
+        userEmail={user.email}
+        onLogout={handleLogout}
+        onSaveSiteContent={handleSaveSiteContent}
+        onResetSiteContent={handleResetSiteContent}
         onBackToSite={() => {
           setView('public');
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -179,6 +357,7 @@ export function App() {
 
   return (
     <PublicWebsite
+      content={siteContent}
       onOpenAdmin={() => {
         setView('admin');
         window.scrollTo({ top: 0, behavior: 'smooth' });

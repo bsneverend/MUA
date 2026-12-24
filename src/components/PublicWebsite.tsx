@@ -10,14 +10,13 @@ import {
   LayoutDashboard,
 } from 'lucide-react';
 import {
-  PORTFOLIO_LOOKS,
-  SERVICE_PACKAGES,
-  TESTIMONIALS,
   formatIDR,
   type BookingItem,
+  type SiteContent,
 } from '../data/studioData';
 
 interface PublicWebsiteProps {
+  content: SiteContent;
   onOpenAdmin: () => void;
   onAddBooking: (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => void;
 }
@@ -25,6 +24,7 @@ interface PublicWebsiteProps {
 const CATEGORIES = ['Semua', 'Bridal', 'Editorial', 'Graduation', 'Evening'] as const;
 
 export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
+  content,
   onOpenAdmin,
   onAddBooking,
 }) => {
@@ -32,20 +32,22 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [bookingSubmitted, setBookingSubmitted] = useState(false);
 
+  const defaultPkg = content.packages[0]?.name || 'Signature Bridal';
+
   const [formData, setFormData] = useState({
     clientName: '',
     phone: '',
     eventDate: '2027-01-16',
     eventTime: '06:00',
-    service: SERVICE_PACKAGES[0].name,
+    service: defaultPkg,
     location: '',
     lookNotes: '',
   });
 
   const filteredLooks =
     activeCategory === 'Semua'
-      ? PORTFOLIO_LOOKS
-      : PORTFOLIO_LOOKS.filter((item) => item.category === activeCategory);
+      ? content.portfolio
+      : content.portfolio.filter((item) => item.category === activeCategory);
 
   const openBookingWithPackage = (pkgName: string) => {
     setFormData((prev) => ({ ...prev, service: pkgName }));
@@ -55,15 +57,16 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
 
   const handleSubmitBooking = (e: React.FormEvent) => {
     e.preventDefault();
-    const pkg = SERVICE_PACKAGES.find((p) => p.name === formData.service) || SERVICE_PACKAGES[0];
+    const pkg =
+      content.packages.find((p) => p.name === formData.service) || content.packages[0];
     onAddBooking({
       clientName: formData.clientName,
       phone: formData.phone,
       eventDate: formData.eventDate,
       eventTime: formData.eventTime,
-      service: pkg.name,
-      location: formData.location || 'Studio Atelier Kemang',
-      totalPrice: pkg.price,
+      service: pkg?.name || formData.service,
+      location: formData.location || content.footerAddress,
+      totalPrice: pkg?.price || 0,
       dpPaid: 0,
       status: 'Menunggu DP',
       lookNotes: formData.lookNotes || 'Konsultasi moodboard menyusul via WhatsApp.',
@@ -77,8 +80,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       <header className="site-nav">
         <div className="container site-nav-inner">
           <a href="#top" className="brand-mark">
-            <span className="brand-name">Makeupartist.byagnayu</span>
-            <span className="brand-sub">Luxury Makeup Artistry</span>
+            <span className="brand-name">{content.brandName}</span>
+            <span className="brand-sub">{content.brandSub}</span>
           </a>
 
           <nav className="nav-links" aria-label="Navigasi utama">
@@ -102,7 +105,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               type="button"
               id="btn-nav-reserve"
               className="btn-primary btn-sm"
-              onClick={() => openBookingWithPackage(SERVICE_PACKAGES[0].name)}
+              onClick={() => openBookingWithPackage(defaultPkg)}
             >
               Reservasi
             </button>
@@ -113,27 +116,26 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       {/* Hero */}
       <section id="top" className="hero">
         <img
-          src="/images/hero-bridal.jpg"
-          alt="Bridal makeup editorial Makeupartist.byagnayu"
+          src={content.heroImage}
+          alt={`Bridal makeup editorial ${content.brandName}`}
           className="hero-bg"
         />
         <div className="hero-overlay" />
         <div className="container">
           <div className="hero-content">
-            <span className="eyebrow">Jakarta · Bali · Destination</span>
+            <span className="eyebrow">{content.heroEyebrow}</span>
             <h1 className="hero-title">
-              Keindahan abadi, <em>disempurnakan</em> untuk hari teristimewa Anda.
+              {content.heroTitleStart}
+              <em>{content.heroTitleAccent}</em>
+              {content.heroTitleEnd}
             </h1>
-            <p className="hero-desc">
-              Sentuhan editorial yang menonjolkan karakter asli kulit Anda—luminous,
-              tahan lama, dan dirancang dengan kurasi produk luxury kelas dunia.
-            </p>
+            <p className="hero-desc">{content.heroDesc}</p>
             <div className="hero-cta-row">
               <button
                 type="button"
                 id="btn-hero-book"
                 className="btn-primary"
-                onClick={() => openBookingWithPackage(SERVICE_PACKAGES[0].name)}
+                onClick={() => openBookingWithPackage(defaultPkg)}
               >
                 Cek Jadwal & Reservasi
                 <ArrowRight size={15} />
@@ -145,16 +147,16 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
 
             <div className="hero-meta">
               <div>
-                <div className="hero-meta-value">320+</div>
-                <div className="hero-meta-label">Bridal & Editorial</div>
+                <div className="hero-meta-value">{content.heroStat1Value}</div>
+                <div className="hero-meta-label">{content.heroStat1Label}</div>
               </div>
               <div>
-                <div className="hero-meta-value">14 Jam</div>
-                <div className="hero-meta-label">Ketahanan Formula</div>
+                <div className="hero-meta-value">{content.heroStat2Value}</div>
+                <div className="hero-meta-label">{content.heroStat2Label}</div>
               </div>
               <div>
-                <div className="hero-meta-value">100%</div>
-                <div className="hero-meta-label">High-End Pro Kit</div>
+                <div className="hero-meta-value">{content.heroStat3Value}</div>
+                <div className="hero-meta-label">{content.heroStat3Label}</div>
               </div>
             </div>
           </div>
@@ -166,35 +168,21 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         <div className="container split-grid">
           <div className="split-image-wrap">
             <img
-              src="/images/luxury-kit.jpg"
-              alt="Kurasi peralatan dan produk makeup luxury Makeupartist.byagnayu"
+              src={content.kitImage}
+              alt={`Kurasi peralatan dan produk makeup luxury ${content.brandName}`}
             />
           </div>
           <div>
-            <span className="eyebrow">Standar Kelas Dunia</span>
+            <span className="eyebrow">{content.kitEyebrow}</span>
             <h2 className="section-title" style={{ marginBottom: 18 }}>
-              Kulit yang tampak sehat, bukan riasan yang menutupi.
+              {content.kitTitle}
             </h2>
             <p style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>
-              Mengadaptasi teknik skin-prep dari MUA editorial dunia seperti Lisa Eldridge
-              dan Makeup by Mario, setiap sesi dimulai dari hidrasi presisi, sanitasi
-              ketat, dan layering tipis agar hasil terlihat sempurna di mata maupun lensa kamera.
+              {content.kitDesc1}
             </p>
-            <p style={{ color: 'var(--text-secondary)' }}>
-              Seluruh stok produk, shade, dan kuas dipantau melalui sistem inventori
-              studio kami untuk memastikan kesegaran dan higienitas maksimal.
-            </p>
+            <p style={{ color: 'var(--text-secondary)' }}>{content.kitDesc2}</p>
             <div className="brand-pills">
-              {[
-                'Giorgio Armani Beauty',
-                'Dior Backstage',
-                'Charlotte Tilbury',
-                'Makeup by Mario',
-                'Hourglass',
-                'Rare Beauty',
-                'Hakuhodo Japan',
-                'Embryolisse',
-              ].map((brand) => (
+              {content.kitBrands.map((brand) => (
                 <span key={brand} className="brand-pill">
                   {brand}
                 </span>
@@ -269,7 +257,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           </div>
 
           <div className="packages-grid">
-            {SERVICE_PACKAGES.map((pkg) => (
+            {content.packages.map((pkg) => (
               <div
                 key={pkg.id}
                 className={`package-card ${pkg.featured ? 'featured' : ''}`}
@@ -311,7 +299,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           </div>
 
           <div className="testimonial-grid">
-            {TESTIMONIALS.map((item) => (
+            {content.testimonials.map((item) => (
               <div key={item.id} className="testimonial-card">
                 <p className="testimonial-quote">“{item.quote}”</p>
                 <div className="testimonial-author">{item.author}</div>
@@ -328,11 +316,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           <div className="footer-grid">
             <div>
               <div className="brand-name" style={{ color: '#f7f3ec', marginBottom: 8 }}>
-                Makeupartist.byagnayu
+                {content.brandName}
               </div>
               <p style={{ fontSize: '0.86rem', color: 'rgba(247,243,236,0.68)', maxWidth: 340 }}>
-                Studio tata rias pengantin & editorial dengan pendekatan personal, higienis,
-                dan berstandar luxury internasional.
+                {content.footerDesc}
               </p>
             </div>
             <div>
@@ -348,10 +335,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 Studio
               </div>
               <p style={{ fontSize: '0.85rem', color: 'rgba(247,243,236,0.75)', display: 'flex', gap: 8, marginBottom: 8 }}>
-                <MapPin size={15} /> Jl. Kemang Raya No. 28, Jakarta Selatan
+                <MapPin size={15} /> {content.footerAddress}
               </p>
               <p style={{ fontSize: '0.85rem', color: 'rgba(247,243,236,0.75)', display: 'flex', gap: 8 }}>
-                <Calendar size={15} /> By Appointment Only · 05.00 – 21.00 WIB
+                <Calendar size={15} /> {content.footerHours}
               </p>
             </div>
             <div>
@@ -367,15 +354,15 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 Kontak
               </div>
               <p style={{ fontSize: '0.85rem', color: 'rgba(247,243,236,0.75)', display: 'flex', gap: 8, marginBottom: 8 }}>
-                <Camera size={15} /> @makeupartist.byagnayu
+                <Camera size={15} /> {content.footerInstagram}
               </p>
               <p style={{ fontSize: '0.85rem', color: 'rgba(247,243,236,0.75)', display: 'flex', gap: 8 }}>
-                <Mail size={15} /> hello@makeupartistbyagnayu.id
+                <Mail size={15} /> {content.footerEmail}
               </p>
             </div>
           </div>
           <div className="footer-bottom">
-            <span>© 2026 Makeupartist.byagnayu. Seluruh hak cipta dilindungi.</span>
+            <span>{content.footerCopyright}</span>
             <button
               type="button"
               style={{ color: '#e4c99b', fontSize: '0.78rem' }}
@@ -481,7 +468,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                         setFormData({ ...formData, service: e.target.value })
                       }
                     >
-                      {SERVICE_PACKAGES.map((pkg) => (
+                      {content.packages.map((pkg) => (
                         <option key={pkg.id} value={pkg.name}>
                           {pkg.name} — {formatIDR(pkg.price)}
                         </option>
@@ -520,7 +507,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     <label className="form-label">Lokasi / Venue</label>
                     <input
                       className="form-input"
-                      placeholder="Hotel / Rumah / Studio Atelier Kemang"
+                      placeholder="Hotel / Rumah / Studio"
                       value={formData.location}
                       onChange={(e) =>
                         setFormData({ ...formData, location: e.target.value })
