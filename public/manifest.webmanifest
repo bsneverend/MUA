@@ -1,8 +1,9 @@
 {
-  "name": "Makeupartist.byagnayu",
-  "short_name": "Byagnayu MUA",
-  "description": "Website & Studio Admin dashboard untuk Makeupartist.byagnayu",
-  "start_url": "/",
+  "name": "Byagnayu Studio Admin",
+  "short_name": "Byagnayu Admin",
+  "description": "Dashboard & CMS Studio Admin untuk Makeupartist.byagnayu",
+  "start_url": "/admin",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#FAF7F2",
   "theme_color": "#1C1815",

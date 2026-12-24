@@ -44,8 +44,35 @@ function loadState<T>(key: string, fallback: T): T {
   }
 }
 
+function getInitialView(): 'public' | 'admin' {
+  if (typeof window === 'undefined') return 'public';
+  const path = window.location.pathname.toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (window.navigator as { standalone?: boolean }).standalone === true;
+  if (
+    path.startsWith('/admin') ||
+    path.startsWith('/studio') ||
+    params.get('mode') === 'admin' ||
+    isStandalone
+  ) {
+    return 'admin';
+  }
+  return 'public';
+}
+
 export function App() {
-  const [view, setView] = useState<'public' | 'admin'>('public');
+  const [view, setView] = useState<'public' | 'admin'>(getInitialView);
+
+  const navigateView = (next: 'public' | 'admin') => {
+    setView(next);
+    const targetPath = next === 'admin' ? '/admin' : '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.replaceState(null, '', targetPath);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -156,7 +183,7 @@ export function App() {
 
   const handleLogout = async () => {
     await signOut(auth);
-    setView('public');
+    navigateView('public');
   };
 
   const handleSaveSiteContent = (next: SiteContent) => {
@@ -368,7 +395,7 @@ export function App() {
               type="button"
               className="btn-outline btn-sm"
               style={{ width: '100%' }}
-              onClick={() => setView('public')}
+              onClick={() => navigateView('public')}
             >
               <ArrowLeft size={14} /> Kembali ke Website Publik
             </button>
@@ -387,10 +414,7 @@ export function App() {
         onLogout={handleLogout}
         onSaveSiteContent={handleSaveSiteContent}
         onResetSiteContent={handleResetSiteContent}
-        onBackToSite={() => {
-          setView('public');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onBackToSite={() => navigateView('public')}
         onUpdateBookingStatus={handleUpdateBookingStatus}
         onToggleReminder={handleToggleReminder}
         onAddBooking={handleAddBooking}
@@ -409,10 +433,7 @@ export function App() {
   return (
     <PublicWebsite
       content={siteContent}
-      onOpenAdmin={() => {
-        setView('admin');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }}
+      onOpenAdmin={() => navigateView('admin')}
       onAddBooking={handleAddBooking}
     />
   );
