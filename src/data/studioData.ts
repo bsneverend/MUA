@@ -32,20 +32,99 @@ export interface BookingItem {
   reminderSent: boolean;
 }
 
-export const DEFAULT_INVENTORY_CATEGORIES = [
-  'Complexion',
-  'Eyes',
-  'Lips',
-  'Skin Prep',
+export const BRAND_TIERS = [
+  'Luxury',
+  'High End',
+  'Premium',
+  'Mid Range',
+  'Drugstore',
+  'Budget / Mass Market',
+] as const;
+
+export const PRODUCT_TYPES = [
+  'Primer',
+  'Foundation',
+  'Skin Tint / BB / CC',
+  'Concealer',
+  'Color Corrector',
+  'Setting Powder',
+  'Pressed Powder',
+  'Blush (Cream / Liquid)',
+  'Blush (Powder)',
+  'Bronzer',
+  'Contour',
+  'Highlighter',
+  'Setting Spray',
+  'Eyeshadow Palette',
+  'Single Eyeshadow / Glitter',
+  'Eyeliner',
+  'Mascara',
+  'Brow Pencil / Pomade',
+  'Brow Gel',
+  'False Eyelashes',
+  'Lash Glue',
+  'Lipstick',
+  'Lip Gloss',
+  'Lip Liner',
+  'Lip Oil / Tint',
+  'Lip Balm',
+  'Skin Prep / Moisturizer',
+  'Serum / Face Mist',
+  'Makeup Remover',
   'Brushes & Tools',
-  'Hygiene',
-];
+  'Beauty Sponge / Puff',
+  'Hygiene / Brush Cleaner',
+  'Lainnya',
+] as const;
+
+export const WORLD_COUNTRIES = [
+  'Indonesia',
+  'Prancis (France)',
+  'Italia (Italy)',
+  'Amerika Serikat (USA)',
+  'Inggris (UK)',
+  'Jepang (Japan)',
+  'Korea Selatan (South Korea)',
+  'Jerman (Germany)',
+  'Australia',
+  'Kanada (Canada)',
+  'Spanyol (Spain)',
+  'Swiss (Switzerland)',
+  'Belanda (Netherlands)',
+  'Swedia (Sweden)',
+  'Polandia (Poland)',
+  'China',
+  'Taiwan',
+  'Thailand',
+  'Malaysia',
+  'Singapura',
+  'Filipina',
+  'Vietnam',
+  'India',
+  'Brasil',
+  'Meksiko',
+  'Turki',
+  'Uni Emirat Arab',
+  'Afrika Selatan',
+  'Selandia Baru',
+  'Lainnya',
+] as const;
+
+export interface RestockEntry {
+  date: string;
+  qty: number;
+  unitPrice: number;
+  supplier: string;
+  note?: string;
+}
 
 export interface InventoryItem {
   id: string;
   name: string;
   brand: string;
-  category: string;
+  category: string; // Tier: Luxury, High End, Premium, Mid Range, Drugstore, Budget / Mass Market
+  brandCountry: string;
+  productType: string;
   shade?: string;
   stock: number;
   minStock: number;
@@ -53,6 +132,8 @@ export interface InventoryItem {
   unitPrice: number;
   supplier: string;
   lastRestocked: string;
+  expiryDate: string;
+  restockHistory: RestockEntry[];
 }
 
 export interface ExpenseItem {
@@ -337,7 +418,9 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     id: 'INV-001',
     name: 'Luminous Silk Foundation',
     brand: 'Giorgio Armani',
-    category: 'Complexion',
+    category: 'Luxury',
+    brandCountry: 'Italia (Italy)',
+    productType: 'Foundation',
     shade: 'Shade 4 & 5.5',
     stock: 2,
     minStock: 2,
@@ -345,12 +428,19 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     unitPrice: 1180000,
     supplier: 'Sephora Pro / Duty Free',
     lastRestocked: '2026-11-12',
+    expiryDate: '2028-06-30',
+    restockHistory: [
+      { date: '2026-11-12', qty: 1, unitPrice: 1180000, supplier: 'Sephora Pro / Duty Free', note: 'Restock shade 5.5' },
+      { date: '2026-07-18', qty: 2, unitPrice: 1150000, supplier: 'Duty Free Changi', note: 'Pembelian awal pro-kit' },
+    ],
   },
   {
     id: 'INV-002',
     name: 'Backstage Face & Body Foundation',
     brand: 'Dior',
-    category: 'Complexion',
+    category: 'Luxury',
+    brandCountry: 'Prancis (France)',
+    productType: 'Foundation',
     shade: '1W / 2W / 3N',
     stock: 3,
     minStock: 2,
@@ -358,12 +448,18 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     unitPrice: 820000,
     supplier: 'Dior Beauty Boutique',
     lastRestocked: '2026-11-28',
+    expiryDate: '2028-08-15',
+    restockHistory: [
+      { date: '2026-11-28', qty: 2, unitPrice: 820000, supplier: 'Dior Beauty Boutique', note: 'Shade 1W & 2W' },
+    ],
   },
   {
     id: 'INV-003',
     name: 'Airbrush Flawless Setting Spray',
     brand: 'Charlotte Tilbury',
-    category: 'Skin Prep',
+    category: 'High End',
+    brandCountry: 'Inggris (UK)',
+    productType: 'Setting Spray',
     shade: '100ml',
     stock: 1,
     minStock: 3,
@@ -371,12 +467,18 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     unitPrice: 680000,
     supplier: 'CT Authorized Import',
     lastRestocked: '2026-10-19',
+    expiryDate: '2027-04-20',
+    restockHistory: [
+      { date: '2026-10-19', qty: 2, unitPrice: 680000, supplier: 'CT Authorized Import', note: 'Untuk musim wedding Des' },
+    ],
   },
   {
     id: 'INV-004',
     name: 'Master Mattes Eyeshadow Palette',
     brand: 'Makeup by Mario',
-    category: 'Eyes',
+    category: 'High End',
+    brandCountry: 'Amerika Serikat (USA)',
+    productType: 'Eyeshadow Palette',
     shade: 'Original Neutrals',
     stock: 2,
     minStock: 1,
@@ -384,12 +486,18 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     unitPrice: 950000,
     supplier: 'US Personal Shopper',
     lastRestocked: '2026-09-30',
+    expiryDate: '2028-12-01',
+    restockHistory: [
+      { date: '2026-09-30', qty: 1, unitPrice: 950000, supplier: 'US Personal Shopper', note: 'Backup palette bridal' },
+    ],
   },
   {
     id: 'INV-005',
     name: 'Matte Revolution Lipstick',
     brand: 'Charlotte Tilbury',
-    category: 'Lips',
+    category: 'High End',
+    brandCountry: 'Inggris (UK)',
+    productType: 'Lipstick',
     shade: 'Pillow Talk Original',
     stock: 1,
     minStock: 2,
@@ -397,12 +505,18 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     unitPrice: 620000,
     supplier: 'CT Authorized Import',
     lastRestocked: '2026-10-05',
+    expiryDate: '2027-09-10',
+    restockHistory: [
+      { date: '2026-10-05', qty: 2, unitPrice: 620000, supplier: 'CT Authorized Import', note: 'Shade favorit bride' },
+    ],
   },
   {
     id: 'INV-006',
     name: 'Soft Pinch Liquid Blush',
     brand: 'Rare Beauty',
-    category: 'Complexion',
+    category: 'Premium',
+    brandCountry: 'Amerika Serikat (USA)',
+    productType: 'Blush (Cream / Liquid)',
     shade: 'Hope / Bliss',
     stock: 4,
     minStock: 2,
@@ -410,12 +524,18 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     unitPrice: 465000,
     supplier: 'Sephora Indonesia',
     lastRestocked: '2026-12-01',
+    expiryDate: '2028-02-28',
+    restockHistory: [
+      { date: '2026-12-01', qty: 2, unitPrice: 465000, supplier: 'Sephora Indonesia', note: 'Restock warna Hope' },
+    ],
   },
   {
     id: 'INV-007',
     name: 'Lait-Crème Concentré',
     brand: 'Embryolisse',
-    category: 'Skin Prep',
+    category: 'Mid Range',
+    brandCountry: 'Prancis (France)',
+    productType: 'Skin Prep / Moisturizer',
     shade: '75ml',
     stock: 1,
     minStock: 3,
@@ -423,12 +543,18 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     unitPrice: 385000,
     supplier: 'Official Flagship',
     lastRestocked: '2026-11-02',
+    expiryDate: '2027-03-15',
+    restockHistory: [
+      { date: '2026-11-02', qty: 2, unitPrice: 385000, supplier: 'Official Flagship', note: 'Skin prep wajib' },
+    ],
   },
   {
     id: 'INV-008',
     name: 'Artis Oval & Sable Brush Set',
     brand: 'Hakuhodo / Sonia G',
-    category: 'Brushes & Tools',
+    category: 'Luxury',
+    brandCountry: 'Jepang (Japan)',
+    productType: 'Brushes & Tools',
     shade: 'Pro Kit (12 pcs)',
     stock: 2,
     minStock: 1,
@@ -436,25 +562,37 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     unitPrice: 4200000,
     supplier: 'Japan Direct',
     lastRestocked: '2026-08-14',
+    expiryDate: '2035-01-01',
+    restockHistory: [
+      { date: '2026-08-14', qty: 1, unitPrice: 4200000, supplier: 'Japan Direct', note: 'Set utama studio' },
+    ],
   },
   {
     id: 'INV-009',
     name: 'Disposable Mascara Wand & Lip Applicator',
     brand: 'Pro Hygiene',
-    category: 'Hygiene',
+    category: 'Budget / Mass Market',
+    brandCountry: 'Indonesia',
+    productType: 'Hygiene / Brush Cleaner',
     shade: 'Pack of 100',
-    stock: 1,
+    stock: 0,
     minStock: 4,
     unit: 'pack',
     unitPrice: 85000,
     supplier: 'Beauty Supply JKT',
     lastRestocked: '2026-11-15',
+    expiryDate: '2029-01-01',
+    restockHistory: [
+      { date: '2026-11-15', qty: 3, unitPrice: 85000, supplier: 'Beauty Supply JKT', note: 'Kebutuhan sanitasi' },
+    ],
   },
   {
     id: 'INV-010',
     name: 'Isopropyl Brush Cleaner 70%',
     brand: 'Cinema Secrets',
-    category: 'Hygiene',
+    category: 'Mid Range',
+    brandCountry: 'Amerika Serikat (USA)',
+    productType: 'Hygiene / Brush Cleaner',
     shade: '500ml',
     stock: 2,
     minStock: 2,
@@ -462,6 +600,10 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     unitPrice: 540000,
     supplier: 'Pro MUA Store',
     lastRestocked: '2026-11-20',
+    expiryDate: '2028-05-01',
+    restockHistory: [
+      { date: '2026-11-20', qty: 1, unitPrice: 540000, supplier: 'Pro MUA Store', note: 'Quick-dry cleaner' },
+    ],
   },
 ];
 

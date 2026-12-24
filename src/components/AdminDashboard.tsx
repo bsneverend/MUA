@@ -15,15 +15,20 @@ import {
   FileEdit,
   LogOut,
   Trash2,
+  Pencil,
+  History,
 } from 'lucide-react';
 import {
-  DEFAULT_INVENTORY_CATEGORIES,
+  BRAND_TIERS,
+  PRODUCT_TYPES,
+  WORLD_COUNTRIES,
   MONTHLY_STATS,
   formatIDR,
   type BookingItem,
   type InventoryItem,
   type ExpenseItem,
   type SiteContent,
+  type RestockEntry,
 } from '../data/studioData';
 import { CmsEditor } from './CmsEditor';
 
@@ -42,6 +47,8 @@ interface AdminDashboardProps {
   onAddBooking: (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => void;
   onAdjustStock: (id: string, delta: number) => void;
   onAddInventory: (item: Omit<InventoryItem, 'id'>) => void;
+  onUpdateInventory: (id: string, updated: Partial<InventoryItem>) => void;
+  onRecordRestock: (id: string, entry: RestockEntry) => void;
   onDeleteInventory: (id: string) => void;
   onAddExpense: (expense: Omit<ExpenseItem, 'id'>) => void;
 }
@@ -63,6 +70,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onAddBooking,
   onAdjustStock,
   onAddInventory,
+  onUpdateInventory,
+  onRecordRestock,
   onDeleteInventory,
   onAddExpense,
 }) => {
@@ -72,35 +81,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [onlyRestock, setOnlyRestock] = useState(false);
 
   const [invModalOpen, setInvModalOpen] = useState(false);
+  const [editingInvId, setEditingInvId] = useState<string | null>(null);
+  const [historyItem, setHistoryItem] = useState<InventoryItem | null>(null);
   const [expModalOpen, setExpModalOpen] = useState(false);
   const [bkModalOpen, setBkModalOpen] = useState(false);
-
-  const [customCategories, setCustomCategories] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('makeupartist_byagnayu_inv_cats_v1');
-      return saved ? (JSON.parse(saved) as string[]) : DEFAULT_INVENTORY_CATEGORIES;
-    } catch {
-      return DEFAULT_INVENTORY_CATEGORIES;
-    }
-  });
-  const [newCategoryInput, setNewCategoryInput] = useState('');
-
-  const handleAddCategory = () => {
-    const trimmed = newCategoryInput.trim();
-    if (!trimmed) return;
-    if (!customCategories.includes(trimmed)) {
-      const updated = [...customCategories, trimmed];
-      setCustomCategories(updated);
-      localStorage.setItem('makeupartist_byagnayu_inv_cats_v1', JSON.stringify(updated));
-    }
-    setNewInv((prev) => ({ ...prev, category: trimmed }));
-    setNewCategoryInput('');
-  };
 
   const [newInv, setNewInv] = useState({
     name: '',
     brand: '',
-    category: 'Complexion' as string,
+    category: 'High End',
+    brandCountry: 'Prancis (France)',
+    productType: 'Foundation',
     shade: '',
     stock: 2,
     minStock: 2,
@@ -108,7 +99,67 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     unitPrice: 500000,
     supplier: '',
     lastRestocked: '2026-12-24',
+    expiryDate: '2028-12-31',
   });
+
+  const [restockForm, setRestockForm] = useState({
+    date: '2026-12-24',
+    qty: 1,
+    unitPrice: 0,
+    supplier: '',
+    note: '',
+  });
+
+  const openAddInventory = () => {
+    setEditingInvId(null);
+    setNewInv({
+      name: '',
+      brand: '',
+      category: 'High End',
+      brandCountry: 'Prancis (France)',
+      productType: 'Foundation',
+      shade: '',
+      stock: 1,
+      minStock: 2,
+      unit: 'pcs',
+      unitPrice: 500000,
+      supplier: '',
+      lastRestocked: new Date().toISOString().slice(0, 10),
+      expiryDate: '2028-12-31',
+    });
+    setInvModalOpen(true);
+  };
+
+  const openEditInventory = (item: InventoryItem) => {
+    setEditingInvId(item.id);
+    setNewInv({
+      name: item.name,
+      brand: item.brand,
+      category: item.category,
+      brandCountry: item.brandCountry || 'Indonesia',
+      productType: item.productType || 'Lainnya',
+      shade: item.shade || '',
+      stock: item.stock,
+      minStock: item.minStock,
+      unit: item.unit,
+      unitPrice: item.unitPrice,
+      supplier: item.supplier,
+      lastRestocked: item.lastRestocked,
+      expiryDate: item.expiryDate || '',
+    });
+    setInvModalOpen(true);
+  };
+
+  const openHistoryModal = (item: InventoryItem) => {
+    setHistoryItem(item);
+    setRestockForm({
+      date: new Date().toISOString().slice(0, 10),
+      qty: 1,
+      unitPrice: item.unitPrice,
+      supplier: item.supplier,
+      note: '',
+    });
+  };
 
   const [newExp, setNewExp] = useState({
     date: '2026-12-24',
@@ -177,12 +228,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   });
 
   const getStockBadge = (item: InventoryItem) => {
-    if (item.stock <= 0) return <span className="badge badge-danger">Habis</span>;
-    if (item.stock < item.minStock)
-      return <span className="badge badge-danger">Segera Restock</span>;
-    if (item.stock === item.minStock)
-      return <span className="badge badge-warn">Menipis</span>;
-    return <span className="badge badge-ok">Aman</span>;
+    if (item.stock <= 0) return <span className="badge badge-danger">Stok Habis</span>;
+    if (item.stock <= item.minStock)
+      return <span className="badge badge-warn">Segera Restock</span>;
+    return <span className="badge badge-ok">Stok Aman</span>;
   };
 
   const getStatusBadge = (status: BookingItem['status']) => {
@@ -333,7 +382,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 className="btn-primary btn-sm"
-                onClick={() => setInvModalOpen(true)}
+                onClick={openAddInventory}
               >
                 <Plus size={15} />
                 Tambah Item Kit
@@ -660,29 +709,51 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Brand & Produk</th>
+                      <th>No</th>
+                      <th>Brand</th>
                       <th>Kategori</th>
-                      <th>Harga Satuan</th>
-                      <th>Stok / Min</th>
-                      <th>Nilai Stok</th>
+                      <th>Brand Country</th>
+                      <th>Jenis Produk</th>
+                      <th>Harga Satuan / Beli</th>
+                      <th>Stok</th>
                       <th>Status</th>
-                      <th>Supplier & Terakhir Restock</th>
+                      <th>Supplier</th>
+                      <th>History Restock</th>
+                      <th>Tanggal Expired</th>
                       <th>Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredInventory.map((item) => (
+                    {filteredInventory.map((item, idx) => (
                       <tr key={item.id}>
+                        <td style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
+                          {idx + 1}
+                        </td>
                         <td>
-                          <div style={{ fontWeight: 600 }}>{item.name}</div>
-                          <div style={{ fontSize: '0.76rem', color: 'var(--accent-gold-dark)' }}>
-                            {item.brand} {item.shade ? `· ${item.shade}` : ''}
+                          <div style={{ fontWeight: 600 }}>{item.brand}</div>
+                          <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                            {item.name}
                           </div>
+                          {item.shade && (
+                            <div style={{ fontSize: '0.7rem', color: 'var(--accent-gold-dark)' }}>
+                              {item.shade}
+                            </div>
+                          )}
                         </td>
                         <td>
-                          <span className="badge badge-neutral">{item.category}</span>
+                          <span className="badge badge-gold">{item.category}</span>
                         </td>
-                        <td>{formatIDR(item.unitPrice)}</td>
+                        <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                          {item.brandCountry || '—'}
+                        </td>
+                        <td>
+                          <span className="badge badge-neutral">
+                            {item.productType || 'Lainnya'}
+                          </span>
+                        </td>
+                        <td style={{ whiteSpace: 'nowrap', fontWeight: 500 }}>
+                          {formatIDR(item.unitPrice)}
+                        </td>
                         <td>
                           <div className="stock-control">
                             <button
@@ -705,34 +776,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               +
                             </button>
                           </div>
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                          <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: 4 }}>
                             Min: {item.minStock} {item.unit}
                           </div>
                         </td>
-                        <td style={{ fontWeight: 500 }}>
-                          {formatIDR(item.stock * item.unitPrice)}
-                        </td>
                         <td>{getStockBadge(item)}</td>
-                        <td>
-                          <div style={{ fontSize: '0.8rem' }}>{item.supplier}</div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                            Restock: {item.lastRestocked}
-                          </div>
+                        <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                          {item.supplier || '—'}
                         </td>
                         <td>
                           <button
                             type="button"
-                            className="badge badge-danger"
-                            style={{ cursor: 'pointer', border: 'none' }}
-                            onClick={() => {
-                              if (window.confirm(`Hapus "${item.brand} ${item.name}" dari inventory?`)) {
-                                onDeleteInventory(item.id);
-                              }
-                            }}
-                            title="Hapus item"
+                            className="badge badge-neutral"
+                            style={{ cursor: 'pointer', border: '1px solid var(--border-strong)' }}
+                            onClick={() => openHistoryModal(item)}
                           >
-                            <Trash2 size={12} /> Hapus
+                            <History size={12} />{' '}
+                            {item.restockHistory?.length || 0} log · {item.lastRestocked}
                           </button>
+                        </td>
+                        <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                          {item.expiryDate || '—'}
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button
+                              type="button"
+                              className="badge badge-gold"
+                              style={{ cursor: 'pointer', border: 'none' }}
+                              onClick={() => openEditInventory(item)}
+                              title="Edit item"
+                            >
+                              <Pencil size={12} /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="badge badge-danger"
+                              style={{ cursor: 'pointer', border: 'none' }}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    `Hapus "${item.brand} ${item.name}" dari inventory?`
+                                  )
+                                ) {
+                                  onDeleteInventory(item.id);
+                                }
+                              }}
+                              title="Hapus item"
+                            >
+                              <Trash2 size={12} /> Hapus
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -850,12 +944,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         )}
       </main>
 
-      {/* Modal: Add Inventory Item */}
+      {/* Modal: Add / Edit Inventory Item */}
       {invModalOpen && (
         <div className="modal-backdrop" onClick={() => setInvModalOpen(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="modal-title">Tambah Item Pro-Kit</h3>
+              <h3 className="modal-title">
+                {editingInvId ? 'Edit Item Pro-Kit' : 'Tambah Item Pro-Kit'}
+              </h3>
               <button type="button" onClick={() => setInvModalOpen(false)}>
                 <X size={20} />
               </button>
@@ -864,7 +960,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  onAddInventory(newInv);
+                  if (editingInvId) {
+                    onUpdateInventory(editingInvId, newInv);
+                  } else {
+                    onAddInventory({
+                      ...newInv,
+                      restockHistory: [
+                        {
+                          date: newInv.lastRestocked,
+                          qty: newInv.stock,
+                          unitPrice: newInv.unitPrice,
+                          supplier: newInv.supplier || 'Pembelian Awal',
+                          note: 'Stok awal',
+                        },
+                      ],
+                    });
+                  }
                   setInvModalOpen(false);
                 }}
               >
@@ -874,7 +985,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <input
                       className="form-input"
                       required
-                      placeholder="mis. Hourglass"
+                      placeholder="mis. Dior / Charlotte Tilbury"
                       value={newInv.brand}
                       onChange={(e) => setNewInv({ ...newInv, brand: e.target.value })}
                     />
@@ -884,62 +995,97 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <input
                       className="form-input"
                       required
-                      placeholder="mis. Ambient Lighting Powder"
+                      placeholder="mis. Backstage Foundation"
                       value={newInv.name}
                       onChange={(e) => setNewInv({ ...newInv, name: e.target.value })}
                     />
                   </div>
                 </div>
+
                 <div className="form-grid">
                   <div className="form-group">
-                    <label className="form-label">Kategori</label>
+                    <label className="form-label">Kategori (Tier Brand)</label>
                     <select
                       className="form-select"
                       value={newInv.category}
-                      onChange={(e) =>
-                        setNewInv({
-                          ...newInv,
-                          category: e.target.value,
-                        })
-                      }
+                      onChange={(e) => setNewInv({ ...newInv, category: e.target.value })}
                     >
-                      {customCategories.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
+                      {BRAND_TIERS.map((tier) => (
+                        <option key={tier} value={tier}>
+                          {tier}
                         </option>
                       ))}
                     </select>
-                    <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                      <input
-                        className="form-input"
-                        style={{ padding: '6px 10px', fontSize: '0.78rem' }}
-                        placeholder="Kategori baru..."
-                        value={newCategoryInput}
-                        onChange={(e) => setNewCategoryInput(e.target.value)}
-                      />
-                      <button
-                        type="button"
-                        className="btn-outline btn-sm"
-                        style={{ padding: '6px 10px', whiteSpace: 'nowrap' }}
-                        onClick={handleAddCategory}
-                      >
-                        + Tambah
-                      </button>
-                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Brand Country</label>
+                    <select
+                      className="form-select"
+                      value={newInv.brandCountry}
+                      onChange={(e) => setNewInv({ ...newInv, brandCountry: e.target.value })}
+                    >
+                      {WORLD_COUNTRIES.map((country) => (
+                        <option key={country} value={country}>
+                          {country}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Jenis Produk</label>
+                    <select
+                      className="form-select"
+                      value={newInv.productType}
+                      onChange={(e) => setNewInv({ ...newInv, productType: e.target.value })}
+                    >
+                      {PRODUCT_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div className="form-group">
                     <label className="form-label">Shade / Varian</label>
                     <input
                       className="form-input"
-                      placeholder="mis. Diffused Light"
+                      placeholder="mis. 2W / Pillow Talk"
                       value={newInv.shade}
                       onChange={(e) => setNewInv({ ...newInv, shade: e.target.value })}
                     />
                   </div>
                 </div>
+
                 <div className="form-grid">
                   <div className="form-group">
-                    <label className="form-label">Stok Awal</label>
+                    <label className="form-label">Harga Satuan / Beli (IDR)</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      min={0}
+                      value={newInv.unitPrice}
+                      onChange={(e) =>
+                        setNewInv({ ...newInv, unitPrice: Number(e.target.value) })
+                      }
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Supplier</label>
+                    <input
+                      className="form-input"
+                      placeholder="mis. Sephora Indonesia"
+                      value={newInv.supplier}
+                      onChange={(e) => setNewInv({ ...newInv, supplier: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Stok</label>
                     <input
                       type="number"
                       className="form-input"
@@ -961,33 +1107,167 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                 </div>
+
                 <div className="form-grid">
                   <div className="form-group">
-                    <label className="form-label">Harga Satuan (IDR)</label>
+                    <label className="form-label">Satuan</label>
+                    <input
+                      className="form-input"
+                      placeholder="pcs / botol / palet / set"
+                      value={newInv.unit}
+                      onChange={(e) => setNewInv({ ...newInv, unit: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Tanggal Expired</label>
+                    <input
+                      type="date"
+                      className="form-input"
+                      value={newInv.expiryDate}
+                      onChange={(e) => setNewInv({ ...newInv, expiryDate: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <button type="submit" className="btn-primary" style={{ width: '100%' }}>
+                  {editingInvId ? 'Simpan Perubahan Item' : 'Simpan ke Inventory'}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: History Restock */}
+      {historyItem && (
+        <div className="modal-backdrop" onClick={() => setHistoryItem(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3 className="modal-title">History Restock</h3>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  {historyItem.brand} — {historyItem.name}
+                </div>
+              </div>
+              <button type="button" onClick={() => setHistoryItem(null)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onRecordRestock(historyItem.id, restockForm);
+                  setHistoryItem((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          stock: prev.stock + restockForm.qty,
+                          lastRestocked: restockForm.date,
+                          restockHistory: [restockForm, ...(prev.restockHistory || [])],
+                        }
+                      : null
+                  );
+                  setRestockForm({ ...restockForm, qty: 1, note: '' });
+                }}
+                style={{
+                  background: 'var(--bg-ivory)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: 14,
+                  marginBottom: 18,
+                }}
+              >
+                <div style={{ fontWeight: 600, fontSize: '0.84rem', marginBottom: 10 }}>
+                  + Catat Restock Baru
+                </div>
+                <div className="form-grid">
+                  <div className="form-group" style={{ marginBottom: 10 }}>
+                    <label className="form-label">Tanggal</label>
+                    <input
+                      type="date"
+                      className="form-input"
+                      required
+                      value={restockForm.date}
+                      onChange={(e) => setRestockForm({ ...restockForm, date: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 10 }}>
+                    <label className="form-label">Jumlah (+)</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      min={1}
+                      required
+                      value={restockForm.qty}
+                      onChange={(e) =>
+                        setRestockForm({ ...restockForm, qty: Number(e.target.value) })
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="form-grid">
+                  <div className="form-group" style={{ marginBottom: 10 }}>
+                    <label className="form-label">Harga Beli (IDR)</label>
                     <input
                       type="number"
                       className="form-input"
                       min={0}
-                      value={newInv.unitPrice}
+                      value={restockForm.unitPrice}
                       onChange={(e) =>
-                        setNewInv({ ...newInv, unitPrice: Number(e.target.value) })
+                        setRestockForm({ ...restockForm, unitPrice: Number(e.target.value) })
                       }
                     />
                   </div>
-                  <div className="form-group">
+                  <div className="form-group" style={{ marginBottom: 10 }}>
                     <label className="form-label">Supplier</label>
                     <input
                       className="form-input"
-                      placeholder="mis. Sephora Indonesia"
-                      value={newInv.supplier}
-                      onChange={(e) => setNewInv({ ...newInv, supplier: e.target.value })}
+                      value={restockForm.supplier}
+                      onChange={(e) =>
+                        setRestockForm({ ...restockForm, supplier: e.target.value })
+                      }
                     />
                   </div>
                 </div>
-                <button type="submit" className="btn-primary" style={{ width: '100%' }}>
-                  Simpan ke Inventory
+                <div className="form-group" style={{ marginBottom: 10 }}>
+                  <label className="form-label">Catatan</label>
+                  <input
+                    className="form-input"
+                    placeholder="mis. Batch baru / promo Sephora"
+                    value={restockForm.note}
+                    onChange={(e) => setRestockForm({ ...restockForm, note: e.target.value })}
+                  />
+                </div>
+                <button type="submit" className="btn-gold btn-sm" style={{ width: '100%' }}>
+                  Simpan Log Restock & Tambah Stok
                 </button>
               </form>
+
+              <div className="alert-list">
+                {(historyItem.restockHistory || []).length === 0 ? (
+                  <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                    Belum ada riwayat restock.
+                  </p>
+                ) : (
+                  (historyItem.restockHistory || []).map((log, i) => (
+                    <div key={i} className="alert-item" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+                        <strong style={{ fontSize: '0.84rem' }}>
+                          {log.date} · +{log.qty} {historyItem.unit}
+                        </strong>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent-gold-dark)' }}>
+                          {formatIDR(log.unitPrice)}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                        Supplier: {log.supplier}
+                        {log.note ? ` · ${log.note}` : ''}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </div>

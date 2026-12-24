@@ -30,7 +30,7 @@ import {
 
 const STORAGE_KEYS = {
   bookings: 'makeupartist_byagnayu_bookings_v1',
-  inventory: 'makeupartist_byagnayu_inventory_v1',
+  inventory: 'makeupartist_byagnayu_inventory_v2',
   expenses: 'makeupartist_byagnayu_expenses_v1',
   siteContent: 'makeupartist_byagnayu_cms_v1',
 };
@@ -223,6 +223,34 @@ export function App() {
     deleteDoc(doc(db, 'inventory', id)).catch(() => {});
   };
 
+  const handleUpdateInventory = (id: string, updated: Partial<InventoryItem>) => {
+    setInventory((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...updated } : item))
+    );
+    updateDoc(doc(db, 'inventory', id), updated).catch(() => {});
+  };
+
+  const handleRecordRestock = (
+    id: string,
+    entry: { date: string; qty: number; unitPrice: number; supplier: string; note?: string }
+  ) => {
+    const target = inventory.find((i) => i.id === id);
+    if (!target) return;
+    const nextStock = target.stock + entry.qty;
+    const nextHistory = [entry, ...(target.restockHistory || [])];
+    const patch = {
+      stock: nextStock,
+      unitPrice: entry.unitPrice,
+      supplier: entry.supplier,
+      lastRestocked: entry.date,
+      restockHistory: nextHistory,
+    };
+    setInventory((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    );
+    updateDoc(doc(db, 'inventory', id), patch).catch(() => {});
+  };
+
   const handleAddExpense = (expense: Omit<ExpenseItem, 'id'>) => {
     const nextId = `EXP-${String(expenses.length + 1).padStart(2, '0')}`;
     const newItem: ExpenseItem = { ...expense, id: nextId };
@@ -356,6 +384,8 @@ export function App() {
         onAddBooking={handleAddBooking}
         onAdjustStock={handleAdjustStock}
         onAddInventory={handleAddInventory}
+        onUpdateInventory={handleUpdateInventory}
+        onRecordRestock={handleRecordRestock}
         onDeleteInventory={handleDeleteInventory}
         onAddExpense={handleAddExpense}
       />
