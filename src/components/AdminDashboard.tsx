@@ -709,7 +709,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div style={{ width: '100%' }}>
+              <div className="desktop-only-table" style={{ width: '100%' }}>
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -836,6 +836,119 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     ))}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Mobile / iPhone Card View (Zero Clipping) */}
+              <div className="mobile-inv-list">
+                {filteredInventory.map((item, idx) => (
+                  <div key={item.id} className="inv-card">
+                    <div className="inv-card-top">
+                      <button
+                        type="button"
+                        onClick={() => setDetailItem(item)}
+                        style={{ textAlign: 'left', flex: 1, minWidth: 0 }}
+                      >
+                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: 2 }}>
+                          #{idx + 1} · {item.brandCountry || '—'} · Exp: {item.expiryDate || '—'}
+                        </div>
+                        <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-primary)' }}>
+                          {item.brand}
+                        </div>
+                        <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                          {item.name}
+                          {item.shade ? ` · ${item.shade}` : ''}
+                        </div>
+                      </button>
+
+                      <div className="action-menu-wrap">
+                        <button
+                          type="button"
+                          className={`action-trigger ${openMenuId === item.id ? 'open' : ''}`}
+                          onClick={() =>
+                            setOpenMenuId(openMenuId === item.id ? null : item.id)
+                          }
+                          aria-label="Menu aksi"
+                        >
+                          <MoreVertical size={17} />
+                        </button>
+
+                        {openMenuId === item.id && (
+                          <div className="action-popover">
+                            <button
+                              type="button"
+                              className="action-popover-item"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                setDetailItem(item);
+                              }}
+                            >
+                              <Eye size={14} /> Detail Lengkap
+                            </button>
+                            <button
+                              type="button"
+                              className="action-popover-item"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                openHistoryModal(item);
+                              }}
+                            >
+                              <History size={14} /> History Restock ({item.restockHistory?.length || 0})
+                            </button>
+                            <button
+                              type="button"
+                              className="action-popover-item"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                openEditInventory(item);
+                              }}
+                            >
+                              <Pencil size={14} /> Edit Produk
+                            </button>
+                            <button
+                              type="button"
+                              className="action-popover-item danger"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                if (
+                                  window.confirm(
+                                    `Hapus "${item.brand} ${item.name}" dari inventory?`
+                                  )
+                                ) {
+                                  onDeleteInventory(item.id);
+                                }
+                              }}
+                            >
+                              <Trash2 size={14} /> Hapus Item
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="inv-card-badges">
+                      <span className="badge badge-gold">{item.category}</span>
+                      <span className="badge badge-neutral">{item.productType || 'Lainnya'}</span>
+                      {getStockBadge(item)}
+                    </div>
+
+                    <div className="inv-card-bottom">
+                      <div>
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>
+                          Harga Beli
+                        </span>
+                        <strong style={{ fontSize: '0.94rem' }}>{formatIDR(item.unitPrice)}</strong>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>
+                          Stok (Min: {item.minStock})
+                        </span>
+                        <strong style={{ fontSize: '0.94rem' }}>
+                          {item.stock} {item.unit}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </>

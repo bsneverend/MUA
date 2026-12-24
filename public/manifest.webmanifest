@@ -1,0 +1,17 @@
+{
+  "name": "Makeupartist.byagnayu",
+  "short_name": "Byagnayu MUA",
+  "description": "Website & Studio Admin dashboard untuk Makeupartist.byagnayu",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#1C1815",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

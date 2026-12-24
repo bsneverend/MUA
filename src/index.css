@@ -1175,6 +1175,46 @@ img {
   color: var(--text-primary);
 }
 
+/* Mobile Inventory Cards (PWA Ready) */
+.mobile-inv-list {
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+
+.inv-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inv-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inv-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inv-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.86rem;
+}
+
 /* Responsive */
 @media (max-width: 1080px) {
   .portfolio-grid {
@@ -1294,5 +1334,11 @@ img {
   }
   .admin-main {
     padding: 20px 16px;
+  }
+  .desktop-only-table {
+    display: none;
+  }
+  .mobile-inv-list {
+    display: flex;
   }
 }
