@@ -77,7 +77,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       <header className="site-nav">
         <div className="container site-nav-inner">
           <a href="#top" className="brand-mark">
-            <span className="brand-name">Atelier Lumière</span>
+            <span className="brand-name">Makeupartist.byagnayu</span>
             <span className="brand-sub">Luxury Makeup Artistry</span>
           </a>
 
@@ -114,7 +114,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       <section id="top" className="hero">
         <img
           src="/images/hero-bridal.jpg"
-          alt="Bridal makeup editorial Atelier Lumière"
+          alt="Bridal makeup editorial Makeupartist.byagnayu"
           className="hero-bg"
         />
         <div className="hero-overlay" />
@@ -167,7 +167,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           <div className="split-image-wrap">
             <img
               src="/images/luxury-kit.jpg"
-              alt="Kurasi peralatan dan produk makeup luxury Atelier Lumière"
+              alt="Kurasi peralatan dan produk makeup luxury Makeupartist.byagnayu"
             />
           </div>
           <div>
@@ -328,7 +328,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           <div className="footer-grid">
             <div>
               <div className="brand-name" style={{ color: '#f7f3ec', marginBottom: 8 }}>
-                Atelier Lumière
+                Makeupartist.byagnayu
               </div>
               <p style={{ fontSize: '0.86rem', color: 'rgba(247,243,236,0.68)', maxWidth: 340 }}>
                 Studio tata rias pengantin & editorial dengan pendekatan personal, higienis,
@@ -367,15 +367,15 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 Kontak
               </div>
               <p style={{ fontSize: '0.85rem', color: 'rgba(247,243,236,0.75)', display: 'flex', gap: 8, marginBottom: 8 }}>
-                <Camera size={15} /> @atelierlumiere.mua
+                <Camera size={15} /> @makeupartist.byagnayu
               </p>
               <p style={{ fontSize: '0.85rem', color: 'rgba(247,243,236,0.75)', display: 'flex', gap: 8 }}>
-                <Mail size={15} /> hello@atelierlumiere.id
+                <Mail size={15} /> hello@makeupartistbyagnayu.id
               </p>
             </div>
           </div>
           <div className="footer-bottom">
-            <span>© 2026 Atelier Lumière. Seluruh hak cipta dilindungi.</span>
+            <span>© 2026 Makeupartist.byagnayu. Seluruh hak cipta dilindungi.</span>
             <button
               type="button"
               style={{ color: '#e4c99b', fontSize: '0.78rem' }}

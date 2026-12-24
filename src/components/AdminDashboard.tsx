@@ -164,8 +164,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Sidebar */}
       <aside className="admin-sidebar">
         <div className="sidebar-brand">
-          <div className="brand-name" style={{ fontSize: '1.22rem', color: '#f7f3ec' }}>
-            Atelier Lumière
+          <div className="brand-name" style={{ fontSize: '1.05rem', color: '#f7f3ec', letterSpacing: '0.06em' }}>
+            Makeupartist.byagnayu
           </div>
           <div className="brand-sub" style={{ color: 'rgba(247,243,236,0.45)' }}>
             Studio Management
