@@ -134,7 +134,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       unitPrice: 500000,
       supplier: '',
       lastRestocked: new Date().toISOString().slice(0, 10),
-      expiryDate: '2028-12-31',
+      expiryDate: '',
     });
     setInvModalOpen(true);
   };
@@ -804,7 +804,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               {item.shade ? ` · ${item.shade}` : ''}
                             </div>
                             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                              {item.brandCountry || '—'} · Exp: {item.expiryDate || '—'}
+                              {item.brandCountry || '—'}
+                              {item.expiryDate ? ` · Exp: ${item.expiryDate}` : ''}
                             </div>
                           </button>
                         </td>
@@ -912,7 +913,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         style={{ textAlign: 'left', flex: 1, minWidth: 0 }}
                       >
                         <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: 2 }}>
-                          #{idx + 1} · {item.brandCountry || '—'} · Exp: {item.expiryDate || '—'}
+                          #{idx + 1} · {item.brandCountry || '—'}
+                          {item.expiryDate ? ` · Exp: ${item.expiryDate}` : ''}
                         </div>
                         <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-primary)' }}>
                           {item.brand}
@@ -1299,13 +1301,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Tanggal Expired</label>
-                    <input
-                      type="date"
-                      className="form-input"
-                      value={newInv.expiryDate}
-                      onChange={(e) => setNewInv({ ...newInv, expiryDate: e.target.value })}
-                    />
+                    <label className="form-label">Tanggal Expired (Opsional)</label>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input
+                        type="date"
+                        className="form-input"
+                        value={newInv.expiryDate}
+                        onChange={(e) => setNewInv({ ...newInv, expiryDate: e.target.value })}
+                      />
+                      {newInv.expiryDate && (
+                        <button
+                          type="button"
+                          className="btn-outline btn-sm"
+                          style={{ padding: '6px 10px', whiteSpace: 'nowrap' }}
+                          onClick={() => setNewInv({ ...newInv, expiryDate: '' })}
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -1366,7 +1380,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
                 <div className="detail-box">
                   <div className="detail-box-label">Tanggal Expired</div>
-                  <div className="detail-box-value">{detailItem.expiryDate || '—'}</div>
+                  <div className="detail-box-value">{detailItem.expiryDate || 'Tidak ada'}</div>
                 </div>
               </div>
 
