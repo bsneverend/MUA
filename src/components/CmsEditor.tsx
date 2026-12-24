@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Check, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Check, Plus, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
 import type { SiteContent, PortfolioLook } from '../data/studioData';
 
 interface CmsEditorProps {
@@ -9,6 +9,115 @@ interface CmsEditorProps {
 }
 
 type CmsSection = 'hero' | 'kit' | 'portfolio' | 'packages' | 'footer';
+
+function compressImageToDataUrl(file: File, maxWidth = 1200, quality = 0.78): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(reader.result as string);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = reader.result as string;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+const ImageUploadField: React.FC<{
+  label: string;
+  value: string;
+  onChange: (nextUrl: string) => void;
+}> = ({ label, value, onChange }) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      onChange(dataUrl);
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <div className="form-group">
+      <label className="form-label">{label}</label>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          padding: 10,
+          border: '1px solid var(--border-strong)',
+          borderRadius: 'var(--radius-sm)',
+          background: 'var(--bg-ivory)',
+        }}
+      >
+        <img
+          src={value}
+          alt={label}
+          style={{
+            width: 56,
+            height: 56,
+            objectFit: 'cover',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--border-subtle)',
+            flexShrink: 0,
+            background: 'var(--bg-cream)',
+          }}
+        />
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={handleFileChange}
+          />
+          <button
+            type="button"
+            className="btn-outline btn-sm"
+            style={{ width: 'fit-content' }}
+            onClick={() => inputRef.current?.click()}
+            disabled={uploading}
+          >
+            <Upload size={13} />
+            {uploading ? 'Memproses...' : 'Upload Foto'}
+          </button>
+          <span
+            style={{
+              fontSize: '0.7rem',
+              color: 'var(--text-muted)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {value.startsWith('data:') ? 'Foto berhasil diupload (terkompresi)' : value}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const CmsEditor: React.FC<CmsEditorProps> = ({
   content,
@@ -157,15 +266,11 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                   onChange={(e) => setDraft({ ...draft, heroEyebrow: e.target.value })}
                 />
               </div>
-              <div className="form-group">
-                <label className="form-label">URL Foto Hero</label>
-                <input
-                  className="form-input"
-                  placeholder="/images/hero-bridal.jpg atau https://..."
-                  value={draft.heroImage}
-                  onChange={(e) => setDraft({ ...draft, heroImage: e.target.value })}
-                />
-              </div>
+              <ImageUploadField
+                label="Foto Hero"
+                value={draft.heroImage}
+                onChange={(url) => setDraft({ ...draft, heroImage: url })}
+              />
             </div>
 
             <div className="form-grid">
@@ -258,14 +363,11 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                   onChange={(e) => setDraft({ ...draft, kitEyebrow: e.target.value })}
                 />
               </div>
-              <div className="form-group">
-                <label className="form-label">URL Foto Pro-Kit</label>
-                <input
-                  className="form-input"
-                  value={draft.kitImage}
-                  onChange={(e) => setDraft({ ...draft, kitImage: e.target.value })}
-                />
-              </div>
+              <ImageUploadField
+                label="Foto Pro-Kit"
+                value={draft.kitImage}
+                onChange={(url) => setDraft({ ...draft, kitImage: url })}
+              />
             </div>
 
             <div className="form-group">
@@ -366,14 +468,11 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                     </select>
                   </div>
                 </div>
-                <div className="form-group">
-                  <label className="form-label">URL Foto</label>
-                  <input
-                    className="form-input"
-                    value={look.image}
-                    onChange={(e) => handleUpdatePortfolio(idx, { image: e.target.value })}
-                  />
-                </div>
+                <ImageUploadField
+                  label="Foto Look"
+                  value={look.image}
+                  onChange={(url) => handleUpdatePortfolio(idx, { image: url })}
+                />
                 <div className="form-grid">
                   <div className="form-group">
                     <label className="form-label">Deskripsi Look</label>
