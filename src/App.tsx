@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   collection,
+  deleteDoc,
   doc,
   onSnapshot,
   setDoc,
@@ -217,6 +218,11 @@ export function App() {
     setDoc(doc(db, 'inventory', nextId), newItem).catch(() => {});
   };
 
+  const handleDeleteInventory = (id: string) => {
+    setInventory((prev) => prev.filter((item) => item.id !== id));
+    deleteDoc(doc(db, 'inventory', id)).catch(() => {});
+  };
+
   const handleAddExpense = (expense: Omit<ExpenseItem, 'id'>) => {
     const nextId = `EXP-${String(expenses.length + 1).padStart(2, '0')}`;
     const newItem: ExpenseItem = { ...expense, id: nextId };
@@ -350,6 +356,7 @@ export function App() {
         onAddBooking={handleAddBooking}
         onAdjustStock={handleAdjustStock}
         onAddInventory={handleAddInventory}
+        onDeleteInventory={handleDeleteInventory}
         onAddExpense={handleAddExpense}
       />
     );

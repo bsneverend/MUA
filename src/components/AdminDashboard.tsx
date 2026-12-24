@@ -14,6 +14,7 @@ import {
   TrendingUp,
   FileEdit,
   LogOut,
+  Trash2,
 } from 'lucide-react';
 import {
   MONTHLY_STATS,
@@ -40,6 +41,7 @@ interface AdminDashboardProps {
   onAddBooking: (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => void;
   onAdjustStock: (id: string, delta: number) => void;
   onAddInventory: (item: Omit<InventoryItem, 'id'>) => void;
+  onDeleteInventory: (id: string) => void;
   onAddExpense: (expense: Omit<ExpenseItem, 'id'>) => void;
 }
 
@@ -60,6 +62,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onAddBooking,
   onAdjustStock,
   onAddInventory,
+  onDeleteInventory,
   onAddExpense,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
@@ -641,6 +644,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <th>Nilai Stok</th>
                       <th>Status</th>
                       <th>Supplier & Terakhir Restock</th>
+                      <th>Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -691,6 +695,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                             Restock: {item.lastRestocked}
                           </div>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="badge badge-danger"
+                            style={{ cursor: 'pointer', border: 'none' }}
+                            onClick={() => {
+                              if (window.confirm(`Hapus "${item.brand} ${item.name}" dari inventory?`)) {
+                                onDeleteInventory(item.id);
+                              }
+                            }}
+                            title="Hapus item"
+                          >
+                            <Trash2 size={12} /> Hapus
+                          </button>
                         </td>
                       </tr>
                     ))}
