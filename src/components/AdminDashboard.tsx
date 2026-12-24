@@ -19,6 +19,7 @@ import {
   History,
   MoreVertical,
   Eye,
+  User,
 } from 'lucide-react';
 import {
   BRAND_TIERS,
@@ -57,7 +58,7 @@ interface AdminDashboardProps {
   onAddExpense: (expense: Omit<ExpenseItem, 'id'>) => void;
 }
 
-type AdminTab = 'overview' | 'bookings' | 'inventory' | 'finance' | 'cms';
+type AdminTab = 'overview' | 'bookings' | 'inventory' | 'finance' | 'cms' | 'profile';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   bookings,
@@ -264,24 +265,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="brand-name" style={{ fontSize: '0.96rem', color: '#f7f3ec', letterSpacing: '0.06em' }}>
           {siteContent.brandName}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button
-            type="button"
-            onClick={onBackToSite}
-            aria-label="Website Publik"
-            style={{ color: '#e4c99b', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.72rem' }}
-          >
-            <ArrowLeft size={15} /> Web
-          </button>
-          <button
-            type="button"
-            onClick={onLogout}
-            aria-label="Keluar"
-            style={{ color: 'rgba(247,243,236,0.72)', display: 'inline-flex', alignItems: 'center' }}
-          >
-            <LogOut size={16} />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onBackToSite}
+          aria-label="Website Publik"
+          style={{ color: '#e4c99b', display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.74rem' }}
+        >
+          <ArrowLeft size={15} /> Web
+        </button>
       </header>
 
       {/* Sidebar (Desktop) */}
@@ -350,7 +341,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <span className="sidebar-link-left">
               <FileEdit size={17} />
-              Konten Website
+              Content Management
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-link ${activeTab === 'profile' ? 'active' : ''}`}
+            onClick={() => setActiveTab('profile')}
+          >
+            <span className="sidebar-link-left">
+              <User size={17} />
+              Profile
             </span>
           </button>
         </nav>
@@ -386,7 +388,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {activeTab === 'bookings' && 'Jadwal Booking & Klien'}
               {activeTab === 'inventory' && 'Inventory Alat & Produk'}
               {activeTab === 'finance' && 'Laporan Keuangan'}
-              {activeTab === 'cms' && 'Konten Website (CMS)'}
+              {activeTab === 'cms' && 'Content Management'}
+              {activeTab === 'profile' && 'Profile Akun'}
             </h1>
             <p className="admin-page-sub">
               {activeTab === 'overview' &&
@@ -399,6 +402,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 'Rekap pemasukan booking, pengeluaran restock, dan laba bersih bulanan.'}
               {activeTab === 'cms' &&
                 'Ubah foto, header, hero, narasi, paket harga, dan footer website secara langsung.'}
+              {activeTab === 'profile' &&
+                'Informasi akun admin yang sedang masuk dan pengaturan sesi.'}
             </p>
           </div>
           <div className="toolbar">
@@ -1266,6 +1271,76 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onReset={onResetSiteContent}
           />
         )}
+
+        {/* =====================================================
+            TAB: PROFILE
+           ===================================================== */}
+        {activeTab === 'profile' && (
+          <div className="panel" style={{ maxWidth: 520 }}>
+            <div className="panel-header">
+              <h2 className="panel-title">Akun Admin Studio</h2>
+            </div>
+            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div
+                  style={{
+                    width: 52,
+                    height: 52,
+                    borderRadius: '50%',
+                    background: 'var(--accent-gold-light)',
+                    color: 'var(--accent-gold-dark)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <User size={22} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, fontSize: '0.96rem', color: 'var(--text-primary)' }}>
+                    {siteContent.brandName}
+                  </div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
+                    {userEmail || 'Admin Terautentikasi'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="detail-grid" style={{ marginBottom: 4 }}>
+                <div className="detail-box">
+                  <div className="detail-box-label">Status Sesi</div>
+                  <div className="detail-box-value" style={{ color: 'var(--status-ok)' }}>
+                    Aktif (Google Auth)
+                  </div>
+                </div>
+                <div className="detail-box">
+                  <div className="detail-box-label">Database</div>
+                  <div className="detail-box-value">Firestore Cloud</div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  style={{ width: '100%' }}
+                  onClick={onBackToSite}
+                >
+                  <ArrowLeft size={15} /> Lihat Website Publik
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ width: '100%', background: 'var(--status-danger)' }}
+                  onClick={onLogout}
+                >
+                  <LogOut size={15} /> Keluar (Logout)
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
 
       {/* Modal: Add / Edit Inventory Item */}
@@ -1941,8 +2016,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           className={`mobile-tab-btn ${activeTab === 'cms' ? 'active' : ''}`}
           onClick={() => setActiveTab('cms')}
         >
-          <FileEdit size={19} />
-          <span>CMS</span>
+          <FileEdit size={18} />
+          <span>Konten</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-tab-btn ${activeTab === 'profile' ? 'active' : ''}`}
+          onClick={() => setActiveTab('profile')}
+        >
+          <User size={18} />
+          <span>Profile</span>
         </button>
       </nav>
     </div>
