@@ -1,0 +1,1069 @@
+import React, { useMemo, useState } from 'react';
+import {
+  LayoutDashboard,
+  Calendar,
+  Package,
+  Wallet,
+  ArrowLeft,
+  AlertTriangle,
+  Plus,
+  Search,
+  Bell,
+  CheckCircle2,
+  X,
+  TrendingUp,
+} from 'lucide-react';
+import {
+  MONTHLY_STATS,
+  formatIDR,
+  type BookingItem,
+  type InventoryItem,
+  type ExpenseItem,
+} from '../data/studioData';
+
+interface AdminDashboardProps {
+  bookings: BookingItem[];
+  inventory: InventoryItem[];
+  expenses: ExpenseItem[];
+  onBackToSite: () => void;
+  onUpdateBookingStatus: (id: string, status: BookingItem['status']) => void;
+  onToggleReminder: (id: string) => void;
+  onAddBooking: (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => void;
+  onAdjustStock: (id: string, delta: number) => void;
+  onAddInventory: (item: Omit<InventoryItem, 'id'>) => void;
+  onAddExpense: (expense: Omit<ExpenseItem, 'id'>) => void;
+}
+
+type AdminTab = 'overview' | 'bookings' | 'inventory' | 'finance';
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  bookings,
+  inventory,
+  expenses,
+  onBackToSite,
+  onUpdateBookingStatus,
+  onToggleReminder,
+  onAddBooking,
+  onAdjustStock,
+  onAddInventory,
+  onAddExpense,
+}) => {
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [bookingSearch, setBookingSearch] = useState('');
+  const [invSearch, setInvSearch] = useState('');
+  const [onlyRestock, setOnlyRestock] = useState(false);
+
+  const [invModalOpen, setInvModalOpen] = useState(false);
+  const [expModalOpen, setExpModalOpen] = useState(false);
+  const [bkModalOpen, setBkModalOpen] = useState(false);
+
+  const [newInv, setNewInv] = useState({
+    name: '',
+    brand: '',
+    category: 'Complexion' as InventoryItem['category'],
+    shade: '',
+    stock: 2,
+    minStock: 2,
+    unit: 'pcs',
+    unitPrice: 500000,
+    supplier: '',
+    lastRestocked: '2026-12-24',
+  });
+
+  const [newExp, setNewExp] = useState({
+    date: '2026-12-24',
+    category: 'Restock Kosmetik' as ExpenseItem['category'],
+    description: '',
+    amount: 0,
+  });
+
+  const [newBk, setNewBk] = useState({
+    clientName: '',
+    phone: '',
+    eventDate: '2027-01-20',
+    eventTime: '06:00',
+    service: 'Signature Bridal',
+    location: '',
+    totalPrice: 7500000,
+    dpPaid: 3750000,
+    status: 'DP Diterima' as BookingItem['status'],
+    lookNotes: '',
+  });
+
+  const restockItems = useMemo(
+    () => inventory.filter((item) => item.stock <= item.minStock),
+    [inventory]
+  );
+
+  const totalRevenue = useMemo(
+    () => bookings.reduce((sum, b) => sum + b.totalPrice, 0),
+    [bookings]
+  );
+  const totalDpCollected = useMemo(
+    () => bookings.reduce((sum, b) => sum + b.dpPaid, 0),
+    [bookings]
+  );
+  const totalExpenses = useMemo(
+    () => expenses.reduce((sum, e) => sum + e.amount, 0),
+    [expenses]
+  );
+  const totalKitValue = useMemo(
+    () => inventory.reduce((sum, i) => sum + i.stock * i.unitPrice, 0),
+    [inventory]
+  );
+  const estRestockCost = useMemo(
+    () =>
+      restockItems.reduce(
+        (sum, i) => sum + Math.max(1, i.minStock - i.stock + 1) * i.unitPrice,
+        0
+      ),
+    [restockItems]
+  );
+
+  const filteredBookings = bookings.filter(
+    (b) =>
+      b.clientName.toLowerCase().includes(bookingSearch.toLowerCase()) ||
+      b.service.toLowerCase().includes(bookingSearch.toLowerCase()) ||
+      b.location.toLowerCase().includes(bookingSearch.toLowerCase())
+  );
+
+  const filteredInventory = inventory.filter((item) => {
+    const matchesSearch =
+      item.name.toLowerCase().includes(invSearch.toLowerCase()) ||
+      item.brand.toLowerCase().includes(invSearch.toLowerCase()) ||
+      item.category.toLowerCase().includes(invSearch.toLowerCase());
+    const matchesRestock = !onlyRestock || item.stock <= item.minStock;
+    return matchesSearch && matchesRestock;
+  });
+
+  const getStockBadge = (item: InventoryItem) => {
+    if (item.stock <= 0) return <span className="badge badge-danger">Habis</span>;
+    if (item.stock < item.minStock)
+      return <span className="badge badge-danger">Segera Restock</span>;
+    if (item.stock === item.minStock)
+      return <span className="badge badge-warn">Menipis</span>;
+    return <span className="badge badge-ok">Aman</span>;
+  };
+
+  const getStatusBadge = (status: BookingItem['status']) => {
+    switch (status) {
+      case 'Lunas':
+      case 'Selesai':
+        return 'badge badge-ok';
+      case 'DP Diterima':
+        return 'badge badge-gold';
+      default:
+        return 'badge badge-warn';
+    }
+  };
+
+  const maxMonthlyVal = Math.max(...MONTHLY_STATS.map((m) => m.income), 1);
+
+  return (
+    <div className="admin-shell">
+      {/* Sidebar */}
+      <aside className="admin-sidebar">
+        <div className="sidebar-brand">
+          <div className="brand-name" style={{ fontSize: '1.22rem', color: '#f7f3ec' }}>
+            Atelier Lumière
+          </div>
+          <div className="brand-sub" style={{ color: 'rgba(247,243,236,0.45)' }}>
+            Studio Management
+          </div>
+        </div>
+
+        <nav className="sidebar-nav" aria-label="Menu studio admin">
+          <button
+            type="button"
+            className={`sidebar-link ${activeTab === 'overview' ? 'active' : ''}`}
+            onClick={() => setActiveTab('overview')}
+          >
+            <span className="sidebar-link-left">
+              <LayoutDashboard size={17} />
+              Ringkasan
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-link ${activeTab === 'bookings' ? 'active' : ''}`}
+            onClick={() => setActiveTab('bookings')}
+          >
+            <span className="sidebar-link-left">
+              <Calendar size={17} />
+              Jadwal & Klien
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-link ${activeTab === 'inventory' ? 'active' : ''}`}
+            onClick={() => setActiveTab('inventory')}
+          >
+            <span className="sidebar-link-left">
+              <Package size={17} />
+              Inventory & Kit
+            </span>
+            {restockItems.length > 0 && (
+              <span className="sidebar-count">{restockItems.length}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-link ${activeTab === 'finance' ? 'active' : ''}`}
+            onClick={() => setActiveTab('finance')}
+          >
+            <span className="sidebar-link-left">
+              <Wallet size={17} />
+              Keuangan
+            </span>
+          </button>
+        </nav>
+
+        <button
+          type="button"
+          className="sidebar-link"
+          style={{ marginTop: 18, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 18 }}
+          onClick={onBackToSite}
+        >
+          <span className="sidebar-link-left">
+            <ArrowLeft size={16} />
+            Website Publik
+          </span>
+        </button>
+      </aside>
+
+      {/* Main Content */}
+      <main className="admin-main">
+        {/* Topbar */}
+        <div className="admin-topbar">
+          <div>
+            <h1 className="admin-page-title">
+              {activeTab === 'overview' && 'Ringkasan Studio'}
+              {activeTab === 'bookings' && 'Jadwal Booking & Klien'}
+              {activeTab === 'inventory' && 'Inventory Alat & Produk'}
+              {activeTab === 'finance' && 'Laporan Keuangan'}
+            </h1>
+            <p className="admin-page-sub">
+              {activeTab === 'overview' &&
+                'Pantau performa bisnis, jadwal H-1, dan status restock kit luxury Anda.'}
+              {activeTab === 'bookings' &&
+                'Kelola reservasi, status DP/pelunasan, pengingat H-1, dan catatan makeup klien.'}
+              {activeTab === 'inventory' &&
+                'Kontrol stok produk pro-kit, harga satuan, nilai aset, dan pengingat restock otomatis.'}
+              {activeTab === 'finance' &&
+                'Rekap pemasukan booking, pengeluaran restock, dan laba bersih bulanan.'}
+            </p>
+          </div>
+          <div className="toolbar">
+            {activeTab === 'bookings' && (
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                onClick={() => setBkModalOpen(true)}
+              >
+                <Plus size={15} />
+                Booking Baru
+              </button>
+            )}
+            {activeTab === 'inventory' && (
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                onClick={() => setInvModalOpen(true)}
+              >
+                <Plus size={15} />
+                Tambah Item Kit
+              </button>
+            )}
+            {activeTab === 'finance' && (
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                onClick={() => setExpModalOpen(true)}
+              >
+                <Plus size={15} />
+                Catat Pengeluaran
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* =====================================================
+            TAB: OVERVIEW
+           ===================================================== */}
+        {activeTab === 'overview' && (
+          <>
+            <div className="kpi-grid">
+              <div className="kpi-card">
+                <div className="kpi-label">
+                  <span>Nilai Booking Aktif</span>
+                  <TrendingUp size={15} color="#b08d57" />
+                </div>
+                <div className="kpi-value">{formatIDR(totalRevenue)}</div>
+                <div className="kpi-hint">{bookings.length} total klien terdaftar</div>
+              </div>
+
+              <div className="kpi-card">
+                <div className="kpi-label">
+                  <span>Kas / DP Diterima</span>
+                  <Wallet size={15} color="#b08d57" />
+                </div>
+                <div className="kpi-value">{formatIDR(totalDpCollected)}</div>
+                <div className="kpi-hint">
+                  Sisa piutang {formatIDR(Math.max(0, totalRevenue - totalDpCollected))}
+                </div>
+              </div>
+
+              <div className="kpi-card">
+                <div className="kpi-label">
+                  <span>Nilai Aset Pro-Kit</span>
+                  <Package size={15} color="#b08d57" />
+                </div>
+                <div className="kpi-value">{formatIDR(totalKitValue)}</div>
+                <div className="kpi-hint">{inventory.length} SKU produk & kuas</div>
+              </div>
+
+              <div className="kpi-card">
+                <div className="kpi-label">
+                  <span>Perlu Restock</span>
+                  <AlertTriangle size={15} color="#9e3d3d" />
+                </div>
+                <div className="kpi-value" style={{ color: 'var(--status-danger)' }}>
+                  {restockItems.length} Item
+                </div>
+                <div className="kpi-hint">Est. biaya {formatIDR(estRestockCost)}</div>
+              </div>
+            </div>
+
+            <div className="overview-grid">
+              <div className="panel">
+                <div className="panel-header">
+                  <h2 className="panel-title">Jadwal Terdekat & Pengingat H-1</h2>
+                  <button
+                    type="button"
+                    className="btn-outline btn-sm"
+                    onClick={() => setActiveTab('bookings')}
+                  >
+                    Lihat Semua
+                  </button>
+                </div>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Tanggal</th>
+                        <th>Klien & Layanan</th>
+                        <th>Status</th>
+                        <th>H-1</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bookings.slice(0, 4).map((b) => (
+                        <tr key={b.id}>
+                          <td>
+                            <div style={{ fontWeight: 600 }}>{b.eventDate}</div>
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                              {b.eventTime} WIB
+                            </div>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: 500 }}>{b.clientName}</div>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                              {b.service} · {b.location}
+                            </div>
+                          </td>
+                          <td>
+                            <span className={getStatusBadge(b.status)}>{b.status}</span>
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className={`badge ${b.reminderSent ? 'badge-ok' : 'badge-neutral'}`}
+                              onClick={() => onToggleReminder(b.id)}
+                            >
+                              {b.reminderSent ? (
+                                <>
+                                  <CheckCircle2 size={12} /> Terkirim
+                                </>
+                              ) : (
+                                <>
+                                  <Bell size={12} /> Kirim
+                                </>
+                              )}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="panel">
+                <div className="panel-header">
+                  <h2 className="panel-title">Peringatan Restock</h2>
+                  <button
+                    type="button"
+                    className="btn-outline btn-sm"
+                    onClick={() => {
+                      setOnlyRestock(true);
+                      setActiveTab('inventory');
+                    }}
+                  >
+                    Kelola Stok
+                  </button>
+                </div>
+                <div className="panel-body">
+                  {restockItems.length === 0 ? (
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                      Seluruh stok alat dan produk makeup dalam kondisi aman.
+                    </p>
+                  ) : (
+                    <div className="alert-list">
+                      {restockItems.slice(0, 5).map((item) => (
+                        <div key={item.id} className="alert-item">
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: '0.84rem' }}>
+                              {item.brand} {item.name}
+                            </div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                              Sisa {item.stock} / Min {item.minStock} {item.unit} ·{' '}
+                              {formatIDR(item.unitPrice)}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn-gold btn-sm"
+                            onClick={() => onAdjustStock(item.id, 1)}
+                          >
+                            +1
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* =====================================================
+            TAB: BOOKINGS
+           ===================================================== */}
+        {activeTab === 'bookings' && (
+          <div className="panel">
+            <div className="panel-header">
+              <h2 className="panel-title">Daftar Booking ({filteredBookings.length})</h2>
+              <div className="search-box">
+                <Search size={15} />
+                <input
+                  type="text"
+                  placeholder="Cari nama klien, paket, venue..."
+                  value={bookingSearch}
+                  onChange={(e) => setBookingSearch(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>ID / Tanggal</th>
+                    <th>Klien & Kontak</th>
+                    <th>Paket & Catatan Look</th>
+                    <th>Total / DP</th>
+                    <th>Status Pembayaran</th>
+                    <th>Pengingat H-1</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredBookings.map((b) => (
+                    <tr key={b.id}>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{b.eventDate}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          {b.eventTime} WIB · {b.id}
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{b.clientName}</div>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                          {b.phone}
+                        </div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                          {b.location}
+                        </div>
+                      </td>
+                      <td style={{ maxWidth: 260 }}>
+                        <div style={{ fontWeight: 500 }}>{b.service}</div>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                          {b.lookNotes}
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{formatIDR(b.totalPrice)}</div>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                          DP: {formatIDR(b.dpPaid)}
+                        </div>
+                      </td>
+                      <td>
+                        <select
+                          className="form-select"
+                          style={{ padding: '6px 10px', fontSize: '0.78rem', minWidth: 135 }}
+                          value={b.status}
+                          onChange={(e) =>
+                            onUpdateBookingStatus(
+                              b.id,
+                              e.target.value as BookingItem['status']
+                            )
+                          }
+                        >
+                          <option value="Menunggu DP">Menunggu DP</option>
+                          <option value="DP Diterima">DP Diterima</option>
+                          <option value="Lunas">Lunas</option>
+                          <option value="Selesai">Selesai</option>
+                        </select>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`badge ${b.reminderSent ? 'badge-ok' : 'badge-neutral'}`}
+                          onClick={() => onToggleReminder(b.id)}
+                        >
+                          {b.reminderSent ? 'Sudah Diingatkan' : 'Tandai Terkirim'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* =====================================================
+            TAB: INVENTORY
+           ===================================================== */}
+        {activeTab === 'inventory' && (
+          <>
+            <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+              <div className="kpi-card">
+                <div className="kpi-label">Total Nilai Pro-Kit</div>
+                <div className="kpi-value">{formatIDR(totalKitValue)}</div>
+                <div className="kpi-hint">Berdasarkan stok × harga satuan</div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-label">Item Menipis / Restock</div>
+                <div className="kpi-value" style={{ color: 'var(--status-danger)' }}>
+                  {restockItems.length} Produk
+                </div>
+                <div className="kpi-hint">Di bawah atau sama dengan batas minimum</div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-label">Estimasi Budget Restock</div>
+                <div className="kpi-value">{formatIDR(estRestockCost)}</div>
+                <div className="kpi-hint">Untuk mengembalikan stok ke level aman</div>
+              </div>
+            </div>
+
+            <div className="panel">
+              <div className="panel-header">
+                <h2 className="panel-title">
+                  Daftar Produk & Alat ({filteredInventory.length})
+                </h2>
+                <div className="toolbar">
+                  <button
+                    type="button"
+                    className={`filter-btn ${onlyRestock ? 'active' : ''}`}
+                    onClick={() => setOnlyRestock(!onlyRestock)}
+                  >
+                    {onlyRestock ? 'Tampilkan Semua' : 'Hanya Perlu Restock'}
+                  </button>
+                  <div className="search-box">
+                    <Search size={15} />
+                    <input
+                      type="text"
+                      placeholder="Cari brand, produk, kategori..."
+                      value={invSearch}
+                      onChange={(e) => setInvSearch(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Brand & Produk</th>
+                      <th>Kategori</th>
+                      <th>Harga Satuan</th>
+                      <th>Stok / Min</th>
+                      <th>Nilai Stok</th>
+                      <th>Status</th>
+                      <th>Supplier & Terakhir Restock</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredInventory.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{item.name}</div>
+                          <div style={{ fontSize: '0.76rem', color: 'var(--accent-gold-dark)' }}>
+                            {item.brand} {item.shade ? `· ${item.shade}` : ''}
+                          </div>
+                        </td>
+                        <td>
+                          <span className="badge badge-neutral">{item.category}</span>
+                        </td>
+                        <td>{formatIDR(item.unitPrice)}</td>
+                        <td>
+                          <div className="stock-control">
+                            <button
+                              type="button"
+                              className="stock-btn"
+                              onClick={() => onAdjustStock(item.id, -1)}
+                              aria-label="Kurangi stok"
+                            >
+                              −
+                            </button>
+                            <span style={{ fontWeight: 600, minWidth: 20, textAlign: 'center' }}>
+                              {item.stock}
+                            </span>
+                            <button
+                              type="button"
+                              className="stock-btn"
+                              onClick={() => onAdjustStock(item.id, 1)}
+                              aria-label="Tambah stok"
+                            >
+                              +
+                            </button>
+                          </div>
+                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                            Min: {item.minStock} {item.unit}
+                          </div>
+                        </td>
+                        <td style={{ fontWeight: 500 }}>
+                          {formatIDR(item.stock * item.unitPrice)}
+                        </td>
+                        <td>{getStockBadge(item)}</td>
+                        <td>
+                          <div style={{ fontSize: '0.8rem' }}>{item.supplier}</div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            Restock: {item.lastRestocked}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* =====================================================
+            TAB: FINANCE
+           ===================================================== */}
+        {activeTab === 'finance' && (
+          <>
+            <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+              <div className="kpi-card">
+                <div className="kpi-label">Pemasukan Booking (Des)</div>
+                <div className="kpi-value">{formatIDR(24800000)}</div>
+                <div className="kpi-hint">+26.5% dibanding bulan lalu</div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-label">Pengeluaran Tercatat</div>
+                <div className="kpi-value">{formatIDR(totalExpenses)}</div>
+                <div className="kpi-hint">{expenses.length} transaksi operasional</div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-label">Estimasi Laba Bersih</div>
+                <div className="kpi-value" style={{ color: 'var(--status-ok)' }}>
+                  {formatIDR(24800000 - totalExpenses)}
+                </div>
+                <div className="kpi-hint">Margin sehat di atas 75%</div>
+              </div>
+            </div>
+
+            <div className="panel">
+              <div className="panel-header">
+                <h2 className="panel-title">Arus Kas 6 Bulan Terakhir</h2>
+                <div style={{ display: 'flex', gap: 16, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <i style={{ width: 10, height: 10, background: 'var(--accent-gold)', borderRadius: 2, display: 'inline-block' }} />
+                    Pemasukan
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <i style={{ width: 10, height: 10, background: '#d5c8b7', borderRadius: 2, display: 'inline-block' }} />
+                    Pengeluaran
+                  </span>
+                </div>
+              </div>
+              <div className="panel-body">
+                <div className="bar-chart">
+                  {MONTHLY_STATS.map((m) => (
+                    <div key={m.month} className="bar-col">
+                      <div className="bar-pair">
+                        <div
+                          className="bar-income"
+                          style={{ height: `${(m.income / maxMonthlyVal) * 100}%` }}
+                          title={`Pemasukan: ${formatIDR(m.income)}`}
+                        />
+                        <div
+                          className="bar-expense"
+                          style={{ height: `${(m.expense / maxMonthlyVal) * 100}%` }}
+                          title={`Pengeluaran: ${formatIDR(m.expense)}`}
+                        />
+                      </div>
+                      <span className="bar-label">{m.month}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="panel">
+              <div className="panel-header">
+                <h2 className="panel-title">Riwayat Pengeluaran & Restock</h2>
+              </div>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>Kategori</th>
+                      <th>Deskripsi</th>
+                      <th>Nominal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {expenses.map((exp) => (
+                      <tr key={exp.id}>
+                        <td>{exp.date}</td>
+                        <td>
+                          <span className="badge badge-neutral">{exp.category}</span>
+                        </td>
+                        <td>{exp.description}</td>
+                        <td style={{ fontWeight: 600, color: 'var(--status-danger)' }}>
+                          − {formatIDR(exp.amount)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
+      </main>
+
+      {/* Modal: Add Inventory Item */}
+      {invModalOpen && (
+        <div className="modal-backdrop" onClick={() => setInvModalOpen(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">Tambah Item Pro-Kit</h3>
+              <button type="button" onClick={() => setInvModalOpen(false)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onAddInventory(newInv);
+                  setInvModalOpen(false);
+                }}
+              >
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Brand</label>
+                    <input
+                      className="form-input"
+                      required
+                      placeholder="mis. Hourglass"
+                      value={newInv.brand}
+                      onChange={(e) => setNewInv({ ...newInv, brand: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Nama Produk</label>
+                    <input
+                      className="form-input"
+                      required
+                      placeholder="mis. Ambient Lighting Powder"
+                      value={newInv.name}
+                      onChange={(e) => setNewInv({ ...newInv, name: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Kategori</label>
+                    <select
+                      className="form-select"
+                      value={newInv.category}
+                      onChange={(e) =>
+                        setNewInv({
+                          ...newInv,
+                          category: e.target.value as InventoryItem['category'],
+                        })
+                      }
+                    >
+                      <option value="Complexion">Complexion</option>
+                      <option value="Eyes">Eyes</option>
+                      <option value="Lips">Lips</option>
+                      <option value="Skin Prep">Skin Prep</option>
+                      <option value="Brushes & Tools">Brushes & Tools</option>
+                      <option value="Hygiene">Hygiene</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Shade / Varian</label>
+                    <input
+                      className="form-input"
+                      placeholder="mis. Diffused Light"
+                      value={newInv.shade}
+                      onChange={(e) => setNewInv({ ...newInv, shade: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Stok Awal</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      min={0}
+                      value={newInv.stock}
+                      onChange={(e) => setNewInv({ ...newInv, stock: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Batas Minimum</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      min={1}
+                      value={newInv.minStock}
+                      onChange={(e) =>
+                        setNewInv({ ...newInv, minStock: Number(e.target.value) })
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Harga Satuan (IDR)</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      min={0}
+                      value={newInv.unitPrice}
+                      onChange={(e) =>
+                        setNewInv({ ...newInv, unitPrice: Number(e.target.value) })
+                      }
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Supplier</label>
+                    <input
+                      className="form-input"
+                      placeholder="mis. Sephora Indonesia"
+                      value={newInv.supplier}
+                      onChange={(e) => setNewInv({ ...newInv, supplier: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <button type="submit" className="btn-primary" style={{ width: '100%' }}>
+                  Simpan ke Inventory
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Add Expense */}
+      {expModalOpen && (
+        <div className="modal-backdrop" onClick={() => setExpModalOpen(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">Catat Pengeluaran</h3>
+              <button type="button" onClick={() => setExpModalOpen(false)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onAddExpense(newExp);
+                  setExpModalOpen(false);
+                }}
+              >
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Tanggal</label>
+                    <input
+                      type="date"
+                      className="form-input"
+                      required
+                      value={newExp.date}
+                      onChange={(e) => setNewExp({ ...newExp, date: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Kategori</label>
+                    <select
+                      className="form-select"
+                      value={newExp.category}
+                      onChange={(e) =>
+                        setNewExp({
+                          ...newExp,
+                          category: e.target.value as ExpenseItem['category'],
+                        })
+                      }
+                    >
+                      <option value="Restock Kosmetik">Restock Kosmetik</option>
+                      <option value="Transport & Akomodasi">Transport & Akomodasi</option>
+                      <option value="Studio & Peralatan">Studio & Peralatan</option>
+                      <option value="Marketing">Marketing</option>
+                      <option value="Lainnya">Lainnya</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Deskripsi</label>
+                  <input
+                    className="form-input"
+                    required
+                    placeholder="mis. Restock CT Setting Spray 2 botol"
+                    value={newExp.description}
+                    onChange={(e) => setNewExp({ ...newExp, description: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Nominal (IDR)</label>
+                  <input
+                    type="number"
+                    className="form-input"
+                    required
+                    min={1000}
+                    value={newExp.amount}
+                    onChange={(e) => setNewExp({ ...newExp, amount: Number(e.target.value) })}
+                  />
+                </div>
+                <button type="submit" className="btn-primary" style={{ width: '100%' }}>
+                  Simpan Pengeluaran
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Add Booking */}
+      {bkModalOpen && (
+        <div className="modal-backdrop" onClick={() => setBkModalOpen(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">Tambah Booking Manual</h3>
+              <button type="button" onClick={() => setBkModalOpen(false)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onAddBooking(newBk);
+                  setBkModalOpen(false);
+                }}
+              >
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Nama Klien</label>
+                    <input
+                      className="form-input"
+                      required
+                      value={newBk.clientName}
+                      onChange={(e) => setNewBk({ ...newBk, clientName: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">No. WhatsApp</label>
+                    <input
+                      className="form-input"
+                      required
+                      value={newBk.phone}
+                      onChange={(e) => setNewBk({ ...newBk, phone: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Tanggal</label>
+                    <input
+                      type="date"
+                      className="form-input"
+                      value={newBk.eventDate}
+                      onChange={(e) => setNewBk({ ...newBk, eventDate: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Jam</label>
+                    <input
+                      type="time"
+                      className="form-input"
+                      value={newBk.eventTime}
+                      onChange={(e) => setNewBk({ ...newBk, eventTime: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Lokasi / Venue</label>
+                  <input
+                    className="form-input"
+                    value={newBk.location}
+                    onChange={(e) => setNewBk({ ...newBk, location: e.target.value })}
+                  />
+                </div>
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Total Harga (IDR)</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      value={newBk.totalPrice}
+                      onChange={(e) =>
+                        setNewBk({ ...newBk, totalPrice: Number(e.target.value) })
+                      }
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">DP Masuk (IDR)</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      value={newBk.dpPaid}
+                      onChange={(e) => setNewBk({ ...newBk, dpPaid: Number(e.target.value) })}
+                    />
+                  </div>
+                </div>
+                <button type="submit" className="btn-primary" style={{ width: '100%' }}>
+                  Simpan Jadwal Booking
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
