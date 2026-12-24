@@ -100,6 +100,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [bkModalOpen, setBkModalOpen] = useState(false);
   const [editingBkId, setEditingBkId] = useState<string | null>(null);
   const [editingExpId, setEditingExpId] = useState<string | null>(null);
+  const [ledgerFilter, setLedgerFilter] = useState<'all' | 'income' | 'expense'>('all');
 
   const [newInv, setNewInv] = useState({
     name: '',
@@ -225,6 +226,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ),
     [restockItems]
   );
+
+  // Unified Accounting Ledger (Pemasukan from Bookings + Pengeluaran from Expenses/Restocks)
+  const ledgerEntries = useMemo(() => {
+    const incomeRows = bookings
+      .filter((b) => b.dpPaid > 0)
+      .map((b) => ({
+        id: `INC-${b.id}`,
+        sourceId: b.id,
+        date: b.eventDate,
+        type: 'income' as const,
+        category:
+          b.status === 'Lunas' || b.status === 'Selesai'
+            ? 'Pelunasan Booking'
+            : 'DP Booking',
+        description: `${b.clientName} — ${b.service}`,
+        amount: b.dpPaid,
+        expenseRef: undefined as ExpenseItem | undefined,
+      }));
+
+    const expenseRows = expenses.map((e) => ({
+      id: e.id,
+      sourceId: e.id,
+      date: e.date,
+      type: 'expense' as const,
+      category: e.category,
+      description: e.description,
+      amount: e.amount,
+      expenseRef: e as ExpenseItem | undefined,
+    }));
+
+    return [...incomeRows, ...expenseRows].sort((a, b) =>
+      b.date.localeCompare(a.date)
+    );
+  }, [bookings, expenses]);
+
+  const filteredLedger = useMemo(() => {
+    if (ledgerFilter === 'all') return ledgerEntries;
+    return ledgerEntries.filter((row) => row.type === ledgerFilter);
+  }, [ledgerEntries, ledgerFilter]);
 
   const filteredBookings = bookings.filter(
     (b) =>
@@ -1296,80 +1336,131 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             <div className="panel">
               <div className="panel-header">
-                <h2 className="panel-title">Riwayat Pengeluaran & Restock</h2>
+                <h2 className="panel-title">
+                  Jurnal Transaksi ({filteredLedger.length})
+                </h2>
+                <div className="portfolio-filters">
+                  {(
+                    [
+                      ['all', 'Semua'],
+                      ['income', 'Pemasukan'],
+                      ['expense', 'Pengeluaran'],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={`filter-btn ${ledgerFilter === val ? 'active' : ''}`}
+                      onClick={() => setLedgerFilter(val)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
+
               <div className="desktop-only-table">
                 <table className="data-table">
                   <thead>
                     <tr>
                       <th>Tanggal</th>
+                      <th>Tipe</th>
                       <th>Kategori</th>
                       <th>Deskripsi</th>
-                      <th>Nominal</th>
+                      <th style={{ textAlign: 'right' }}>Debit / Kredit</th>
                       <th style={{ width: 64, textAlign: 'right' }}>Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {expenses.map((exp) => (
-                      <tr key={exp.id}>
-                        <td>{exp.date}</td>
+                    {filteredLedger.map((row) => (
+                      <tr key={row.id}>
+                        <td style={{ whiteSpace: 'nowrap' }}>{row.date}</td>
                         <td>
-                          <span className="badge badge-neutral">{exp.category}</span>
+                          <span
+                            className={`badge ${
+                              row.type === 'income' ? 'badge-ok' : 'badge-danger'
+                            }`}
+                          >
+                            {row.type === 'income' ? 'Masuk' : 'Keluar'}
+                          </span>
                         </td>
-                        <td>{exp.description}</td>
-                        <td style={{ fontWeight: 600, color: 'var(--status-danger)' }}>
-                          − {formatIDR(exp.amount)}
+                        <td>
+                          <span className="badge badge-neutral">{row.category}</span>
+                        </td>
+                        <td>{row.description}</td>
+                        <td
+                          style={{
+                            textAlign: 'right',
+                            whiteSpace: 'nowrap',
+                            fontWeight: 600,
+                            color:
+                              row.type === 'income'
+                                ? 'var(--status-ok)'
+                                : 'var(--status-danger)',
+                          }}
+                        >
+                          {row.type === 'income' ? '+ ' : '− '}
+                          {formatIDR(row.amount)}
                         </td>
                         <td style={{ textAlign: 'right' }}>
-                          <div className="action-menu-wrap">
-                            <button
-                              type="button"
-                              className={`action-trigger ${openMenuId === exp.id ? 'open' : ''}`}
-                              onClick={() =>
-                                setOpenMenuId(openMenuId === exp.id ? null : exp.id)
-                              }
-                              aria-label="Menu aksi pengeluaran"
-                            >
-                              <MoreVertical size={16} />
-                            </button>
-                            {openMenuId === exp.id && (
-                              <div className="action-popover">
-                                <button
-                                  type="button"
-                                  className="action-popover-item"
-                                  onClick={() => {
-                                    setOpenMenuId(null);
-                                    setEditingExpId(exp.id);
-                                    setNewExp({
-                                      date: exp.date,
-                                      category: exp.category,
-                                      description: exp.description,
-                                      amount: exp.amount,
-                                    });
-                                    setExpModalOpen(true);
-                                  }}
-                                >
-                                  <Pencil size={14} /> Edit Pengeluaran
-                                </button>
-                                <button
-                                  type="button"
-                                  className="action-popover-item danger"
-                                  onClick={() => {
-                                    setOpenMenuId(null);
-                                    if (
-                                      window.confirm(
-                                        `Hapus pengeluaran "${exp.description}"?`
-                                      )
-                                    ) {
-                                      onDeleteExpense(exp.id);
-                                    }
-                                  }}
-                                >
-                                  <Trash2 size={14} /> Hapus Pengeluaran
-                                </button>
-                              </div>
-                            )}
-                          </div>
+                          {row.expenseRef ? (
+                            <div className="action-menu-wrap">
+                              <button
+                                type="button"
+                                className={`action-trigger ${
+                                  openMenuId === row.id ? 'open' : ''
+                                }`}
+                                onClick={() =>
+                                  setOpenMenuId(openMenuId === row.id ? null : row.id)
+                                }
+                                aria-label="Menu aksi transaksi"
+                              >
+                                <MoreVertical size={16} />
+                              </button>
+                              {openMenuId === row.id && (
+                                <div className="action-popover">
+                                  <button
+                                    type="button"
+                                    className="action-popover-item"
+                                    onClick={() => {
+                                      const exp = row.expenseRef!;
+                                      setOpenMenuId(null);
+                                      setEditingExpId(exp.id);
+                                      setNewExp({
+                                        date: exp.date,
+                                        category: exp.category,
+                                        description: exp.description,
+                                        amount: exp.amount,
+                                      });
+                                      setExpModalOpen(true);
+                                    }}
+                                  >
+                                    <Pencil size={14} /> Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="action-popover-item danger"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      if (
+                                        window.confirm(
+                                          `Hapus transaksi "${row.description}"?`
+                                        )
+                                      ) {
+                                        onDeleteExpense(row.sourceId);
+                                      }
+                                    }}
+                                  >
+                                    <Trash2 size={14} /> Hapus
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                              Auto
+                            </span>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1377,72 +1468,121 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </table>
               </div>
 
-              {/* Mobile Expense Cards */}
+              {/* Mobile Unified Accounting Cards */}
               <div className="mobile-exp-list">
-                {expenses.map((exp) => (
-                  <div key={exp.id} className="alert-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{exp.date}</span>
-                        <span className="badge badge-neutral">{exp.category}</span>
-                      </div>
-                      <div className="action-menu-wrap">
-                        <button
-                          type="button"
-                          className={`action-trigger ${openMenuId === exp.id ? 'open' : ''}`}
-                          style={{ width: 30, height: 30 }}
-                          onClick={() =>
-                            setOpenMenuId(openMenuId === exp.id ? null : exp.id)
-                          }
-                          aria-label="Menu aksi pengeluaran"
+                {filteredLedger.map((row) => (
+                  <div
+                    key={row.id}
+                    className="alert-item"
+                    style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                          {row.date}
+                        </span>
+                        <span
+                          className={`badge ${
+                            row.type === 'income' ? 'badge-ok' : 'badge-danger'
+                          }`}
                         >
-                          <MoreVertical size={15} />
-                        </button>
-                        {openMenuId === exp.id && (
-                          <div className="action-popover">
-                            <button
-                              type="button"
-                              className="action-popover-item"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                setEditingExpId(exp.id);
-                                setNewExp({
-                                  date: exp.date,
-                                  category: exp.category,
-                                  description: exp.description,
-                                  amount: exp.amount,
-                                });
-                                setExpModalOpen(true);
-                              }}
-                            >
-                              <Pencil size={14} /> Edit Pengeluaran
-                            </button>
-                            <button
-                              type="button"
-                              className="action-popover-item danger"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                if (
-                                  window.confirm(
-                                    `Hapus pengeluaran "${exp.description}"?`
-                                  )
-                                ) {
-                                  onDeleteExpense(exp.id);
-                                }
-                              }}
-                            >
-                              <Trash2 size={14} /> Hapus Pengeluaran
-                            </button>
-                          </div>
-                        )}
+                          {row.type === 'income' ? 'Masuk' : 'Keluar'}
+                        </span>
+                        <span className="badge badge-neutral">{row.category}</span>
                       </div>
+                      {row.expenseRef && (
+                        <div className="action-menu-wrap">
+                          <button
+                            type="button"
+                            className={`action-trigger ${
+                              openMenuId === row.id ? 'open' : ''
+                            }`}
+                            style={{ width: 30, height: 30 }}
+                            onClick={() =>
+                              setOpenMenuId(openMenuId === row.id ? null : row.id)
+                            }
+                            aria-label="Menu aksi transaksi"
+                          >
+                            <MoreVertical size={15} />
+                          </button>
+                          {openMenuId === row.id && (
+                            <div className="action-popover">
+                              <button
+                                type="button"
+                                className="action-popover-item"
+                                onClick={() => {
+                                  const exp = row.expenseRef!;
+                                  setOpenMenuId(null);
+                                  setEditingExpId(exp.id);
+                                  setNewExp({
+                                    date: exp.date,
+                                    category: exp.category,
+                                    description: exp.description,
+                                    amount: exp.amount,
+                                  });
+                                  setExpModalOpen(true);
+                                }}
+                              >
+                                <Pencil size={14} /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                className="action-popover-item danger"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  if (
+                                    window.confirm(
+                                      `Hapus transaksi "${row.description}"?`
+                                    )
+                                  ) {
+                                    onDeleteExpense(row.sourceId);
+                                  }
+                                }}
+                              >
+                                <Trash2 size={14} /> Hapus
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                      <span style={{ fontSize: '0.84rem', color: 'var(--text-primary)', flex: 1, minWidth: 0 }}>
-                        {exp.description}
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        gap: 10,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: '0.84rem',
+                          color: 'var(--text-primary)',
+                          flex: 1,
+                          minWidth: 0,
+                        }}
+                      >
+                        {row.description}
                       </span>
-                      <strong style={{ fontSize: '0.86rem', color: 'var(--status-danger)', whiteSpace: 'nowrap' }}>
-                        − {formatIDR(exp.amount)}
+                      <strong
+                        style={{
+                          fontSize: '0.86rem',
+                          whiteSpace: 'nowrap',
+                          color:
+                            row.type === 'income'
+                              ? 'var(--status-ok)'
+                              : 'var(--status-danger)',
+                        }}
+                      >
+                        {row.type === 'income' ? '+ ' : '− '}
+                        {formatIDR(row.amount)}
                       </strong>
                     </div>
                   </div>

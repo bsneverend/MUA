@@ -25,6 +25,7 @@ import {
   type BookingItem,
   type ExpenseItem,
   type InventoryItem,
+  type RestockEntry,
   type SiteContent,
 } from './data/studioData';
 
@@ -277,10 +278,45 @@ export function App() {
   };
 
   const handleUpdateInventory = (id: string, updated: Partial<InventoryItem>) => {
+    const target = inventory.find((item) => item.id === id);
+    const stockDelta =
+      target && typeof updated.stock === 'number' ? updated.stock - target.stock : 0;
+
+    let patch: Partial<InventoryItem> = { ...updated };
+
+    if (target && stockDelta > 0) {
+      const today = new Date().toISOString().slice(0, 10);
+      const price = updated.unitPrice ?? target.unitPrice;
+      const supplier = updated.supplier ?? target.supplier;
+      const entry: RestockEntry = {
+        date: today,
+        qty: stockDelta,
+        unitPrice: price,
+        supplier: supplier || 'Edit Stok',
+        note: 'Penambahan stok via Edit Produk',
+      };
+      patch = {
+        ...patch,
+        lastRestocked: today,
+        restockHistory: [entry, ...(target.restockHistory || [])],
+      };
+
+      const expId = `EXP-${Date.now().toString().slice(-6)}`;
+      const autoExpense: ExpenseItem = {
+        id: expId,
+        date: today,
+        category: 'Restock Kosmetik',
+        description: `Restock ${updated.brand ?? target.brand} ${updated.name ?? target.name} (+${stockDelta} ${updated.unit ?? target.unit})`,
+        amount: stockDelta * price,
+      };
+      setExpenses((prev) => [autoExpense, ...prev]);
+      setDoc(doc(db, 'expenses', expId), autoExpense).catch(() => {});
+    }
+
     setInventory((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...updated } : item))
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
     );
-    updateDoc(doc(db, 'inventory', id), updated).catch(() => {});
+    updateDoc(doc(db, 'inventory', id), patch).catch(() => {});
   };
 
   const handleRecordRestock = (
