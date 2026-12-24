@@ -283,7 +283,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Sidebar (Desktop) */}
       <aside className="admin-sidebar">
         <div className="sidebar-brand">
-          <div className="brand-name" style={{ fontSize: '1.05rem', color: '#f7f3ec', letterSpacing: '0.06em' }}>
+          <div className="brand-name" style={{ fontSize: '0.9rem', color: '#f7f3ec', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
             {siteContent.brandName}
           </div>
           <div className="brand-sub" style={{ color: 'rgba(247,243,236,0.45)' }}>
@@ -364,7 +364,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         <div style={{ marginTop: 18, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
           {userEmail && (
-            <div style={{ fontSize: '0.72rem', color: 'rgba(247,243,236,0.52)', padding: '0 14px 4px', wordBreak: 'break-all' }}>
+            <div
+              style={{
+                fontSize: '0.68rem',
+                color: 'rgba(247,243,236,0.52)',
+                padding: '0 10px 4px',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={userEmail}
+            >
               {userEmail}
             </div>
           )}

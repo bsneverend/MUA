@@ -747,7 +747,7 @@ img {
    ========================================================= */
 .admin-shell {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 276px 1fr;
   min-height: 100vh;
   background: var(--bg-ivory);
 }
@@ -761,6 +761,7 @@ img {
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow: hidden;
 }
 
 .sidebar-brand {
