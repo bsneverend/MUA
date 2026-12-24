@@ -1,4 +1,12 @@
 import { useEffect, useState } from 'react';
+import {
+  collection,
+  doc,
+  onSnapshot,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import { db } from './firebase';
 import { PublicWebsite } from './components/PublicWebsite';
 import { AdminDashboard } from './components/AdminDashboard';
 import {
@@ -11,9 +19,9 @@ import {
 } from './data/studioData';
 
 const STORAGE_KEYS = {
-  bookings: 'atelier_lumiere_bookings_v1',
-  inventory: 'atelier_lumiere_inventory_v1',
-  expenses: 'atelier_lumiere_expenses_v1',
+  bookings: 'makeupartist_byagnayu_bookings_v1',
+  inventory: 'makeupartist_byagnayu_inventory_v1',
+  expenses: 'makeupartist_byagnayu_expenses_v1',
 };
 
 function loadState<T>(key: string, fallback: T): T {
@@ -38,6 +46,7 @@ export function App() {
     loadState(STORAGE_KEYS.expenses, INITIAL_EXPENSES)
   );
 
+  // Local backup cache
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(bookings));
   }, [bookings]);
@@ -50,54 +59,102 @@ export function App() {
     localStorage.setItem(STORAGE_KEYS.expenses, JSON.stringify(expenses));
   }, [expenses]);
 
+  // Real-time Firestore sync (gracefully falls back to local state if rules deny access)
+  useEffect(() => {
+    const unsubBookings = onSnapshot(
+      collection(db, 'bookings'),
+      (snap) => {
+        if (!snap.empty) {
+          const items = snap.docs.map((d) => d.data() as BookingItem);
+          setBookings(items.sort((a, b) => b.id.localeCompare(a.id)));
+        }
+      },
+      () => {}
+    );
+
+    const unsubInventory = onSnapshot(
+      collection(db, 'inventory'),
+      (snap) => {
+        if (!snap.empty) {
+          const items = snap.docs.map((d) => d.data() as InventoryItem);
+          setInventory(items.sort((a, b) => a.id.localeCompare(b.id)));
+        }
+      },
+      () => {}
+    );
+
+    const unsubExpenses = onSnapshot(
+      collection(db, 'expenses'),
+      (snap) => {
+        if (!snap.empty) {
+          const items = snap.docs.map((d) => d.data() as ExpenseItem);
+          setExpenses(items.sort((a, b) => b.date.localeCompare(a.date)));
+        }
+      },
+      () => {}
+    );
+
+    return () => {
+      unsubBookings();
+      unsubInventory();
+      unsubExpenses();
+    };
+  }, []);
+
   const handleAddBooking = (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => {
     const nextId = `BK-2026-${String(bookings.length + 18).padStart(3, '0')}`;
-    setBookings((prev) => [{ ...booking, id: nextId, reminderSent: false }, ...prev]);
+    const newItem: BookingItem = { ...booking, id: nextId, reminderSent: false };
+    setBookings((prev) => [newItem, ...prev]);
+    setDoc(doc(db, 'bookings', nextId), newItem).catch(() => {});
   };
 
   const handleUpdateBookingStatus = (id: string, status: BookingItem['status']) => {
+    const target = bookings.find((b) => b.id === id);
+    const nextDp =
+      status === 'Lunas' || status === 'Selesai'
+        ? target?.totalPrice ?? 0
+        : target?.dpPaid ?? 0;
     setBookings((prev) =>
-      prev.map((b) =>
-        b.id === id
-          ? {
-              ...b,
-              status,
-              dpPaid:
-                status === 'Lunas' || status === 'Selesai' ? b.totalPrice : b.dpPaid,
-            }
-          : b
-      )
+      prev.map((b) => (b.id === id ? { ...b, status, dpPaid: nextDp } : b))
     );
+    updateDoc(doc(db, 'bookings', id), { status, dpPaid: nextDp }).catch(() => {});
   };
 
   const handleToggleReminder = (id: string) => {
+    const target = bookings.find((b) => b.id === id);
+    const nextVal = !(target?.reminderSent ?? false);
     setBookings((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, reminderSent: !b.reminderSent } : b))
+      prev.map((b) => (b.id === id ? { ...b, reminderSent: nextVal } : b))
     );
+    updateDoc(doc(db, 'bookings', id), { reminderSent: nextVal }).catch(() => {});
   };
 
   const handleAdjustStock = (id: string, delta: number) => {
+    const target = inventory.find((i) => i.id === id);
+    if (!target) return;
+    const nextStock = Math.max(0, target.stock + delta);
+    const lastRestocked =
+      delta > 0 ? new Date().toISOString().slice(0, 10) : target.lastRestocked;
     setInventory((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        const nextStock = Math.max(0, item.stock + delta);
-        return {
-          ...item,
-          stock: nextStock,
-          lastRestocked: delta > 0 ? new Date().toISOString().slice(0, 10) : item.lastRestocked,
-        };
-      })
+      prev.map((item) =>
+        item.id === id ? { ...item, stock: nextStock, lastRestocked } : item
+      )
     );
+    updateDoc(doc(db, 'inventory', id), { stock: nextStock, lastRestocked }).catch(() => {});
   };
 
   const handleAddInventory = (item: Omit<InventoryItem, 'id'>) => {
     const nextId = `INV-${String(inventory.length + 1).padStart(3, '0')}`;
-    setInventory((prev) => [{ ...item, id: nextId }, ...prev]);
+    const newItem: InventoryItem = { ...item, id: nextId };
+    setInventory((prev) => [newItem, ...prev]);
+    setDoc(doc(db, 'inventory', nextId), newItem).catch(() => {});
   };
 
   const handleAddExpense = (expense: Omit<ExpenseItem, 'id'>) => {
     const nextId = `EXP-${String(expenses.length + 1).padStart(2, '0')}`;
-    setExpenses((prev) => [{ ...expense, id: nextId }, ...prev]);
+    const newItem: ExpenseItem = { ...expense, id: nextId };
+    setExpenses((prev) => [newItem, ...prev]);
+    setDoc(doc(db, 'expenses', nextId), newItem).catch(() => {});
   };
 
   if (view === 'admin') {
