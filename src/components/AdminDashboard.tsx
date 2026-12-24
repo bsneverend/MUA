@@ -757,27 +757,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {formatIDR(item.unitPrice)}
                         </td>
                         <td>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
-                            <div className="stock-control">
-                              <button
-                                type="button"
-                                className="stock-btn"
-                                onClick={() => onAdjustStock(item.id, -1)}
-                                aria-label="Kurangi stok"
-                              >
-                                −
-                              </button>
-                              <span style={{ fontWeight: 600, minWidth: 20, textAlign: 'center' }}>
-                                {item.stock}
-                              </span>
-                              <button
-                                type="button"
-                                className="stock-btn"
-                                onClick={() => onAdjustStock(item.id, 1)}
-                                aria-label="Tambah stok"
-                              >
-                                +
-                              </button>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'flex-start' }}>
+                            <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+                              {item.stock} <span style={{ fontWeight: 400, fontSize: '0.76rem', color: 'var(--text-muted)' }}>{item.unit}</span>
+                            </div>
+                            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: -3 }}>
+                              Min: {item.minStock} {item.unit}
                             </div>
                             {getStockBadge(item)}
                           </div>
