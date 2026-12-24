@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
+  DEFAULT_INVENTORY_CATEGORIES,
   MONTHLY_STATS,
   formatIDR,
   type BookingItem,
@@ -74,10 +75,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [expModalOpen, setExpModalOpen] = useState(false);
   const [bkModalOpen, setBkModalOpen] = useState(false);
 
+  const [customCategories, setCustomCategories] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('makeupartist_byagnayu_inv_cats_v1');
+      return saved ? (JSON.parse(saved) as string[]) : DEFAULT_INVENTORY_CATEGORIES;
+    } catch {
+      return DEFAULT_INVENTORY_CATEGORIES;
+    }
+  });
+  const [newCategoryInput, setNewCategoryInput] = useState('');
+
+  const handleAddCategory = () => {
+    const trimmed = newCategoryInput.trim();
+    if (!trimmed) return;
+    if (!customCategories.includes(trimmed)) {
+      const updated = [...customCategories, trimmed];
+      setCustomCategories(updated);
+      localStorage.setItem('makeupartist_byagnayu_inv_cats_v1', JSON.stringify(updated));
+    }
+    setNewInv((prev) => ({ ...prev, category: trimmed }));
+    setNewCategoryInput('');
+  };
+
   const [newInv, setNewInv] = useState({
     name: '',
     brand: '',
-    category: 'Complexion' as InventoryItem['category'],
+    category: 'Complexion' as string,
     shade: '',
     stock: 2,
     minStock: 2,
@@ -876,17 +899,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onChange={(e) =>
                         setNewInv({
                           ...newInv,
-                          category: e.target.value as InventoryItem['category'],
+                          category: e.target.value,
                         })
                       }
                     >
-                      <option value="Complexion">Complexion</option>
-                      <option value="Eyes">Eyes</option>
-                      <option value="Lips">Lips</option>
-                      <option value="Skin Prep">Skin Prep</option>
-                      <option value="Brushes & Tools">Brushes & Tools</option>
-                      <option value="Hygiene">Hygiene</option>
+                      {customCategories.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
                     </select>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                      <input
+                        className="form-input"
+                        style={{ padding: '6px 10px', fontSize: '0.78rem' }}
+                        placeholder="Kategori baru..."
+                        value={newCategoryInput}
+                        onChange={(e) => setNewCategoryInput(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="btn-outline btn-sm"
+                        style={{ padding: '6px 10px', whiteSpace: 'nowrap' }}
+                        onClick={handleAddCategory}
+                      >
+                        + Tambah
+                      </button>
+                    </div>
                   </div>
                   <div className="form-group">
                     <label className="form-label">Shade / Varian</label>

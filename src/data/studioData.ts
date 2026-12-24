@@ -32,11 +32,20 @@ export interface BookingItem {
   reminderSent: boolean;
 }
 
+export const DEFAULT_INVENTORY_CATEGORIES = [
+  'Complexion',
+  'Eyes',
+  'Lips',
+  'Skin Prep',
+  'Brushes & Tools',
+  'Hygiene',
+];
+
 export interface InventoryItem {
   id: string;
   name: string;
   brand: string;
-  category: 'Complexion' | 'Eyes' | 'Lips' | 'Skin Prep' | 'Brushes & Tools' | 'Hygiene';
+  category: string;
   shade?: string;
   stock: number;
   minStock: number;
