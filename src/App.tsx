@@ -255,6 +255,20 @@ export function App() {
     const newItem: InventoryItem = { ...item, id: nextId };
     setInventory((prev) => [newItem, ...prev]);
     setDoc(doc(db, 'inventory', nextId), newItem).catch(() => {});
+
+    // Auto-connect new inventory purchase to Laporan Keuangan (Expenses)
+    if (item.stock > 0 && item.unitPrice > 0) {
+      const expId = `EXP-${Date.now().toString().slice(-6)}`;
+      const autoExpense: ExpenseItem = {
+        id: expId,
+        date: item.lastRestocked || new Date().toISOString().slice(0, 10),
+        category: 'Restock Kosmetik',
+        description: `Pembelian ${item.brand} ${item.name} (${item.stock} ${item.unit})`,
+        amount: item.stock * item.unitPrice,
+      };
+      setExpenses((prev) => [autoExpense, ...prev]);
+      setDoc(doc(db, 'expenses', expId), autoExpense).catch(() => {});
+    }
   };
 
   const handleDeleteInventory = (id: string) => {
