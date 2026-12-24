@@ -1111,8 +1111,82 @@ img {
 }
 
 @media (max-width: 720px) {
+  html,
+  body,
+  .public-site {
+    overflow-x: hidden;
+    width: 100%;
+    max-width: 100vw;
+  }
+  .container {
+    padding: 0 18px;
+  }
+  .site-nav-inner {
+    height: 64px;
+    gap: 10px;
+  }
+  .brand-name {
+    font-size: 0.92rem;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .brand-sub {
+    font-size: 0.5rem;
+    letter-spacing: 0.16em;
+  }
   .nav-links {
     display: none;
+  }
+  .nav-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .nav-actions .btn-sm {
+    padding: 7px 10px;
+    font-size: 0.64rem;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+  #btn-nav-reserve {
+    display: none;
+  }
+  .hero {
+    min-height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hero-bg {
+    position: relative;
+    height: 360px;
+    width: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+  }
+  .hero-overlay {
+    display: none;
+  }
+  .hero-content {
+    padding: 36px 0 48px;
+    max-width: 100%;
+  }
+  .hero-title {
+    font-size: 2.35rem;
+  }
+  .hero-desc {
+    font-size: 0.94rem;
+    margin-bottom: 26px;
+  }
+  .hero-meta {
+    gap: 20px;
+    margin-top: 32px;
+    padding-top: 22px;
+  }
+  .hero-meta-value {
+    font-size: 1.45rem;
+  }
+  .section {
+    padding: 64px 0;
   }
   .portfolio-grid,
   .kpi-grid,
@@ -1122,8 +1196,5 @@ img {
   }
   .admin-main {
     padding: 20px 16px;
-  }
-  .hero-meta {
-    gap: 20px;
   }
 }
