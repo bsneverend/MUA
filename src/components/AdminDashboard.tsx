@@ -17,6 +17,8 @@ import {
   Trash2,
   Pencil,
   History,
+  MoreVertical,
+  Eye,
 } from 'lucide-react';
 import {
   BRAND_TIERS,
@@ -83,6 +85,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [invModalOpen, setInvModalOpen] = useState(false);
   const [editingInvId, setEditingInvId] = useState<string | null>(null);
   const [historyItem, setHistoryItem] = useState<InventoryItem | null>(null);
+  const [detailItem, setDetailItem] = useState<InventoryItem | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [expModalOpen, setExpModalOpen] = useState(false);
   const [bkModalOpen, setBkModalOpen] = useState(false);
 
@@ -705,22 +709,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="table-wrap">
+              <div style={{ width: '100%' }}>
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>No</th>
-                      <th>Brand</th>
-                      <th>Kategori</th>
-                      <th>Brand Country</th>
-                      <th>Jenis Produk</th>
-                      <th>Harga Satuan / Beli</th>
-                      <th>Stok</th>
-                      <th>Status</th>
-                      <th>Supplier</th>
-                      <th>History Restock</th>
-                      <th>Tanggal Expired</th>
-                      <th>Aksi</th>
+                      <th style={{ width: 44 }}>No</th>
+                      <th>Produk & Brand</th>
+                      <th>Kategori & Jenis</th>
+                      <th>Harga Beli</th>
+                      <th>Stok & Status</th>
+                      <th style={{ width: 64, textAlign: 'right' }}>Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -730,102 +728,123 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {idx + 1}
                         </td>
                         <td>
-                          <div style={{ fontWeight: 600 }}>{item.brand}</div>
-                          <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                            {item.name}
-                          </div>
-                          {item.shade && (
-                            <div style={{ fontSize: '0.7rem', color: 'var(--accent-gold-dark)' }}>
-                              {item.shade}
+                          <button
+                            type="button"
+                            onClick={() => setDetailItem(item)}
+                            style={{ textAlign: 'left', display: 'block', width: '100%' }}
+                          >
+                            <div style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
+                              {item.brand}
                             </div>
-                          )}
+                            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                              {item.name}
+                              {item.shade ? ` · ${item.shade}` : ''}
+                            </div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                              {item.brandCountry || '—'} · Exp: {item.expiryDate || '—'}
+                            </div>
+                          </button>
                         </td>
                         <td>
-                          <span className="badge badge-gold">{item.category}</span>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'flex-start' }}>
+                            <span className="badge badge-gold">{item.category}</span>
+                            <span className="badge badge-neutral">
+                              {item.productType || 'Lainnya'}
+                            </span>
+                          </div>
                         </td>
-                        <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
-                          {item.brandCountry || '—'}
-                        </td>
-                        <td>
-                          <span className="badge badge-neutral">
-                            {item.productType || 'Lainnya'}
-                          </span>
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap', fontWeight: 500 }}>
+                        <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
                           {formatIDR(item.unitPrice)}
                         </td>
                         <td>
-                          <div className="stock-control">
-                            <button
-                              type="button"
-                              className="stock-btn"
-                              onClick={() => onAdjustStock(item.id, -1)}
-                              aria-label="Kurangi stok"
-                            >
-                              −
-                            </button>
-                            <span style={{ fontWeight: 600, minWidth: 20, textAlign: 'center' }}>
-                              {item.stock}
-                            </span>
-                            <button
-                              type="button"
-                              className="stock-btn"
-                              onClick={() => onAdjustStock(item.id, 1)}
-                              aria-label="Tambah stok"
-                            >
-                              +
-                            </button>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
+                            <div className="stock-control">
+                              <button
+                                type="button"
+                                className="stock-btn"
+                                onClick={() => onAdjustStock(item.id, -1)}
+                                aria-label="Kurangi stok"
+                              >
+                                −
+                              </button>
+                              <span style={{ fontWeight: 600, minWidth: 20, textAlign: 'center' }}>
+                                {item.stock}
+                              </span>
+                              <button
+                                type="button"
+                                className="stock-btn"
+                                onClick={() => onAdjustStock(item.id, 1)}
+                                aria-label="Tambah stok"
+                              >
+                                +
+                              </button>
+                            </div>
+                            {getStockBadge(item)}
                           </div>
-                          <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                            Min: {item.minStock} {item.unit}
-                          </div>
                         </td>
-                        <td>{getStockBadge(item)}</td>
-                        <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
-                          {item.supplier || '—'}
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="badge badge-neutral"
-                            style={{ cursor: 'pointer', border: '1px solid var(--border-strong)' }}
-                            onClick={() => openHistoryModal(item)}
-                          >
-                            <History size={12} />{' '}
-                            {item.restockHistory?.length || 0} log · {item.lastRestocked}
-                          </button>
-                        </td>
-                        <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
-                          {item.expiryDate || '—'}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', gap: 6 }}>
+                        <td style={{ textAlign: 'right' }}>
+                          <div className="action-menu-wrap">
                             <button
                               type="button"
-                              className="badge badge-gold"
-                              style={{ cursor: 'pointer', border: 'none' }}
-                              onClick={() => openEditInventory(item)}
-                              title="Edit item"
+                              className={`action-trigger ${openMenuId === item.id ? 'open' : ''}`}
+                              onClick={() =>
+                                setOpenMenuId(openMenuId === item.id ? null : item.id)
+                              }
+                              aria-label="Menu aksi"
                             >
-                              <Pencil size={12} /> Edit
+                              <MoreVertical size={16} />
                             </button>
-                            <button
-                              type="button"
-                              className="badge badge-danger"
-                              style={{ cursor: 'pointer', border: 'none' }}
-                              onClick={() => {
-                                if (
-                                  window.confirm(
-                                    `Hapus "${item.brand} ${item.name}" dari inventory?`
-                                  )
-                                ) {
-                                  onDeleteInventory(item.id);
-                                }
-                              }}
-                              title="Hapus item"
-                            >
-                              <Trash2 size={12} /> Hapus
-                            </button>
+
+                            {openMenuId === item.id && (
+                              <div className="action-popover">
+                                <button
+                                  type="button"
+                                  className="action-popover-item"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    setDetailItem(item);
+                                  }}
+                                >
+                                  <Eye size={14} /> Detail Lengkap
+                                </button>
+                                <button
+                                  type="button"
+                                  className="action-popover-item"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    openHistoryModal(item);
+                                  }}
+                                >
+                                  <History size={14} /> History Restock ({item.restockHistory?.length || 0})
+                                </button>
+                                <button
+                                  type="button"
+                                  className="action-popover-item"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    openEditInventory(item);
+                                  }}
+                                >
+                                  <Pencil size={14} /> Edit Produk
+                                </button>
+                                <button
+                                  type="button"
+                                  className="action-popover-item danger"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    if (
+                                      window.confirm(
+                                        `Hapus "${item.brand} ${item.name}" dari inventory?`
+                                      )
+                                    ) {
+                                      onDeleteInventory(item.id);
+                                    }
+                                  }}
+                                >
+                                  <Trash2 size={14} /> Hapus Item
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1133,6 +1152,105 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {editingInvId ? 'Simpan Perubahan Item' : 'Simpan ke Inventory'}
                 </button>
               </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Detail Produk Pop-Up */}
+      {detailItem && (
+        <div className="modal-backdrop" onClick={() => setDetailItem(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <div style={{ fontSize: '0.72rem', letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--accent-gold)' }}>
+                  {detailItem.category} · {detailItem.productType || 'Lainnya'}
+                </div>
+                <h3 className="modal-title">{detailItem.brand}</h3>
+                <div style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                  {detailItem.name}
+                  {detailItem.shade ? ` — ${detailItem.shade}` : ''}
+                </div>
+              </div>
+              <button type="button" onClick={() => setDetailItem(null)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <div className="detail-grid">
+                <div className="detail-box">
+                  <div className="detail-box-label">Brand Country</div>
+                  <div className="detail-box-value">{detailItem.brandCountry || '—'}</div>
+                </div>
+                <div className="detail-box">
+                  <div className="detail-box-label">Supplier</div>
+                  <div className="detail-box-value">{detailItem.supplier || '—'}</div>
+                </div>
+                <div className="detail-box">
+                  <div className="detail-box-label">Harga Satuan / Beli</div>
+                  <div className="detail-box-value">{formatIDR(detailItem.unitPrice)}</div>
+                </div>
+                <div className="detail-box">
+                  <div className="detail-box-label">Total Nilai Stok</div>
+                  <div className="detail-box-value">
+                    {formatIDR(detailItem.stock * detailItem.unitPrice)}
+                  </div>
+                </div>
+                <div className="detail-box">
+                  <div className="detail-box-label">Stok / Minimum</div>
+                  <div className="detail-box-value" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {detailItem.stock} / {detailItem.minStock} {detailItem.unit}
+                    {getStockBadge(detailItem)}
+                  </div>
+                </div>
+                <div className="detail-box">
+                  <div className="detail-box-label">Tanggal Expired</div>
+                  <div className="detail-box-value">{detailItem.expiryDate || '—'}</div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn-gold btn-sm"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    const target = detailItem;
+                    setDetailItem(null);
+                    openHistoryModal(target);
+                  }}
+                >
+                  <History size={14} /> History Restock ({detailItem.restockHistory?.length || 0})
+                </button>
+                <button
+                  type="button"
+                  className="btn-outline btn-sm"
+                  onClick={() => {
+                    const target = detailItem;
+                    setDetailItem(null);
+                    openEditInventory(target);
+                  }}
+                >
+                  <Pencil size={14} /> Edit
+                </button>
+                <button
+                  type="button"
+                  className="btn-outline btn-sm"
+                  style={{ color: 'var(--status-danger)', borderColor: 'var(--status-danger-bg)' }}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Hapus "${detailItem.brand} ${detailItem.name}" dari inventory?`
+                      )
+                    ) {
+                      onDeleteInventory(detailItem.id);
+                      setDetailItem(null);
+                    }
+                  }}
+                >
+                  <Trash2 size={14} /> Hapus
+                </button>
+              </div>
             </div>
           </div>
         </div>
