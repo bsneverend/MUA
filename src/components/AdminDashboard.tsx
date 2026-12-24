@@ -499,7 +499,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     Lihat Semua
                   </button>
                 </div>
-                <div className="table-wrap">
+                <div className="desktop-only-table">
                   <table className="data-table">
                     <thead>
                       <tr>
@@ -548,6 +548,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       ))}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Mobile Overview Upcoming Booking Cards */}
+                <div className="mobile-ov-list">
+                  {bookings.slice(0, 4).map((b) => (
+                    <div key={b.id} className="alert-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            {b.eventDate} · {b.eventTime} WIB
+                          </div>
+                          <div style={{ fontWeight: 600, fontSize: '0.94rem', color: 'var(--text-primary)' }}>
+                            {b.clientName}
+                          </div>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                            {b.service} · {b.location}
+                          </div>
+                        </div>
+                        <span className={getStatusBadge(b.status)}>{b.status}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          className={`badge ${b.reminderSent ? 'badge-ok' : 'badge-neutral'}`}
+                          onClick={() => onToggleReminder(b.id)}
+                        >
+                          {b.reminderSent ? (
+                            <>
+                              <CheckCircle2 size={12} /> H-1 Terkirim
+                            </>
+                          ) : (
+                            <>
+                              <Bell size={12} /> Kirim Pengingat H-1
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -874,7 +913,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
            ===================================================== */}
         {activeTab === 'inventory' && (
           <>
-            <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+            <div className="kpi-grid-3">
               <div className="kpi-card">
                 <div className="kpi-label">Total Nilai Pro-Kit</div>
                 <div className="kpi-value">{formatIDR(totalKitValue)}</div>
@@ -1171,7 +1210,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
            ===================================================== */}
         {activeTab === 'finance' && (
           <>
-            <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+            <div className="kpi-grid-3">
               <div className="kpi-card">
                 <div className="kpi-label">Pemasukan Booking (Des)</div>
                 <div className="kpi-value">{formatIDR(24800000)}</div>
@@ -1232,7 +1271,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="panel-header">
                 <h2 className="panel-title">Riwayat Pengeluaran & Restock</h2>
               </div>
-              <div className="table-wrap">
+              <div className="desktop-only-table">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -1257,6 +1296,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     ))}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Mobile Expense Cards */}
+              <div className="mobile-exp-list">
+                {expenses.map((exp) => (
+                  <div key={exp.id} className="alert-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{exp.date}</span>
+                      <span className="badge badge-neutral">{exp.category}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                      <span style={{ fontSize: '0.84rem', color: 'var(--text-primary)', flex: 1, minWidth: 0 }}>
+                        {exp.description}
+                      </span>
+                      <strong style={{ fontSize: '0.86rem', color: 'var(--status-danger)', whiteSpace: 'nowrap' }}>
+                        − {formatIDR(exp.amount)}
+                      </strong>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </>
