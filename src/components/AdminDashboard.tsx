@@ -41,6 +41,8 @@ interface AdminDashboardProps {
   expenses: ExpenseItem[];
   siteContent: SiteContent;
   userEmail?: string | null;
+  syncStatus?: string | null;
+  onSyncToCloud: () => void;
   onLogout: () => void;
   onSaveSiteContent: (next: SiteContent) => void;
   onResetSiteContent: () => void;
@@ -68,6 +70,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   expenses,
   siteContent,
   userEmail,
+  syncStatus,
+  onSyncToCloud,
   onLogout,
   onSaveSiteContent,
   onResetSiteContent,
@@ -1650,7 +1654,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
+              {syncStatus && (
+                <div
+                  style={{
+                    fontSize: '0.82rem',
+                    padding: '10px 12px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: syncStatus.startsWith('✓')
+                      ? 'var(--status-ok-bg)'
+                      : syncStatus.startsWith('Gagal')
+                      ? 'var(--status-danger-bg)'
+                      : 'var(--accent-gold-light)',
+                    color: syncStatus.startsWith('✓')
+                      ? 'var(--status-ok)'
+                      : syncStatus.startsWith('Gagal')
+                      ? 'var(--status-danger)'
+                      : 'var(--accent-gold-dark)',
+                  }}
+                >
+                  {syncStatus}
+                </div>
+              )}
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <button
+                  type="button"
+                  className="btn-gold"
+                  style={{ width: '100%' }}
+                  onClick={onSyncToCloud}
+                >
+                  Sinkronkan Semua Data ke Cloud
+                </button>
                 <button
                   type="button"
                   className="btn-outline"

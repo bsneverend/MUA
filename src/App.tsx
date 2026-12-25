@@ -182,9 +182,30 @@ export function App() {
     }
   };
 
+  const [syncStatus, setSyncStatus] = useState<string | null>(null);
+
   const handleLogout = async () => {
     await signOut(auth);
     navigateView('public');
+  };
+
+  const handleSyncAllToCloud = async () => {
+    setSyncStatus('Menyinkronkan semua data ke Firestore...');
+    try {
+      await setDoc(doc(db, 'siteContent', 'main'), siteContent);
+      await Promise.all([
+        ...bookings.map((b) => setDoc(doc(db, 'bookings', b.id), b)),
+        ...inventory.map((i) => setDoc(doc(db, 'inventory', i.id), i)),
+        ...expenses.map((e) => setDoc(doc(db, 'expenses', e.id), e)),
+      ]);
+      setSyncStatus('✓ Berhasil! Semua data sudah tersimpan di cloud & siap di semua perangkat.');
+    } catch (err) {
+      setSyncStatus(
+        err instanceof Error
+          ? `Gagal sinkron: ${err.message}`
+          : 'Gagal menyinkronkan ke Firestore. Pastikan sudah login Google.'
+      );
+    }
   };
 
   const handleSaveSiteContent = (next: SiteContent) => {
@@ -487,6 +508,8 @@ export function App() {
         expenses={expenses}
         siteContent={siteContent}
         userEmail={user.email}
+        syncStatus={syncStatus}
+        onSyncToCloud={handleSyncAllToCloud}
         onLogout={handleLogout}
         onSaveSiteContent={handleSaveSiteContent}
         onResetSiteContent={handleResetSiteContent}
