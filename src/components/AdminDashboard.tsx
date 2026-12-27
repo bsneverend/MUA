@@ -516,9 +516,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </p>
           </div>
           <div className="toolbar">
-            {(activeTab === 'bookings' ||
-              activeTab === 'inventory' ||
-              activeTab === 'finance') && (
+            {activeTab === 'finance' && (
               <button
                 type="button"
                 className="btn-outline btn-sm"

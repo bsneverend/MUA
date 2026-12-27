@@ -173,11 +173,102 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
     }));
   };
 
+  const handlePrintPricelist = () => {
+    const cardsHtml = draft.packages
+      .map(
+        (pkg) => `
+        <div class="card ${pkg.featured ? 'featured' : ''}">
+          <div class="tag">${pkg.tag}</div>
+          <h2>${pkg.name}</h2>
+          <div class="price">${formatIDR(pkg.price)}</div>
+          <div class="duration">${pkg.duration}</div>
+          <div class="divider"></div>
+          <ul>
+            ${pkg.features
+              .filter(Boolean)
+              .map((f) => `<li><span class="chk">✓</span><span>${f}</span></li>`)
+              .join('')}
+          </ul>
+        </div>`
+      )
+      .join('');
+
+    const html = `<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pricelist — ${draft.brandName}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background: #faf7f2; color: #1f1b18; padding: 36px 28px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .topbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 18px; }
+    .btn { padding: 9px 16px; border-radius: 6px; border: 1px solid #b08d57; background: #b08d57; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-out { background: transparent; color: #1f1b18; border-color: #d5c8b7; }
+    header { text-align: center; margin-bottom: 28px; }
+    .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: #b08d57; margin-bottom: 8px; }
+    h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 38px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.1; }
+    .sub { font-size: 11px; letter-spacing: 0.26em; text-transform: uppercase; color: #685d52; margin-top: 6px; }
+    .line { width: 64px; height: 1px; background: #b08d57; margin: 16px auto; }
+    .intro { max-width: 520px; margin: 0 auto; font-size: 13px; color: #685d52; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 22px; }
+    .card { background: #fff; border: 1px solid #d5c8b7; border-radius: 10px; padding: 20px; break-inside: avoid; }
+    .card.featured { border: 1.5px solid #b08d57; background: #fbf7f0; }
+    .tag { font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #b08d57; margin-bottom: 6px; }
+    h2 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 600; margin-bottom: 4px; }
+    .price { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; font-weight: 700; color: #8e6e3e; }
+    .duration { font-size: 12px; color: #988c7e; margin-top: 2px; }
+    .divider { height: 1px; background: #e6ddd0; margin: 12px 0; }
+    ul { list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; color: #463e37; }
+    li { display: flex; gap: 8px; line-height: 1.45; }
+    .chk { color: #b08d57; font-weight: 700; }
+    .note { background: #f3eadc; border-left: 3px solid #b08d57; padding: 12px 16px; font-size: 12px; color: #463e37; border-radius: 4px; margin-bottom: 20px; }
+    footer { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 18px; padding-top: 14px; border-top: 1px solid #d5c8b7; font-size: 11.5px; color: #685d52; }
+    @media (max-width: 640px) { .grid, footer { grid-template-columns: 1fr; } h1 { font-size: 28px; } body { padding: 20px 16px; } }
+    @media print { .topbar { display: none !important; } body { padding: 16px; } }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <button class="btn btn-out" onclick="window.close()">Tutup</button>
+    <button class="btn" onclick="window.print()">Cetak / Simpan PDF</button>
+  </div>
+  <header>
+    <div class="eyebrow">Official Rate Card · Investment &amp; Services</div>
+    <h1>${draft.brandName}</h1>
+    <div class="sub">${draft.brandSub}</div>
+    <div class="line"></div>
+    <p class="intro">Sentuhan tata rias editorial yang menonjolkan karakter asli kulit Anda—dirancang dengan kurasi produk luxury kelas dunia untuk momen teristimewa.</p>
+  </header>
+  <div class="grid">${cardsHtml}</div>
+  <div class="note"><strong>Catatan Reservasi:</strong> Tanggal acara dikunci setelah pembayaran DP sebesar 50%. Jadwal &amp; kebutuhan home service luar kota dapat dikonsultasikan langsung melalui kontak di bawah.</div>
+  <footer>
+    <div><strong>Studio:</strong> ${draft.footerAddress}</div>
+    <div><strong>Jam:</strong> ${draft.footerHours}</div>
+    <div><strong>Instagram:</strong> ${draft.footerInstagram}</div>
+    <div><strong>Email:</strong> ${draft.footerEmail}</div>
+  </footer>
+</body>
+</html>`;
+
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(() => win.print(), 450);
+    } else {
+      window.print();
+    }
+  };
+
   return (
     <div>
       {/* Section Tabs & Save Bar */}
       <div
-        className="panel"
+        className="panel cms-section-tabs"
         style={{
           padding: '16px 20px',
           display: 'flex',
@@ -507,7 +598,7 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                 <button
                   type="button"
                   className="btn-gold btn-sm"
-                  onClick={() => window.print()}
+                  onClick={handlePrintPricelist}
                 >
                   <Printer size={14} /> Cetak Pricelist PDF
                 </button>
