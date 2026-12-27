@@ -329,7 +329,7 @@ export function App() {
         ? {
             dpLunas: true,
             dpPaidDate: paymentDate,
-            dpPaidTime: target.dpPaidTime || currentTime,
+            dpPaidTime: currentTime,
           }
         : {
             settlementLunas: true,

@@ -1159,28 +1159,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </button>
                               </span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-                              <span>Tgl/jam DP:</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                              <span>Tgl bayar DP:</span>
                               <input
                                 type="date"
                                 aria-label={`Tanggal bayar DP ${b.clientName}`}
                                 value={b.dpPaidDate || ''}
                                 onChange={(e) => onUpdateBooking(b.id, { dpPaidDate: e.target.value })}
-                                style={{
-                                  fontSize: '0.65rem',
-                                  padding: '1px 5px',
-                                  height: 20,
-                                  borderRadius: 5,
-                                  border: '1px solid var(--border-subtle)',
-                                  background: 'var(--bg-surface)',
-                                  color: 'var(--text-primary)',
-                                }}
-                              />
-                              <input
-                                type="time"
-                                aria-label={`Jam bayar DP ${b.clientName}`}
-                                value={b.dpPaidTime || ''}
-                                onChange={(e) => onUpdateBooking(b.id, { dpPaidTime: e.target.value })}
                                 style={{
                                   fontSize: '0.65rem',
                                   padding: '1px 5px',
@@ -1546,25 +1531,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </button>
                         </div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                        <span>Tgl/jam DP:</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        <span>Tgl bayar DP:</span>
                         <input
                           type="date"
                           value={b.dpPaidDate || ''}
                           onChange={(e) => onUpdateBooking(b.id, { dpPaidDate: e.target.value })}
-                          style={{
-                            fontSize: '0.72rem',
-                            padding: '2px 6px',
-                            borderRadius: 6,
-                            border: '1px solid var(--border-subtle)',
-                            background: 'var(--bg-surface)',
-                            color: 'var(--text-primary)',
-                          }}
-                        />
-                        <input
-                          type="time"
-                          value={b.dpPaidTime || ''}
-                          onChange={(e) => onUpdateBooking(b.id, { dpPaidTime: e.target.value })}
                           style={{
                             fontSize: '0.72rem',
                             padding: '2px 6px',
