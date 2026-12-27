@@ -833,16 +833,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </button>
                           {openMenuId === b.id && (
                             <div className="action-popover">
-                              <button
-                                type="button"
-                                className="action-popover-item"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  setPaymentItem(b);
-                                }}
-                              >
-                                <Wallet size={14} /> Payment (DP &amp; Pelunasan)
-                              </button>
                               <a
                                 href={buildGoogleCalendarUrl(b)}
                                 target="_blank"
