@@ -34,12 +34,14 @@ import {
 } from '../utils/financeReportPdf';
 import {
   DEFAULT_ADMIN_LABELS,
+  DEFAULT_PRINT_SETTINGS,
   BRAND_TIERS,
   PRODUCT_TYPES,
   WORLD_COUNTRIES,
   formatIDR,
   type AdminLabels,
   type BookingItem,
+  type PrintSettings,
   type InventoryItem,
   type ExpenseItem,
   type SiteContent,
@@ -54,6 +56,8 @@ interface AdminDashboardProps {
   inventory: InventoryItem[];
   expenses: ExpenseItem[];
   siteContent: SiteContent;
+  printSettings: PrintSettings;
+  onSavePrintSettings: (next: PrintSettings) => void;
   userEmail?: string | null;
   syncStatus?: string | null;
   onSyncToCloud: () => void;
@@ -118,6 +122,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   inventory,
   expenses,
   siteContent,
+  printSettings,
+  onSavePrintSettings,
   userEmail,
   syncStatus,
   onSyncToCloud,
@@ -263,6 +269,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const invNo = `INV-${isDp ? 'DP' : 'LS'}-${bookingCode}`;
     const paymentDateIso = isDp ? b.dpPaidDate : b.settlementPaidDate;
     const paymentDateEn = formatEnglishDate(paymentDateIso);
+    const fmt = {
+      ...DEFAULT_PRINT_SETTINGS.invoice,
+      ...(printSettings?.invoice || {}),
+    };
+    const termsLines = (fmt.termsLines || [])
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const esc = (val: string) =>
+      String(val || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const badgeLabel = isPaid ? fmt.paidLabel || 'PAID' : fmt.unpaidLabel || 'UNPAID';
 
     const html = `<!doctype html>
 <html lang="en">
@@ -435,38 +455,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   <div class="sheet">
     <div class="top">
       <div>
-        <div class="brand">${siteContent.brandName}</div>
-        <div class="brand-sub">Luxury Bridal &amp; Editorial Makeup Studio</div>
-        <div class="brand-sub">${siteContent.footerEmail}${siteContent.footerPhone ? ` · ${siteContent.footerPhone}` : ''}</div>
+        <div class="brand">${esc(siteContent.brandName)}</div>
+        ${fmt.studioTagline ? `<div class="brand-sub">${esc(fmt.studioTagline)}</div>` : ''}
+        <div class="brand-sub">${esc(siteContent.footerEmail)}${siteContent.footerPhone ? ` · ${esc(siteContent.footerPhone)}` : ''}</div>
       </div>
       <div class="inv-title">
-        <h1>INVOICE</h1>
-        <div><strong>${invNo}</strong></div>
-        <div>Payment Date: ${paymentDateEn}</div>
+        <h1>${esc((fmt.docTitle || 'INVOICE').toUpperCase())}</h1>
+        <div><strong>${esc(invNo)}</strong></div>
+        <div>Payment Date: ${esc(paymentDateEn)}</div>
       </div>
     </div>
 
     <div class="grid">
       <div>
-        <div class="label">Billed To</div>
-        <div><strong>${b.clientName}</strong></div>
-        <div>${b.phone}</div>
-        <div>${b.location}</div>
+        <div class="label">${esc(fmt.billedToLabel || 'Billed To')}</div>
+        <div><strong>${esc(b.clientName)}</strong></div>
+        <div>${esc(b.phone)}</div>
+        <div>${esc(b.location)}</div>
       </div>
       <div style="text-align:right">
-        <div class="label">Booking ID &amp; Schedule</div>
-        <div><strong>${bookingCode}</strong></div>
-        <div>Booked On: ${formatEnglishDate(b.bookingDate)}</div>
-        <div>Event: ${b.eventDate} · ${b.eventTime} WIB</div>
-        <div style="margin-top:6px"><span class="badge">${isPaid ? 'PAID' : 'UNPAID'}</span></div>
+        <div class="label">${esc(fmt.scheduleLabel || 'Booking ID & Schedule')}</div>
+        <div><strong>${esc(bookingCode)}</strong></div>
+        <div>Booked On: ${esc(formatEnglishDate(b.bookingDate))}</div>
+        <div>Event: ${esc(b.eventDate)} · ${esc(b.eventTime)} WIB</div>
+        <div style="margin-top:6px"><span class="badge">${esc(badgeLabel)}</span></div>
       </div>
     </div>
 
     <table>
       <thead>
         <tr>
-          <th>Service Description</th>
-          <th class="right">Amount</th>
+          <th>${esc(fmt.serviceColLabel || 'Service Description')}</th>
+          <th class="right">${esc(fmt.amountColLabel || 'Amount')}</th>
         </tr>
       </thead>
       <tbody>
@@ -499,23 +519,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       </tbody>
     </table>
 
-    <div class="plain-section">
-      <div class="plain-title">Payment Method (Bank Transfer)</div>
-      <div>Bank Mandiri · a.n. I Gusti Agung Ayu Iswara · Account No: 1450015803519</div>
-    </div>
+    ${
+      fmt.paymentMethodTitle || fmt.paymentMethodText
+        ? `<div class="plain-section">
+      <div class="plain-title">${esc(fmt.paymentMethodTitle || 'Payment Method')}</div>
+      <div>${esc(fmt.paymentMethodText)}</div>
+    </div>`
+        : ''
+    }
 
-    <div class="plain-section">
-      <div class="plain-title">Terms &amp; Conditions</div>
+    ${
+      termsLines.length > 0
+        ? `<div class="plain-section">
+      <div class="plain-title">${esc(fmt.termsTitle || 'Terms & Conditions')}</div>
       <ul>
-        <li>Slot is secured upon receipt of a 50% down payment (DP).</li>
-        <li>Cancellations result in forfeiture of the down payment (non-refundable).</li>
-        <li>Final payment is due no later than H-1 at 17:00 WIB.</li>
+        ${termsLines.map((line) => `<li>${esc(line)}</li>`).join('')}
       </ul>
-    </div>
+    </div>`
+        : ''
+    }
 
-    <div class="footer">
-      Thank you for trusting Makeupartist.byagnayu with your special moment.
-    </div>
+    ${
+      fmt.footerNote
+        ? `<div class="footer">${esc(fmt.footerNote)}</div>`
+        : ''
+    }
   </div>
   <script>
     window.addEventListener('load', () => {
@@ -614,8 +642,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       brandName: siteContent.brandName,
       email: siteContent.footerEmail,
       phone: siteContent.footerPhone || '',
+      invoiceSettings: printSettings?.invoice,
     }),
-    [siteContent.brandName, siteContent.footerEmail, siteContent.footerPhone]
+    [
+      siteContent.brandName,
+      siteContent.footerEmail,
+      siteContent.footerPhone,
+      printSettings?.invoice,
+    ]
   );
 
   const [companyDraft, setCompanyDraft] = useState({
@@ -940,6 +974,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           phone: siteContent.footerPhone,
           address: siteContent.footerAddress,
         },
+        formatSettings: printSettings?.finance,
       });
     } catch {
       alert('Gagal membuat PDF laporan keuangan. Silakan coba lagi.');
@@ -2516,6 +2551,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {activeTab === 'cms' && (
           <CmsEditor
             content={siteContent}
+            printSettings={printSettings}
+            onSavePrintSettings={onSavePrintSettings}
             onSave={onSaveSiteContent}
             onReset={onResetSiteContent}
           />

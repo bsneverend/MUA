@@ -1,5 +1,10 @@
 import { jsPDF } from 'jspdf';
-import { formatIDR, type BookingItem } from '../data/studioData';
+import {
+  DEFAULT_PRINT_SETTINGS,
+  formatIDR,
+  type BookingItem,
+  type FinanceReportPrintSettings,
+} from '../data/studioData';
 
 export type FinancePeriodMode = 'week' | 'month' | 'year' | 'all';
 
@@ -28,6 +33,7 @@ export interface FinanceReportPayload {
     phone?: string;
     address?: string;
   };
+  formatSettings?: Partial<FinanceReportPrintSettings>;
 }
 
 const ID_MONTHS = [
@@ -175,6 +181,10 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
   const marginX = 14;
   const contentW = pageW - marginX * 2;
   const modeTitle = getPeriodModeTitle(payload.mode);
+  const fmt: FinanceReportPrintSettings = {
+    ...DEFAULT_PRINT_SETTINGS.finance,
+    ...(payload.formatSettings || {}),
+  };
   const net = payload.income - payload.expense;
   const totalFlow = payload.income + payload.expense;
   const incomePct = totalFlow > 0 ? Math.round((payload.income / totalFlow) * 100) : 0;
@@ -205,7 +215,8 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(17, 17, 17);
-  doc.text(`LAPORAN KEUANGAN ${modeTitle.toUpperCase()}`, pageW - marginX, y, {
+  const titlePrefix = (fmt.reportTitlePrefix || 'LAPORAN KEUANGAN').trim().toUpperCase();
+  doc.text(`${titlePrefix} ${modeTitle.toUpperCase()}`, pageW - marginX, y, {
     align: 'right',
   });
   doc.setFont('helvetica', 'normal');
@@ -259,69 +270,73 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
 
   y += boxH + 7;
 
-  // Donut Chart + Financial Position Breakdown
-  doc.setDrawColor(226, 226, 226);
-  doc.setLineWidth(0.25);
-  doc.roundedRect(marginX, y, contentW, 48, 1.5, 1.5, 'S');
+  // Donut Chart + Financial Position Breakdown (optional)
+  if (fmt.showChart) {
+    doc.setDrawColor(226, 226, 226);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(marginX, y, contentW, 48, 1.5, 1.5, 'S');
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(17, 17, 17);
-  doc.text('POSISI & KOMPOSISI KEUANGAN', marginX + 4, y + 6);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(17, 17, 17);
+    doc.text('POSISI & KOMPOSISI KEUANGAN', marginX + 4, y + 6);
 
-  const donutUrl = renderDonutCanvasDataUrl(payload.income, payload.expense);
-  if (donutUrl) {
-    doc.addImage(donutUrl, 'PNG', marginX + 6, y + 9, 36, 36);
+    const donutUrl = renderDonutCanvasDataUrl(payload.income, payload.expense);
+    if (donutUrl) {
+      doc.addImage(donutUrl, 'PNG', marginX + 6, y + 9, 36, 36);
+    }
+
+    // Breakdown text next to donut
+    const lx = marginX + 48;
+    let ly = y + 14;
+
+    doc.setFontSize(8.5);
+    doc.setFillColor(47, 107, 71);
+    doc.rect(lx, ly - 2.6, 2.8, 2.8, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(34, 34, 34);
+    doc.text(`Pemasukan (${incomePct}%)`, lx + 4.5, ly);
+    doc.setTextColor(47, 107, 71);
+    doc.text(formatIDR(payload.income), pageW - marginX - 5, ly, { align: 'right' });
+
+    ly += 7;
+    doc.setFillColor(34, 34, 34);
+    doc.rect(lx, ly - 2.6, 2.8, 2.8, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(34, 34, 34);
+    doc.text(`Pengeluaran (${expensePct}%)`, lx + 4.5, ly);
+    doc.text(formatIDR(payload.expense), pageW - marginX - 5, ly, { align: 'right' });
+
+    ly += 5;
+    doc.setDrawColor(220, 220, 220);
+    doc.line(lx, ly, pageW - marginX - 5, ly);
+    ly += 5.5;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(17, 17, 17);
+    doc.text(`Laba / Rugi Bersih (Margin ${marginPct}%)`, lx, ly);
+    doc.setTextColor(net >= 0 ? 47 : 140, net >= 0 ? 107 : 47, net >= 0 ? 71 : 47);
+    doc.text(formatIDR(net), pageW - marginX - 5, ly, { align: 'right' });
+
+    if (fmt.showCategoryBreakdown) {
+      ly += 7;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 100, 100);
+      if (payload.expenseByCategory.length > 0) {
+        const topCats = payload.expenseByCategory
+          .slice(0, 3)
+          .map((c) => `${c.category}: ${formatIDR(c.amount)} (${c.pct}%)`)
+          .join('  |  ');
+        const wrapped = doc.splitTextToSize(`Pengeluaran terbesar: ${topCats}`, contentW - 54);
+        doc.text(wrapped, lx, ly);
+      } else {
+        doc.text('Belum ada pengeluaran tercatat pada periode ini.', lx, ly);
+      }
+    }
+
+    y += 55;
   }
-
-  // Breakdown text next to donut
-  const lx = marginX + 48;
-  let ly = y + 14;
-
-  doc.setFontSize(8.5);
-  doc.setFillColor(47, 107, 71);
-  doc.rect(lx, ly - 2.6, 2.8, 2.8, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(34, 34, 34);
-  doc.text(`Pemasukan (${incomePct}%)`, lx + 4.5, ly);
-  doc.setTextColor(47, 107, 71);
-  doc.text(formatIDR(payload.income), pageW - marginX - 5, ly, { align: 'right' });
-
-  ly += 7;
-  doc.setFillColor(34, 34, 34);
-  doc.rect(lx, ly - 2.6, 2.8, 2.8, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(34, 34, 34);
-  doc.text(`Pengeluaran (${expensePct}%)`, lx + 4.5, ly);
-  doc.text(formatIDR(payload.expense), pageW - marginX - 5, ly, { align: 'right' });
-
-  ly += 5;
-  doc.setDrawColor(220, 220, 220);
-  doc.line(lx, ly, pageW - marginX - 5, ly);
-  ly += 5.5;
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(17, 17, 17);
-  doc.text(`Laba / Rugi Bersih (Margin ${marginPct}%)`, lx, ly);
-  doc.setTextColor(net >= 0 ? 47 : 140, net >= 0 ? 107 : 47, net >= 0 ? 71 : 47);
-  doc.text(formatIDR(net), pageW - marginX - 5, ly, { align: 'right' });
-
-  ly += 7;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(100, 100, 100);
-  if (payload.expenseByCategory.length > 0) {
-    const topCats = payload.expenseByCategory
-      .slice(0, 3)
-      .map((c) => `${c.category}: ${formatIDR(c.amount)} (${c.pct}%)`)
-      .join('  |  ');
-    const wrapped = doc.splitTextToSize(`Pengeluaran terbesar: ${topCats}`, contentW - 54);
-    doc.text(wrapped, lx, ly);
-  } else {
-    doc.text('Belum ada pengeluaran tercatat pada periode ini.', lx, ly);
-  }
-
-  y += 55;
 
   // History Jurnal Table (Buku Besar)
   doc.setFont('helvetica', 'bold');
@@ -432,8 +447,8 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
   doc.text(formatIDR(net), colCredit, y + 5, { align: 'right' });
   y += 14;
 
-  // Receivables snapshot (if any)
-  if (payload.receivables.length > 0) {
+  // Receivables snapshot (if enabled & any)
+  if (fmt.showReceivables && payload.receivables.length > 0) {
     if (y + 24 > pageH - 22) {
       doc.addPage();
       y = 16;
@@ -468,20 +483,40 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
     y += 6;
   }
 
-  // Signature block
-  if (y + 26 > pageH - 12) {
-    doc.addPage();
-    y = 20;
+  // Signature block (optional)
+  if (fmt.showSignature) {
+    if (y + 26 > pageH - 12) {
+      doc.addPage();
+      y = 20;
+    }
+    const sigX = pageW - marginX - 55;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(90, 90, 90);
+    doc.text(fmt.signatureTitle || 'Mengetahui,', sigX, y + 4);
+    doc.line(sigX, y + 20, pageW - marginX, y + 20);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(17, 17, 17);
+    doc.text(
+      (fmt.signatureName || '').trim() || payload.studio.brandName || 'Makeupartist.byagnayu',
+      sigX,
+      y + 24.5
+    );
+    y += 28;
   }
-  const sigX = pageW - marginX - 55;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(90, 90, 90);
-  doc.text('Mengetahui,', sigX, y + 4);
-  doc.line(sigX, y + 20, pageW - marginX, y + 20);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(17, 17, 17);
-  doc.text(payload.studio.brandName || 'Makeupartist.byagnayu', sigX, y + 24.5);
+
+  // Optional footer note
+  if ((fmt.footerNote || '').trim()) {
+    if (y + 10 > pageH - 8) {
+      doc.addPage();
+      y = 18;
+    }
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(125, 125, 125);
+    const wrappedNote = doc.splitTextToSize(fmt.footerNote.trim(), contentW);
+    doc.text(wrappedNote, marginX, y + 3);
+  }
 
   const safeKey = payload.periodKey.replace(/[^a-zA-Z0-9_-]/g, '-');
   const filename = `Laporan-Keuangan-${modeTitle}-${safeKey}.pdf`;

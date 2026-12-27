@@ -1,5 +1,10 @@
 import { jsPDF } from 'jspdf';
-import { formatIDR, type BookingItem } from '../data/studioData';
+import {
+  DEFAULT_PRINT_SETTINGS,
+  formatIDR,
+  type BookingItem,
+  type InvoicePrintSettings,
+} from '../data/studioData';
 
 const EN_MONTHS = [
   'January',
@@ -43,15 +48,30 @@ export function normalizeWaPhone(phone: string): string {
   return digits;
 }
 
+export interface InvoiceStudioInfo {
+  brandName?: string;
+  email?: string;
+  phone?: string;
+  invoiceSettings?: Partial<InvoicePrintSettings>;
+}
+
 export function generateInvoicePdfBlob(
   b: BookingItem,
   bookingCode: string,
   stage: 'dp' | 'settlement',
-  studio?: { brandName?: string; email?: string; phone?: string }
+  studio?: InvoiceStudioInfo
 ): { blob: Blob; filename: string; invNo: string; message: string; waPhone: string } {
   const studioBrand = (studio?.brandName || 'Makeupartist.byagnayu').trim();
   const studioEmail = (studio?.email || 'makeupartistbyagungayu@gmail.com').trim();
   const studioPhone = (studio?.phone || '').trim();
+  const fmt: InvoicePrintSettings = {
+    ...DEFAULT_PRINT_SETTINGS.invoice,
+    ...(studio?.invoiceSettings || {}),
+  };
+  const termsLines = (fmt.termsLines || [])
+    .map((line) => line.trim())
+    .filter(Boolean);
+
   const isDp = stage === 'dp';
   const dpAmount = Math.round(b.totalPrice * 0.5);
   const settlementAmount = b.totalPrice - dpAmount;
@@ -80,13 +100,15 @@ export function generateInvoicePdfBlob(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(20);
   doc.setTextColor(34, 34, 34);
-  doc.text('INVOICE', right, y, { align: 'right' });
+  doc.text((fmt.docTitle || 'INVOICE').toUpperCase(), right, y, { align: 'right' });
 
   y += 6;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.setTextColor(85, 85, 85);
-  doc.text('Luxury Bridal & Editorial Makeup Studio', left, y);
+  if (fmt.studioTagline) {
+    doc.text(fmt.studioTagline, left, y);
+  }
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(17, 17, 17);
   doc.text(invNo, right, y, { align: 'right' });
@@ -107,8 +129,8 @@ export function generateInvoicePdfBlob(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(122, 122, 122);
-  doc.text('BILLED TO', left, y);
-  doc.text('BOOKING ID & SCHEDULE', right, y, { align: 'right' });
+  doc.text((fmt.billedToLabel || 'BILLED TO').toUpperCase(), left, y);
+  doc.text((fmt.scheduleLabel || 'BOOKING ID & SCHEDULE').toUpperCase(), right, y, { align: 'right' });
 
   y += 5.5;
   doc.setFont('helvetica', 'bold');
@@ -130,8 +152,8 @@ export function generateInvoicePdfBlob(
 
   // Paid / Unpaid pill
   y += 6.5;
-  const badgeText = isPaid ? 'PAID' : 'UNPAID';
-  const badgeW = isPaid ? 18 : 22;
+  const badgeText = isPaid ? fmt.paidLabel || 'PAID' : fmt.unpaidLabel || 'UNPAID';
+  const badgeW = Math.max(18, badgeText.length * 2.5 + 8);
   if (isPaid) {
     doc.setFillColor(234, 244, 238);
     doc.setDrawColor(191, 216, 200);
@@ -153,8 +175,8 @@ export function generateInvoicePdfBlob(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(68, 68, 68);
-  doc.text('SERVICE DESCRIPTION', left + 4, y + 0.5);
-  doc.text('AMOUNT', right - 4, y + 0.5, { align: 'right' });
+  doc.text((fmt.serviceColLabel || 'SERVICE DESCRIPTION').toUpperCase(), left + 4, y + 0.5);
+  doc.text((fmt.amountColLabel || 'AMOUNT').toUpperCase(), right - 4, y + 0.5, { align: 'right' });
 
   // Line item
   y += 12;
@@ -201,44 +223,44 @@ export function generateInvoicePdfBlob(
   y += 22;
 
   // Plain uniform Payment Method section (no box)
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  doc.setTextColor(17, 17, 17);
-  doc.text('Payment Method (Bank Transfer)', left, y);
-  y += 5;
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(51, 51, 51);
-  doc.text(
-    'Bank Mandiri · a.n. I Gusti Agung Ayu Iswara · Account No: 1450015803519',
-    left,
-    y
-  );
+  if (fmt.paymentMethodTitle || fmt.paymentMethodText) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(17, 17, 17);
+    doc.text(fmt.paymentMethodTitle || 'Payment Method', left, y);
+    y += 5;
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(51, 51, 51);
+    const wrappedPay = doc.splitTextToSize(fmt.paymentMethodText || '', right - left);
+    doc.text(wrappedPay, left, y);
+    y += wrappedPay.length * 5 + 6;
+  }
 
   // Plain uniform Terms & Conditions section (no box)
-  y += 11;
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(17, 17, 17);
-  doc.text('Terms & Conditions', left, y);
-  y += 5;
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(51, 51, 51);
-  doc.text('• Slot is secured upon receipt of a 50% down payment (DP).', left + 1, y);
-  y += 5;
-  doc.text('• Cancellations result in forfeiture of the down payment (non-refundable).', left + 1, y);
-  y += 5;
-  doc.text('• Final payment is due no later than H-1 at 17:00 WIB.', left + 1, y);
+  if (termsLines.length > 0) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(17, 17, 17);
+    doc.text(fmt.termsTitle || 'Terms & Conditions', left, y);
+    y += 5;
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(51, 51, 51);
+    termsLines.forEach((line) => {
+      const wrapped = doc.splitTextToSize(`• ${line}`, right - left - 2);
+      doc.text(wrapped, left + 1, y);
+      y += wrapped.length * 5;
+    });
+  }
 
   // Footer
-  y += 18;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.setTextColor(122, 122, 122);
-  doc.text(
-    'Thank you for trusting Makeupartist.byagnayu with your special moment.',
-    105,
-    y,
-    { align: 'center' }
-  );
+  if (fmt.footerNote) {
+    y += 14;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(122, 122, 122);
+    const wrappedFoot = doc.splitTextToSize(fmt.footerNote, right - left);
+    doc.text(wrappedFoot, 105, y, { align: 'center' });
+  }
 
   const blob = doc.output('blob');
   const filename = `${invNo}.pdf`;
@@ -249,11 +271,11 @@ export function generateInvoicePdfBlob(
     `Thank you for your ${stageLabel} for ${b.service} (Booking ID: ${bookingCode}).`,
     `Invoice No: ${invNo}`,
     `Amount: ${formatIDR(amount)}`,
-    `Status: ${isPaid ? 'PAID' : 'UNPAID'}`,
+    `Status: ${badgeText}`,
     `Payment Date: ${paymentDateEn}`,
     '',
     'Please find your invoice PDF attached.',
-    'Thank you for trusting Makeupartist.byagnayu!',
+    `Thank you for trusting ${studioBrand}!`,
   ].join('\n');
 
   return { blob, filename, invNo, message, waPhone };
@@ -263,7 +285,7 @@ export async function sendInvoicePdfToWhatsApp(
   b: BookingItem,
   bookingCode: string,
   stage: 'dp' | 'settlement',
-  studio?: { brandName?: string; email?: string; phone?: string }
+  studio?: InvoiceStudioInfo
 ): Promise<void> {
   const { blob, filename, invNo, message, waPhone } = generateInvoicePdfBlob(
     b,
@@ -324,7 +346,7 @@ export async function sendInvoicePdfToEmail(
   b: BookingItem,
   bookingCode: string,
   stage: 'dp' | 'settlement',
-  studio?: { brandName?: string; email?: string; phone?: string }
+  studio?: InvoiceStudioInfo
 ): Promise<{ ok: boolean; error?: string; to?: string }> {
   const to = (b.clientEmail || '').trim();
   if (!to) {

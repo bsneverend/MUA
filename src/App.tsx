@@ -18,12 +18,14 @@ import { auth, db, googleProvider } from './firebase';
 import { PublicWebsite } from './components/PublicWebsite';
 import { AdminDashboard } from './components/AdminDashboard';
 import {
+  DEFAULT_PRINT_SETTINGS,
   DEFAULT_SITE_CONTENT,
   INITIAL_BOOKINGS,
   INITIAL_EXPENSES,
   type BookingItem,
   type ExpenseItem,
   type InventoryItem,
+  type PrintSettings,
   type RestockEntry,
   type SiteContent,
 } from './data/studioData';
@@ -33,6 +35,7 @@ const STORAGE_KEYS = {
   inventory: 'makeupartist_byagnayu_inventory_v3',
   expenses: 'makeupartist_byagnayu_expenses_v1',
   siteContent: 'makeupartist_byagnayu_cms_v1',
+  printSettings: 'makeupartist_byagnayu_print_settings_v1',
 };
 
 function loadState<T>(key: string, fallback: T): T {
@@ -80,6 +83,9 @@ export function App() {
   const [siteContent, setSiteContent] = useState<SiteContent>(() =>
     loadState(STORAGE_KEYS.siteContent, DEFAULT_SITE_CONTENT)
   );
+  const [printSettings, setPrintSettings] = useState<PrintSettings>(() =>
+    loadState(STORAGE_KEYS.printSettings, DEFAULT_PRINT_SETTINGS)
+  );
   const [bookings, setBookings] = useState<BookingItem[]>(() =>
     loadState(STORAGE_KEYS.bookings, INITIAL_BOOKINGS)
   );
@@ -118,6 +124,10 @@ export function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.siteContent, JSON.stringify(siteContent));
   }, [siteContent]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.printSettings, JSON.stringify(printSettings));
+  }, [printSettings]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(bookings));
@@ -176,11 +186,26 @@ export function App() {
       (err) => console.warn('expenses sync error:', err.message)
     );
 
+    const unsubPrintSettings = onSnapshot(
+      doc(db, 'studioSettings', 'print'),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as Partial<PrintSettings>;
+          setPrintSettings({
+            invoice: { ...DEFAULT_PRINT_SETTINGS.invoice, ...(data.invoice || {}) },
+            finance: { ...DEFAULT_PRINT_SETTINGS.finance, ...(data.finance || {}) },
+          });
+        }
+      },
+      (err) => console.warn('studioSettings sync error:', err.message)
+    );
+
     return () => {
       unsubContent();
       unsubBookings();
       unsubInventory();
       unsubExpenses();
+      unsubPrintSettings();
     };
   }, [user]);
 
@@ -208,6 +233,7 @@ export function App() {
     setSyncStatus('Menyinkronkan semua data ke Firestore...');
     try {
       await setDoc(doc(db, 'siteContent', 'main'), siteContent);
+      await setDoc(doc(db, 'studioSettings', 'print'), printSettings);
       await Promise.all([
         ...bookings.map((b) => setDoc(doc(db, 'bookings', b.id), b)),
         ...inventory.map((i) => setDoc(doc(db, 'inventory', i.id), i)),
@@ -225,7 +251,21 @@ export function App() {
 
   const handleSaveSiteContent = (next: SiteContent) => {
     setSiteContent(next);
-    setDoc(doc(db, 'siteContent', 'main'), next).catch(() => {});
+    setDoc(doc(db, 'siteContent', 'main'), next).catch((err) => {
+      console.error('Gagal menyimpan siteContent:', err);
+    });
+  };
+
+  const handleSavePrintSettings = (next: PrintSettings) => {
+    setPrintSettings(next);
+    setDoc(doc(db, 'studioSettings', 'print'), next).catch((err) => {
+      console.error('Gagal menyimpan pengaturan format cetak:', err);
+      alert(
+        `Gagal menyimpan pengaturan format cetak ke cloud: ${
+          err instanceof Error ? err.message : 'Periksa koneksi / login Anda.'
+        }`
+      );
+    });
   };
 
   const handleResetSiteContent = () => {
@@ -646,6 +686,8 @@ export function App() {
         inventory={inventory}
         expenses={expenses}
         siteContent={siteContent}
+        printSettings={printSettings}
+        onSavePrintSettings={handleSavePrintSettings}
         userEmail={user.email}
         syncStatus={syncStatus}
         onSyncToCloud={handleSyncAllToCloud}

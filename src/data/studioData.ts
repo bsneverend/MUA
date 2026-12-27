@@ -340,6 +340,72 @@ export const DEFAULT_ADMIN_LABELS: AdminLabels = {
   },
 };
 
+export interface InvoicePrintSettings {
+  docTitle: string;
+  studioTagline: string;
+  billedToLabel: string;
+  scheduleLabel: string;
+  serviceColLabel: string;
+  amountColLabel: string;
+  paymentMethodTitle: string;
+  paymentMethodText: string;
+  termsTitle: string;
+  termsLines: string[];
+  footerNote: string;
+  paidLabel: string;
+  unpaidLabel: string;
+}
+
+export interface FinanceReportPrintSettings {
+  reportTitlePrefix: string;
+  showChart: boolean;
+  showCategoryBreakdown: boolean;
+  showReceivables: boolean;
+  showSignature: boolean;
+  signatureTitle: string;
+  signatureName: string;
+  footerNote: string;
+}
+
+export interface PrintSettings {
+  invoice: InvoicePrintSettings;
+  finance: FinanceReportPrintSettings;
+}
+
+export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
+  invoice: {
+    docTitle: 'INVOICE',
+    studioTagline: 'Luxury Bridal & Editorial Makeup Studio',
+    billedToLabel: 'Billed To',
+    scheduleLabel: 'Booking ID & Schedule',
+    serviceColLabel: 'Service Description',
+    amountColLabel: 'Amount',
+    paymentMethodTitle: 'Payment Method (Bank Transfer)',
+    paymentMethodText:
+      'Bank Mandiri · a.n. I Gusti Agung Ayu Iswara · Account No: 1450015803519',
+    termsTitle: 'Terms & Conditions',
+    termsLines: [
+      'Slot is secured upon receipt of a 50% down payment (DP).',
+      'Cancellations result in forfeiture of the down payment (non-refundable).',
+      'Final payment is due no later than H-1 at 17:00 WIB.',
+    ],
+    footerNote:
+      'Thank you for trusting Makeupartist.byagnayu with your special moment.',
+    paidLabel: 'PAID',
+    unpaidLabel: 'UNPAID',
+  },
+  finance: {
+    reportTitlePrefix: 'LAPORAN KEUANGAN',
+    showChart: true,
+    showCategoryBreakdown: true,
+    showReceivables: true,
+    showSignature: true,
+    signatureTitle: 'Mengetahui,',
+    signatureName: '',
+    footerNote: '',
+  },
+};
+
 export interface SiteContent {
   brandName: string;
   brandSub: string;

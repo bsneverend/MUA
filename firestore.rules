@@ -100,7 +100,8 @@ service cloud.firestore {
       && isOptionalList(data, 'portfolio', 100)
       && isOptionalList(data, 'packages', 50)
       && isOptionalList(data, 'testimonials', 100)
-      && isOptionalMap(data, 'adminLabels');
+      && isOptionalMap(data, 'adminLabels')
+      && (!('adminLabels' in data) || data.adminLabels == null || data.adminLabels.size() <= 10);
     }
 
     function isValidBooking(data) {
@@ -210,11 +211,76 @@ service cloud.firestore {
       && isOptionalString(data, 'bookingId', 100);
     }
 
+    function isValidInvoicePrint(inv) {
+      return inv is map
+        && inv.keys().hasOnly([
+          'docTitle',
+          'studioTagline',
+          'billedToLabel',
+          'scheduleLabel',
+          'serviceColLabel',
+          'amountColLabel',
+          'paymentMethodTitle',
+          'paymentMethodText',
+          'termsTitle',
+          'termsLines',
+          'footerNote',
+          'paidLabel',
+          'unpaidLabel'
+        ])
+        && isOptionalString(inv, 'docTitle', 100)
+        && isOptionalString(inv, 'studioTagline', 200)
+        && isOptionalString(inv, 'billedToLabel', 100)
+        && isOptionalString(inv, 'scheduleLabel', 100)
+        && isOptionalString(inv, 'serviceColLabel', 100)
+        && isOptionalString(inv, 'amountColLabel', 100)
+        && isOptionalString(inv, 'paymentMethodTitle', 150)
+        && isOptionalString(inv, 'paymentMethodText', 500)
+        && isOptionalString(inv, 'termsTitle', 150)
+        && isOptionalList(inv, 'termsLines', 30)
+        && isOptionalString(inv, 'footerNote', 500)
+        && isOptionalString(inv, 'paidLabel', 40)
+        && isOptionalString(inv, 'unpaidLabel', 40);
+    }
+
+    function isValidFinancePrint(fin) {
+      return fin is map
+        && fin.keys().hasOnly([
+          'reportTitlePrefix',
+          'showChart',
+          'showCategoryBreakdown',
+          'showReceivables',
+          'showSignature',
+          'signatureTitle',
+          'signatureName',
+          'footerNote'
+        ])
+        && isOptionalString(fin, 'reportTitlePrefix', 120)
+        && isOptionalBool(fin, 'showChart')
+        && isOptionalBool(fin, 'showCategoryBreakdown')
+        && isOptionalBool(fin, 'showReceivables')
+        && isOptionalBool(fin, 'showSignature')
+        && isOptionalString(fin, 'signatureTitle', 100)
+        && isOptionalString(fin, 'signatureName', 150)
+        && isOptionalString(fin, 'footerNote', 500);
+    }
+
+    function isValidPrintSettings(data) {
+      return data.keys().hasOnly(['invoice', 'finance'])
+        && (!('invoice' in data) || isValidInvoicePrint(data.invoice))
+        && (!('finance' in data) || isValidFinancePrint(data.finance));
+    }
+
     match /siteContent/{docId} {
       allow get: if docId == 'main' || isAdmin();
       allow list: if isAdmin();
       allow create, update: if isAdmin() && docId == 'main' && isValidSiteContent(request.resource.data);
       allow delete: if isAdmin() && docId == 'main';
+    }
+
+    match /studioSettings/{docId} {
+      allow get, list, delete: if isAdmin();
+      allow create, update: if isAdmin() && docId == 'print' && isValidPrintSettings(request.resource.data);
     }
 
     match /bookings/{bookingId} {

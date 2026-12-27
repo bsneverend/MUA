@@ -1,14 +1,17 @@
 import React, { useRef, useState } from 'react';
 import { Check, Plus, Printer, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
-import { formatIDR, type SiteContent, type PortfolioLook } from '../data/studioData';
+import { formatIDR, type PrintSettings, type SiteContent, type PortfolioLook } from '../data/studioData';
+import { PrintSettingsPanel } from './PrintSettingsPanel';
 
 interface CmsEditorProps {
   content: SiteContent;
+  printSettings: PrintSettings;
+  onSavePrintSettings: (next: PrintSettings) => void;
   onSave: (next: SiteContent) => void;
   onReset: () => void;
 }
 
-type CmsSection = 'hero' | 'kit' | 'portfolio' | 'packages' | 'footer';
+type CmsSection = 'hero' | 'kit' | 'portfolio' | 'packages' | 'footer' | 'print';
 
 function compressImageToDataUrl(file: File, maxWidth = 1200, quality = 0.78): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -121,11 +124,17 @@ const ImageUploadField: React.FC<{
 
 export const CmsEditor: React.FC<CmsEditorProps> = ({
   content,
+  printSettings,
+  onSavePrintSettings,
   onSave,
   onReset,
 }) => {
   const [section, setSection] = useState<CmsSection>('hero');
   const [draft, setDraft] = useState<SiteContent>(content);
+  const [draftPrint, setDraftPrint] = useState<PrintSettings>(printSettings);
+  React.useEffect(() => {
+    setDraftPrint(printSettings);
+  }, [printSettings]);
   const [brandsText, setBrandsText] = useState(content.kitBrands.join(', '));
   const [savedNotice, setSavedNotice] = useState(false);
 
@@ -138,6 +147,7 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
         .filter(Boolean),
     };
     onSave(updated);
+    onSavePrintSettings(draftPrint);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2600);
   };
@@ -291,6 +301,7 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
               ['portfolio', 'Foto Portofolio'],
               ['packages', 'Paket & Harga'],
               ['footer', 'Footer & Kontak'],
+              ['print', 'Format Cetak'],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -945,6 +956,14 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* PRINT & REPORT FORMAT SETTINGS */}
+      {section === 'print' && (
+        <PrintSettingsPanel
+          value={draftPrint}
+          onChange={(next) => setDraftPrint(next)}
+        />
       )}
     </div>
   );
