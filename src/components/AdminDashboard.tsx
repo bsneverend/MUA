@@ -361,40 +361,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       color: ${isPaid ? '#1F6B45' : '#8A6728'};
       border: 1px solid ${isPaid ? '#BFE0CC' : '#E6D4AE'};
     }
-    .bank-box {
-      margin-top: 24px;
-      padding: 16px 18px;
-      background: #FAF7F2;
-      border: 1px solid #E8DFD3;
-      border-radius: 10px;
-      font-size: 13px;
-      line-height: 1.6;
-    }
-    .bank-box strong { color: #1F1B18; }
-    .dp-sync-box {
-      margin-top: 16px;
-      padding: 13px 16px;
+    .dp-sync-row td {
+      padding: 7px 12px;
       background: #EEF7F1;
-      border: 1px solid #C5E0CF;
-      border-radius: 10px;
-      font-size: 12.5px;
-      line-height: 1.55;
       color: #1B4D32;
+      font-size: 11.5px;
+      border-top: 1px solid #C5E0CF;
+      border-bottom: 1px solid #C5E0CF;
     }
-    .dp-sync-box .label { color: #1F6B45; }
-    .note-box {
-      margin-top: 16px;
-      padding: 14px 18px;
-      background: #FDF9F3;
-      border: 1px dashed #D8C7AF;
-      border-radius: 10px;
+    .plain-section {
+      margin-top: 20px;
       font-size: 12px;
-      line-height: 1.6;
+      line-height: 1.65;
       color: #4F4740;
     }
-    .note-box ul {
-      margin: 6px 0 0;
-      padding-left: 18px;
+    .plain-section .plain-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #1F1B18;
+      margin-bottom: 2px;
+    }
+    .plain-section strong { color: #1F1B18; }
+    .plain-section ul {
+      margin: 2px 0 0;
+      padding-left: 16px;
     }
     .footer {
       margin-top: 26px;
@@ -474,6 +464,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </td>
           <td class="right"><strong>${formatIDR(amount)}</strong></td>
         </tr>
+        ${
+          !isDp
+            ? `<tr class="dp-sync-row">
+          <td colspan="2">
+            ${
+              b.dpLunas || b.dpPosted || b.dpPaidDate
+                ? `DP 50% (<strong>${formatIDR(dpAmount)}</strong>) diterima · ${formatIndonesianDate(b.dpPaidDate)}${b.dpPaidTime ? ` · ${b.dpPaidTime.replace(':', '.')} WIB` : ''}`
+                : 'DP 50% belum tercatat.'
+            }
+          </td>
+        </tr>`
+            : ''
+        }
         <tr class="total-row">
           <td>Total Tagihan ${stageLabel}</td>
           <td class="right">${formatIDR(amount)}</td>
@@ -481,32 +484,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       </tbody>
     </table>
 
-    ${
-      !isDp
-        ? `<div class="dp-sync-box">
-      <div class="label">Riwayat DP</div>
-      ${
-        b.dpLunas || b.dpPosted || b.dpPaidDate
-          ? `DP 50% (<strong>${formatIDR(dpAmount)}</strong>) diterima · <strong>${formatIndonesianDate(b.dpPaidDate)}</strong>${b.dpPaidTime ? ` · <strong>${b.dpPaidTime.replace(':', '.')} WIB</strong>` : ''}`
-          : 'DP 50% belum tercatat.'
-      }
-    </div>`
-        : ''
-    }
-
-    <div class="bank-box">
-      <div class="label">Metode Pembayaran (Transfer)</div>
-      <div><strong>Bank Mandiri</strong></div>
-      <div>a.n. <strong>I Gusti Agung Ayu Iswara</strong></div>
-      <div>No. Rekening: <strong>1450015803519</strong></div>
+    <div class="plain-section">
+      <div class="plain-title">Metode Pembayaran (Transfer)</div>
+      <div>Bank Mandiri · a.n. I Gusti Agung Ayu Iswara · No. Rek: 1450015803519</div>
     </div>
 
-    <div class="note-box">
-      <div class="label">Ketentuan</div>
+    <div class="plain-section">
+      <div class="plain-title">Ketentuan</div>
       <ul>
-        <li>Slot dikunci setelah <strong>DP 50%</strong> diterima.</li>
-        <li>Pembatalan mengakibatkan <strong>DP hangus</strong> (non-refundable).</li>
-        <li>Pelunasan paling lambat <strong>H-1 pukul 17.00 WIB</strong>.</li>
+        <li>Slot dikunci setelah DP 50% diterima.</li>
+        <li>Pembatalan mengakibatkan DP hangus (non-refundable).</li>
+        <li>Pelunasan paling lambat H-1 pukul 17.00 WIB.</li>
       </ul>
     </div>
 
