@@ -241,7 +241,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const settlementAmount = b.totalPrice - dpAmount;
     const isDp = stage === 'dp';
     const amount = isDp ? dpAmount : settlementAmount;
-    const isPaid = isDp ? Boolean(b.dpPosted) : Boolean(b.settlementPosted);
+    const isPaid = isDp
+      ? Boolean(b.dpLunas || b.dpPosted)
+      : Boolean(b.settlementLunas || b.settlementPosted);
     const stageLabel = isDp ? 'DP 50%' : 'Pelunasan 50%';
     const invNo = `INV-${isDp ? 'DP' : 'LS'}-${bookingCode}`;
     const paymentDateIso = isDp ? b.dpPaidDate : b.settlementPaidDate;
@@ -484,7 +486,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ? `<div class="dp-sync-box">
       <div class="label">Riwayat DP</div>
       ${
-        b.dpPosted || b.dpPaidDate
+        b.dpLunas || b.dpPosted || b.dpPaidDate
           ? `DP 50% (<strong>${formatIDR(dpAmount)}</strong>) diterima · <strong>${formatIndonesianDate(b.dpPaidDate)}</strong>${b.dpPaidTime ? ` · <strong>${b.dpPaidTime.replace(':', '.')} WIB</strong>` : ''}`
           : 'DP 50% belum tercatat.'
       }
@@ -1113,11 +1115,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <select
                                   className="form-select"
                                   aria-label={`Status DP ${b.clientName}`}
-                                  value={b.dpPosted ? 'lunas' : 'belum'}
+                                  value={b.dpLunas || b.dpPosted ? 'lunas' : 'belum'}
+                                  disabled={b.dpPosted}
                                   onChange={(e) => {
-                                    if (e.target.value === 'lunas' && !b.dpPosted) {
-                                      onPostPayment(b.id, 'dp', b.dpPaidDate || getTodayIso());
-                                    }
+                                    onUpdateBooking(b.id, {
+                                      dpLunas: e.target.value === 'lunas',
+                                    });
                                   }}
                                   style={{
                                     padding: '2px 16px 2px 5px',
@@ -1127,9 +1130,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     height: 23,
                                     borderRadius: 6,
                                     fontWeight: 600,
-                                    background: b.dpPosted ? '#E6F4EC' : '#F8F1E1',
-                                    color: b.dpPosted ? '#1F6B45' : '#8A6728',
-                                    border: `1px solid ${b.dpPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                                    background: b.dpLunas || b.dpPosted ? '#E6F4EC' : '#F8F1E1',
+                                    color: b.dpLunas || b.dpPosted ? '#1F6B45' : '#8A6728',
+                                    border: `1px solid ${b.dpLunas || b.dpPosted ? '#BFE0CC' : '#E6D4AE'}`,
                                   }}
                                 >
                                   <option value="belum">Belum</option>
@@ -1137,9 +1140,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </select>
                                 <button
                                   type="button"
-                                  className={b.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                                  style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap' }}
-                                  disabled={b.dpPosted}
+                                  className={b.dpPosted || !(b.dpLunas || b.dpPosted) ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                                  style={{
+                                    padding: '2px 6px',
+                                    fontSize: '0.64rem',
+                                    height: 23,
+                                    whiteSpace: 'nowrap',
+                                    opacity: b.dpPosted || !(b.dpLunas || b.dpPosted) ? 0.6 : 1,
+                                  }}
+                                  disabled={b.dpPosted || !(b.dpLunas || b.dpPosted)}
+                                  title={
+                                    b.dpPosted
+                                      ? 'Sudah diposting ke Keuangan'
+                                      : b.dpLunas
+                                      ? 'Posting DP ke Keuangan'
+                                      : 'Ubah status DP ke Lunas dulu'
+                                  }
                                   onClick={() => onPostPayment(b.id, 'dp', b.dpPaidDate || getTodayIso())}
                                 >
                                   {b.dpPosted ? 'Posted ✓' : 'Posting'}
@@ -1200,11 +1216,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <select
                                   className="form-select"
                                   aria-label={`Status Pelunasan ${b.clientName}`}
-                                  value={b.settlementPosted ? 'lunas' : 'belum'}
+                                  value={b.settlementLunas || b.settlementPosted ? 'lunas' : 'belum'}
+                                  disabled={b.settlementPosted}
                                   onChange={(e) => {
-                                    if (e.target.value === 'lunas' && !b.settlementPosted) {
-                                      onPostPayment(b.id, 'settlement', b.settlementPaidDate || getTodayIso());
-                                    }
+                                    onUpdateBooking(b.id, {
+                                      settlementLunas: e.target.value === 'lunas',
+                                    });
                                   }}
                                   style={{
                                     padding: '2px 16px 2px 5px',
@@ -1214,9 +1231,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     height: 23,
                                     borderRadius: 6,
                                     fontWeight: 600,
-                                    background: b.settlementPosted ? '#E6F4EC' : '#F8F1E1',
-                                    color: b.settlementPosted ? '#1F6B45' : '#8A6728',
-                                    border: `1px solid ${b.settlementPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                                    background: b.settlementLunas || b.settlementPosted ? '#E6F4EC' : '#F8F1E1',
+                                    color: b.settlementLunas || b.settlementPosted ? '#1F6B45' : '#8A6728',
+                                    border: `1px solid ${b.settlementLunas || b.settlementPosted ? '#BFE0CC' : '#E6D4AE'}`,
                                   }}
                                 >
                                   <option value="belum">Belum</option>
@@ -1224,9 +1241,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </select>
                                 <button
                                   type="button"
-                                  className={b.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                                  style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap' }}
-                                  disabled={b.settlementPosted}
+                                  className={b.settlementPosted || !(b.settlementLunas || b.settlementPosted) ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                                  style={{
+                                    padding: '2px 6px',
+                                    fontSize: '0.64rem',
+                                    height: 23,
+                                    whiteSpace: 'nowrap',
+                                    opacity: b.settlementPosted || !(b.settlementLunas || b.settlementPosted) ? 0.6 : 1,
+                                  }}
+                                  disabled={b.settlementPosted || !(b.settlementLunas || b.settlementPosted)}
+                                  title={
+                                    b.settlementPosted
+                                      ? 'Sudah diposting ke Keuangan'
+                                      : b.settlementLunas
+                                      ? 'Posting Pelunasan ke Keuangan'
+                                      : 'Ubah status Pelunasan ke Lunas dulu'
+                                  }
                                   onClick={() => onPostPayment(b.id, 'settlement', b.settlementPaidDate || getTodayIso())}
                                 >
                                   {b.settlementPosted ? 'Posted ✓' : 'Posting'}
@@ -1481,11 +1511,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <select
                             className="form-select"
                             aria-label={`Status DP ${b.clientName}`}
-                            value={b.dpPosted ? 'lunas' : 'belum'}
+                            value={b.dpLunas || b.dpPosted ? 'lunas' : 'belum'}
+                            disabled={b.dpPosted}
                             onChange={(e) => {
-                              if (e.target.value === 'lunas' && !b.dpPosted) {
-                                onPostPayment(b.id, 'dp', b.dpPaidDate || getTodayIso());
-                              }
+                              onUpdateBooking(b.id, {
+                                dpLunas: e.target.value === 'lunas',
+                              });
                             }}
                             style={{
                               padding: '2px 18px 2px 6px',
@@ -1495,9 +1526,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               height: 26,
                               borderRadius: 6,
                               fontWeight: 600,
-                              background: b.dpPosted ? '#E6F4EC' : '#F8F1E1',
-                              color: b.dpPosted ? '#1F6B45' : '#8A6728',
-                              border: `1px solid ${b.dpPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                              background: b.dpLunas || b.dpPosted ? '#E6F4EC' : '#F8F1E1',
+                              color: b.dpLunas || b.dpPosted ? '#1F6B45' : '#8A6728',
+                              border: `1px solid ${b.dpLunas || b.dpPosted ? '#BFE0CC' : '#E6D4AE'}`,
                             }}
                           >
                             <option value="belum">Belum</option>
@@ -1505,9 +1536,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </select>
                           <button
                             type="button"
-                            className={b.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                            style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26 }}
-                            disabled={b.dpPosted}
+                            className={b.dpPosted || !(b.dpLunas || b.dpPosted) ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                            style={{
+                              padding: '4px 8px',
+                              fontSize: '0.7rem',
+                              height: 26,
+                              opacity: b.dpPosted || !(b.dpLunas || b.dpPosted) ? 0.6 : 1,
+                            }}
+                            disabled={b.dpPosted || !(b.dpLunas || b.dpPosted)}
                             onClick={() => onPostPayment(b.id, 'dp', b.dpPaidDate || getTodayIso())}
                           >
                             {b.dpPosted ? 'Posted ✓' : 'Posting'}
@@ -1563,11 +1599,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <select
                             className="form-select"
                             aria-label={`Status Pelunasan ${b.clientName}`}
-                            value={b.settlementPosted ? 'lunas' : 'belum'}
+                            value={b.settlementLunas || b.settlementPosted ? 'lunas' : 'belum'}
+                            disabled={b.settlementPosted}
                             onChange={(e) => {
-                              if (e.target.value === 'lunas' && !b.settlementPosted) {
-                                onPostPayment(b.id, 'settlement', b.settlementPaidDate || getTodayIso());
-                              }
+                              onUpdateBooking(b.id, {
+                                settlementLunas: e.target.value === 'lunas',
+                              });
                             }}
                             style={{
                               padding: '2px 18px 2px 6px',
@@ -1577,9 +1614,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               height: 26,
                               borderRadius: 6,
                               fontWeight: 600,
-                              background: b.settlementPosted ? '#E6F4EC' : '#F8F1E1',
-                              color: b.settlementPosted ? '#1F6B45' : '#8A6728',
-                              border: `1px solid ${b.settlementPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                              background: b.settlementLunas || b.settlementPosted ? '#E6F4EC' : '#F8F1E1',
+                              color: b.settlementLunas || b.settlementPosted ? '#1F6B45' : '#8A6728',
+                              border: `1px solid ${b.settlementLunas || b.settlementPosted ? '#BFE0CC' : '#E6D4AE'}`,
                             }}
                           >
                             <option value="belum">Belum</option>
@@ -1587,9 +1624,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </select>
                           <button
                             type="button"
-                            className={b.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                            style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26 }}
-                            disabled={b.settlementPosted}
+                            className={b.settlementPosted || !(b.settlementLunas || b.settlementPosted) ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                            style={{
+                              padding: '4px 8px',
+                              fontSize: '0.7rem',
+                              height: 26,
+                              opacity: b.settlementPosted || !(b.settlementLunas || b.settlementPosted) ? 0.6 : 1,
+                            }}
+                            disabled={b.settlementPosted || !(b.settlementLunas || b.settlementPosted)}
                             onClick={() => onPostPayment(b.id, 'settlement', b.settlementPaidDate || getTodayIso())}
                           >
                             {b.settlementPosted ? 'Posted ✓' : 'Posting'}

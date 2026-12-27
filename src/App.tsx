@@ -327,10 +327,14 @@ export function App() {
       status: nextStatus,
       ...(stage === 'dp'
         ? {
+            dpLunas: true,
             dpPaidDate: paymentDate,
             dpPaidTime: target.dpPaidTime || currentTime,
           }
-        : { settlementPaidDate: paymentDate }),
+        : {
+            settlementLunas: true,
+            settlementPaidDate: paymentDate,
+          }),
     };
 
     setBookings((prev) =>

@@ -35,6 +35,8 @@ export interface BookingItem {
   dpPaidTime?: string;
   settlementPaidDate?: string;
   status: 'On Process' | 'Selesai' | 'DP Diterima' | 'Menunggu DP' | 'Lunas';
+  dpLunas?: boolean;
+  settlementLunas?: boolean;
   dpPosted?: boolean;
   settlementPosted?: boolean;
   lookNotes: string;
