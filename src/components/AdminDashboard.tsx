@@ -161,6 +161,269 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     note: '',
   });
 
+  const ROMAN_MONTHS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
+  const formatBookingCode = (b: BookingItem, seqIndex: number) => {
+    const seq = String(seqIndex + 1).padStart(3, '0');
+    const parts = (b.eventDate || '').split('-');
+    const year2 = parts[0] && parts[0].length >= 2 ? parts[0].slice(-2) : '26';
+    const monthIdx = parts[1] ? Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1)) : 0;
+    const roman = ROMAN_MONTHS[monthIdx] || 'I';
+    const digits = (b.phone || '').replace(/\D/g, '');
+    const last3 = digits.length >= 3 ? digits.slice(-3) : digits.padStart(3, '0');
+    return `BK-${seq}-${roman}-${year2}-${last3}`;
+  };
+
+  const handlePrintInvoice = (b: BookingItem, seqIndex: number, stage: 'dp' | 'settlement') => {
+    const bookingCode = formatBookingCode(b, seqIndex);
+    const dpAmount = Math.round(b.totalPrice * 0.5);
+    const settlementAmount = b.totalPrice - dpAmount;
+    const isDp = stage === 'dp';
+    const amount = isDp ? dpAmount : settlementAmount;
+    const isPaid = isDp ? Boolean(b.dpPosted) : Boolean(b.settlementPosted);
+    const stageLabel = isDp ? 'DP 50%' : 'Pelunasan 50%';
+    const invNo = `INV-${bookingCode}-${isDp ? 'DP' : 'PL'}`;
+    const today = new Date().toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+
+    const html = `<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>${invNo} - ${b.clientName}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #1F1B18;
+      background: #FAF7F2;
+    }
+    .sheet {
+      max-width: 640px;
+      margin: 0 auto;
+      background: #FFFFFF;
+      border: 1px solid #E8DFD3;
+      border-radius: 14px;
+      padding: 36px;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px solid #E8DFD3;
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+      gap: 16px;
+    }
+    .brand {
+      font-family: Georgia, serif;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #1F1B18;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: #6E655D;
+      margin-top: 4px;
+    }
+    .inv-title {
+      text-align: right;
+    }
+    .inv-title h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0.12em;
+      color: #B08D57;
+    }
+    .inv-title div {
+      font-size: 12px;
+      color: #6E655D;
+      margin-top: 4px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 24px;
+      font-size: 13px;
+    }
+    .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #8A8077;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      background: #F3ECE2;
+      color: #5C524A;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      border-bottom: 1px solid #E8DFD3;
+    }
+    td {
+      padding: 12px;
+      border-bottom: 1px solid #EFE8DD;
+    }
+    .right { text-align: right; }
+    .total-row td {
+      font-weight: 700;
+      font-size: 15px;
+      background: #FAF7F2;
+      border-bottom: none;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      background: ${isPaid ? '#E6F4EC' : '#F8F1E1'};
+      color: ${isPaid ? '#1F6B45' : '#8A6728'};
+      border: 1px solid ${isPaid ? '#BFE0CC' : '#E6D4AE'};
+    }
+    .bank-box {
+      margin-top: 24px;
+      padding: 16px 18px;
+      background: #FAF7F2;
+      border: 1px solid #E8DFD3;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .bank-box strong { color: #1F1B18; }
+    .footer {
+      margin-top: 26px;
+      font-size: 12px;
+      color: #8A8077;
+      text-align: center;
+    }
+    .actions {
+      max-width: 640px;
+      margin: 0 auto 16px;
+      text-align: right;
+    }
+    .btn-print {
+      background: #1F1B18;
+      color: #FFFFFF;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .sheet { border: none; border-radius: 0; padding: 16px; }
+      .actions { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="actions">
+    <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
+  </div>
+  <div class="sheet">
+    <div class="top">
+      <div>
+        <div class="brand">Makeupartist.byagnayu</div>
+        <div class="brand-sub">Luxury Bridal &amp; Editorial Makeup Studio</div>
+        <div class="brand-sub">makeupartistbyagungayu@gmail.com</div>
+      </div>
+      <div class="inv-title">
+        <h1>INVOICE</h1>
+        <div><strong>${invNo}</strong></div>
+        <div>${today}</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="label">Ditagihkan Kepada</div>
+        <div><strong>${b.clientName}</strong></div>
+        <div>${b.phone}</div>
+        <div>${b.location}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="label">ID Booking &amp; Jadwal</div>
+        <div><strong>${bookingCode}</strong></div>
+        <div>${b.eventDate} · ${b.eventTime} WIB</div>
+        <div style="margin-top:6px"><span class="badge">${isPaid ? 'Lunas' : 'Belum Lunas'}</span></div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Deskripsi Layanan</th>
+          <th class="right">Nominal</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <strong>${b.service}</strong> — ${stageLabel}
+            <div style="font-size:12px;color:#6E655D;margin-top:4px">
+              Total nilai paket: ${formatIDR(b.totalPrice)}
+            </div>
+          </td>
+          <td class="right"><strong>${formatIDR(amount)}</strong></td>
+        </tr>
+        <tr class="total-row">
+          <td>Total Tagihan ${stageLabel}</td>
+          <td class="right">${formatIDR(amount)}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="bank-box">
+      <div class="label">Metode Pembayaran (Transfer)</div>
+      <div><strong>Bank Mandiri</strong></div>
+      <div>a.n. <strong>I Gusti Agung Ayu Iswara</strong></div>
+      <div>No. Rekening: <strong>1450015803519</strong></div>
+    </div>
+
+    <div class="footer">
+      Terima kasih telah mempercayakan momen istimewa Anda kepada Makeupartist.byagnayu.
+    </div>
+  </div>
+  <script>
+    window.addEventListener('load', () => {
+      setTimeout(() => { try { window.print(); } catch (e) {} }, 250);
+    });
+  </script>
+</body>
+</html>`;
+
+    const win = window.open('', '_blank', 'width=760,height=900');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    } else {
+      alert('Izinkan pop-up browser untuk mencetak invoice.');
+    }
+  };
+
   const openAddInventory = () => {
     setEditingInvId(null);
     setNewInv({
@@ -677,12 +940,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredBookings.map((b) => {
+                  {filteredBookings.map((b, idx) => {
+                    const bookingCode = formatBookingCode(b, idx);
                     const dpAmount = Math.round(b.totalPrice * 0.5);
                     const settlementAmount = b.totalPrice - dpAmount;
                     return (
                     <tr key={b.id}>
                       <td style={{ wordBreak: 'break-word', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>
+                        <div style={{ fontSize: '0.67rem', fontWeight: 700, color: 'var(--accent-gold-dark)', letterSpacing: '0.03em', marginBottom: 2 }}>
+                          {bookingCode}
+                        </div>
                         <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>{b.clientName}</div>
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>
                           {b.eventDate} · {b.eventTime} WIB
@@ -707,12 +974,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           Total: {formatIDR(b.totalPrice)}
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'nowrap', fontSize: '0.72rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexWrap: 'nowrap', fontSize: '0.71rem' }}>
                             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               <span style={{ color: 'var(--text-muted)' }}>DP 50%:</span>{' '}
                               <strong>{formatIDR(dpAmount)}</strong>
                             </span>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
                               <select
                                 className="form-select"
                                 aria-label={`Status DP ${b.clientName}`}
@@ -723,11 +990,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   }
                                 }}
                                 style={{
-                                  padding: '2px 18px 2px 6px',
-                                  fontSize: '0.68rem',
+                                  padding: '2px 16px 2px 5px',
+                                  fontSize: '0.66rem',
                                   width: 'auto',
                                   minWidth: 0,
-                                  height: 24,
+                                  height: 23,
                                   borderRadius: 6,
                                   fontWeight: 600,
                                   background: b.dpPosted ? '#E6F4EC' : '#F8F1E1',
@@ -741,20 +1008,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <button
                                 type="button"
                                 className={b.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                                style={{ padding: '3px 7px', fontSize: '0.66rem', height: 24, whiteSpace: 'nowrap' }}
+                                style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap' }}
                                 disabled={b.dpPosted}
                                 onClick={() => onPostPayment(b.id, 'dp')}
                               >
                                 {b.dpPosted ? 'Posted ✓' : 'Posting'}
                               </button>
+                              <button
+                                type="button"
+                                className="btn-outline btn-sm"
+                                title="Cetak Invoice DP 50%"
+                                style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                onClick={() => handlePrintInvoice(b, idx, 'dp')}
+                              >
+                                <Printer size={11} /> Inv
+                              </button>
                             </span>
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'nowrap', fontSize: '0.72rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexWrap: 'nowrap', fontSize: '0.71rem' }}>
                             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               <span style={{ color: 'var(--text-muted)' }}>Pelunasan 50%:</span>{' '}
                               <strong>{formatIDR(settlementAmount)}</strong>
                             </span>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
                               <select
                                 className="form-select"
                                 aria-label={`Status Pelunasan ${b.clientName}`}
@@ -765,11 +1041,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   }
                                 }}
                                 style={{
-                                  padding: '2px 18px 2px 6px',
-                                  fontSize: '0.68rem',
+                                  padding: '2px 16px 2px 5px',
+                                  fontSize: '0.66rem',
                                   width: 'auto',
                                   minWidth: 0,
-                                  height: 24,
+                                  height: 23,
                                   borderRadius: 6,
                                   fontWeight: 600,
                                   background: b.settlementPosted ? '#E6F4EC' : '#F8F1E1',
@@ -783,11 +1059,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <button
                                 type="button"
                                 className={b.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                                style={{ padding: '3px 7px', fontSize: '0.66rem', height: 24, whiteSpace: 'nowrap' }}
+                                style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap' }}
                                 disabled={b.settlementPosted}
                                 onClick={() => onPostPayment(b.id, 'settlement')}
                               >
                                 {b.settlementPosted ? 'Posted ✓' : 'Posting'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-outline btn-sm"
+                                title="Cetak Invoice Pelunasan 50%"
+                                style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                onClick={() => handlePrintInvoice(b, idx, 'settlement')}
+                              >
+                                <Printer size={11} /> Inv
                               </button>
                             </span>
                           </div>
