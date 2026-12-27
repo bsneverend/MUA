@@ -258,6 +258,49 @@ export function App() {
     deleteDoc(doc(db, 'bookings', id)).catch(() => {});
   };
 
+  const handlePostPayment = (id: string, stage: 'dp' | 'settlement') => {
+    const target = bookings.find((b) => b.id === id);
+    if (!target) return;
+    const halfAmount = Math.round(target.totalPrice * 0.5);
+    const today = new Date().toISOString().slice(0, 10);
+
+    const nextDpPosted = stage === 'dp' ? true : Boolean(target.dpPosted);
+    const nextSettlementPosted =
+      stage === 'settlement' ? true : Boolean(target.settlementPosted);
+    const nextDpPaid =
+      (nextDpPosted ? halfAmount : 0) +
+      (nextSettlementPosted ? target.totalPrice - halfAmount : 0);
+    const nextStatus: BookingItem['status'] =
+      nextDpPosted && nextSettlementPosted ? 'Selesai' : 'On Process';
+
+    const bookingPatch: Partial<BookingItem> = {
+      dpPosted: nextDpPosted,
+      settlementPosted: nextSettlementPosted,
+      dpPaid: nextDpPaid,
+      status: nextStatus,
+    };
+
+    setBookings((prev) =>
+      prev.map((b) => (b.id === id ? { ...b, ...bookingPatch } : b))
+    );
+    updateDoc(doc(db, 'bookings', id), bookingPatch).catch(() => {});
+
+    const expId = `PAY-${Date.now().toString().slice(-6)}`;
+    const journalEntry: ExpenseItem = {
+      id: expId,
+      date: today,
+      type: 'income',
+      category: 'Pemasukan Lainnya',
+      description:
+        stage === 'dp'
+          ? `DP 50% — ${target.clientName} (${target.service})`
+          : `Pelunasan 50% — ${target.clientName} (${target.service})`,
+      amount: stage === 'dp' ? halfAmount : target.totalPrice - halfAmount,
+    };
+    setExpenses((prev) => [journalEntry, ...prev]);
+    setDoc(doc(db, 'expenses', expId), journalEntry).catch(() => {});
+  };
+
   const handleAdjustStock = (id: string, delta: number) => {
     const target = inventory.find((i) => i.id === id);
     if (!target) return;
@@ -519,6 +562,7 @@ export function App() {
         onAddBooking={handleAddBooking}
         onUpdateBooking={handleUpdateBooking}
         onDeleteBooking={handleDeleteBooking}
+        onPostPayment={handlePostPayment}
         onAdjustStock={handleAdjustStock}
         onAddInventory={handleAddInventory}
         onUpdateInventory={handleUpdateInventory}

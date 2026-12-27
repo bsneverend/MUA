@@ -52,6 +52,7 @@ interface AdminDashboardProps {
   onAddBooking: (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => void;
   onUpdateBooking: (id: string, updated: Partial<BookingItem>) => void;
   onDeleteBooking: (id: string) => void;
+  onPostPayment: (id: string, stage: 'dp' | 'settlement') => void;
   onAdjustStock: (id: string, delta: number) => void;
   onAddInventory: (item: Omit<InventoryItem, 'id'>) => void;
   onUpdateInventory: (id: string, updated: Partial<InventoryItem>) => void;
@@ -108,6 +109,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onAddBooking,
   onUpdateBooking,
   onDeleteBooking,
+  onPostPayment,
   onAddInventory,
   onUpdateInventory,
   onRecordRestock,
@@ -118,6 +120,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [bookingSearch, setBookingSearch] = useState('');
+  const [bookingSort, setBookingSort] = useState<'date-asc' | 'date-desc' | 'name' | 'price-desc' | 'status'>('date-asc');
+  const [bookingSubTab, setBookingSubTab] = useState<'list' | 'payment'>('list');
   const [invSearch, setInvSearch] = useState('');
   const [onlyRestock, setOnlyRestock] = useState(false);
 
@@ -267,41 +271,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     [restockItems]
   );
 
-  // Unified Accounting Ledger (Pemasukan from Bookings + Pengeluaran from Expenses/Restocks)
+  // Unified Accounting Ledger (Posted Payments + Manual Income + Expenses/Restocks)
   const ledgerEntries = useMemo(() => {
-    const incomeRows = bookings
-      .filter((b) => b.dpPaid > 0)
-      .map((b) => ({
-        id: `INC-${b.id}`,
-        sourceId: b.id,
-        date: b.eventDate,
-        type: 'income' as const,
-        category:
-          b.status === 'Lunas' || b.status === 'Selesai'
-            ? 'Pelunasan Booking'
-            : 'DP Booking',
-        description: `${b.clientName} — ${b.service}`,
-        amount: b.dpPaid,
-        receiptImage: undefined as string | undefined,
-        expenseRef: undefined as ExpenseItem | undefined,
-      }));
-
-    const expenseRows = expenses.map((e) => ({
-      id: e.id,
-      sourceId: e.id,
-      date: e.date,
-      type: (e.type || 'expense') as 'income' | 'expense',
-      category: e.category,
-      description: e.description,
-      amount: e.amount,
-      receiptImage: e.receiptImage,
-      expenseRef: e as ExpenseItem | undefined,
-    }));
-
-    return [...incomeRows, ...expenseRows].sort((a, b) =>
-      b.date.localeCompare(a.date)
-    );
-  }, [bookings, expenses]);
+    return expenses
+      .map((e) => ({
+        id: e.id,
+        sourceId: e.id,
+        date: e.date,
+        type: (e.type || 'expense') as 'income' | 'expense',
+        category: e.category,
+        description: e.description,
+        amount: e.amount,
+        receiptImage: e.receiptImage,
+        expenseRef: e as ExpenseItem | undefined,
+      }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [expenses]);
 
   const filteredLedger = useMemo(() => {
     if (ledgerFilter === 'all') return ledgerEntries;
@@ -344,12 +329,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return Object.values(groups).sort((a, b) => b.label.localeCompare(a.label));
   }, [ledgerEntries, financePeriod]);
 
-  const filteredBookings = bookings.filter(
-    (b) =>
-      b.clientName.toLowerCase().includes(bookingSearch.toLowerCase()) ||
-      b.service.toLowerCase().includes(bookingSearch.toLowerCase()) ||
-      b.location.toLowerCase().includes(bookingSearch.toLowerCase())
-  );
+  const filteredBookings = useMemo(() => {
+    const list = bookings.filter(
+      (b) =>
+        b.clientName.toLowerCase().includes(bookingSearch.toLowerCase()) ||
+        b.service.toLowerCase().includes(bookingSearch.toLowerCase()) ||
+        b.location.toLowerCase().includes(bookingSearch.toLowerCase())
+    );
+    return [...list].sort((a, b) => {
+      if (bookingSort === 'date-asc') return a.eventDate.localeCompare(b.eventDate);
+      if (bookingSort === 'date-desc') return b.eventDate.localeCompare(a.eventDate);
+      if (bookingSort === 'name') return a.clientName.localeCompare(b.clientName);
+      if (bookingSort === 'price-desc') return b.totalPrice - a.totalPrice;
+      return a.status.localeCompare(b.status);
+    });
+  }, [bookings, bookingSearch, bookingSort]);
 
   const filteredInventory = inventory.filter((item) => {
     const matchesSearch =
@@ -634,17 +628,164 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             TAB: BOOKINGS
            ===================================================== */}
         {activeTab === 'bookings' && (
+          <>
+            <div
+              className="panel"
+              style={{
+                padding: '12px 16px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div className="portfolio-filters">
+                <button
+                  type="button"
+                  className={`filter-btn ${bookingSubTab === 'list' ? 'active' : ''}`}
+                  onClick={() => setBookingSubTab('list')}
+                >
+                  Daftar Booking ({filteredBookings.length})
+                </button>
+                <button
+                  type="button"
+                  className={`filter-btn ${bookingSubTab === 'payment' ? 'active' : ''}`}
+                  onClick={() => setBookingSubTab('payment')}
+                >
+                  Payment ({bookings.length})
+                </button>
+              </div>
+            </div>
+
+            {bookingSubTab === 'payment' && (
+              <div className="panel">
+                <div className="panel-header">
+                  <h2 className="panel-title">Payment &amp; Posting to Accounting</h2>
+                </div>
+                <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {filteredBookings.map((b) => {
+                    const dpAmount = Math.round(b.totalPrice * 0.5);
+                    const settlementAmount = b.totalPrice - dpAmount;
+                    return (
+                      <div
+                        key={b.id}
+                        style={{
+                          border: '1px solid var(--border-subtle)',
+                          borderRadius: 'var(--radius-md)',
+                          padding: 16,
+                          background: 'var(--bg-ivory)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 12,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>
+                              {b.clientName}
+                            </div>
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                              {b.service} · {b.eventDate}
+                            </div>
+                          </div>
+                          <strong style={{ fontSize: '0.94rem', color: 'var(--accent-gold-dark)' }}>
+                            Total: {formatIDR(b.totalPrice)}
+                          </strong>
+                        </div>
+
+                        <div
+                          className="alert-item"
+                          style={{ background: 'var(--bg-surface)', flexWrap: 'wrap', gap: 10 }}
+                        >
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
+                              DP 50%
+                            </div>
+                            <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>
+                              {formatIDR(dpAmount)}
+                            </div>
+                          </div>
+                          <span className={`badge ${b.dpPosted ? 'badge-ok' : 'badge-warn'}`}>
+                            {b.dpPosted ? 'Sudah' : 'Belum'}
+                          </span>
+                          <button
+                            type="button"
+                            className={b.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                            disabled={b.dpPosted}
+                            onClick={() => onPostPayment(b.id, 'dp')}
+                          >
+                            {b.dpPosted ? 'Posted ✓' : 'Posting to Accounting'}
+                          </button>
+                        </div>
+
+                        <div
+                          className="alert-item"
+                          style={{ background: 'var(--bg-surface)', flexWrap: 'wrap', gap: 10 }}
+                        >
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
+                              Pelunasan 50%
+                            </div>
+                            <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>
+                              {formatIDR(settlementAmount)}
+                            </div>
+                          </div>
+                          <span className={`badge ${b.settlementPosted ? 'badge-ok' : 'badge-warn'}`}>
+                            {b.settlementPosted ? 'Sudah' : 'Belum'}
+                          </span>
+                          <button
+                            type="button"
+                            className={b.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                            disabled={b.settlementPosted}
+                            onClick={() => onPostPayment(b.id, 'settlement')}
+                          >
+                            {b.settlementPosted ? 'Posted ✓' : 'Posting to Accounting'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+          {bookingSubTab === 'list' && (
           <div className="panel">
             <div className="panel-header">
               <h2 className="panel-title">Daftar Booking ({filteredBookings.length})</h2>
-              <div className="search-box">
-                <Search size={15} />
-                <input
-                  type="text"
-                  placeholder="Cari nama klien, paket, venue..."
-                  value={bookingSearch}
-                  onChange={(e) => setBookingSearch(e.target.value)}
-                />
+              <div className="toolbar">
+                <select
+                  className="form-select"
+                  style={{ padding: '8px 12px', fontSize: '0.8rem', width: 'auto' }}
+                  value={bookingSort}
+                  onChange={(e) =>
+                    setBookingSort(
+                      e.target.value as
+                        | 'date-asc'
+                        | 'date-desc'
+                        | 'name'
+                        | 'price-desc'
+                        | 'status'
+                    )
+                  }
+                  aria-label="Sortir booking"
+                >
+                  <option value="date-asc">Sortir: Tanggal Terdekat</option>
+                  <option value="date-desc">Sortir: Tanggal Terjauh</option>
+                  <option value="name">Sortir: Nama A–Z</option>
+                  <option value="price-desc">Sortir: Harga Tertinggi</option>
+                  <option value="status">Sortir: Status</option>
+                </select>
+                <div className="search-box">
+                  <Search size={15} />
+                  <input
+                    type="text"
+                    placeholder="Cari nama klien, paket, venue..."
+                    value={bookingSearch}
+                    onChange={(e) => setBookingSearch(e.target.value)}
+                  />
+                </div>
               </div>
             </div>
             <div className="desktop-only-table">
@@ -702,9 +843,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             )
                           }
                         >
-                          <option value="Menunggu DP">Menunggu DP</option>
-                          <option value="DP Diterima">DP Diterima</option>
-                          <option value="Lunas">Lunas</option>
+                          <option value="On Process">On Process</option>
                           <option value="Selesai">Selesai</option>
                         </select>
                       </td>
@@ -888,9 +1027,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onUpdateBookingStatus(b.id, e.target.value as BookingItem['status'])
                       }
                     >
-                      <option value="Menunggu DP">Menunggu DP</option>
-                      <option value="DP Diterima">DP Diterima</option>
-                      <option value="Lunas">Lunas</option>
+                      <option value="On Process">On Process</option>
                       <option value="Selesai">Selesai</option>
                     </select>
                     <button
@@ -906,6 +1043,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               ))}
             </div>
           </div>
+          )}
+
+          {bookingSubTab === 'list' && (
+            <div className="panel">
+              <div className="panel-header">
+                <h2 className="panel-title">Pengingat H-1</h2>
+              </div>
+              <div className="panel-body">
+                <div className="alert-list">
+                  {filteredBookings.map((b) => (
+                    <div key={b.id} className="alert-item" style={{ flexWrap: 'wrap', gap: 8 }}>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>
+                          {b.clientName}
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          {b.eventDate} · {b.eventTime} WIB · {b.phone}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className={`badge ${b.reminderSent ? 'badge-ok' : 'badge-neutral'}`}
+                        style={{ padding: '7px 12px' }}
+                        onClick={() => onToggleReminder(b.id)}
+                      >
+                        {b.reminderSent ? 'H-1 Terkirim' : 'Tandai Terkirim'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+          </>
         )}
 
         {/* =====================================================

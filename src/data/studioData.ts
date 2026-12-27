@@ -28,7 +28,9 @@ export interface BookingItem {
   location: string;
   totalPrice: number;
   dpPaid: number;
-  status: 'DP Diterima' | 'Menunggu DP' | 'Lunas' | 'Selesai';
+  status: 'On Process' | 'Selesai' | 'DP Diterima' | 'Menunggu DP' | 'Lunas';
+  dpPosted?: boolean;
+  settlementPosted?: boolean;
   lookNotes: string;
   reminderSent: boolean;
 }
