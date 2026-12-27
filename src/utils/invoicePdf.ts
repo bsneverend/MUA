@@ -1,0 +1,304 @@
+import { jsPDF } from 'jspdf';
+import { formatIDR, type BookingItem } from '../data/studioData';
+
+const EN_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+export function getTodayIsoLocal(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function formatEnglishDate(isoDate?: string): string {
+  const raw = isoDate || getTodayIsoLocal();
+  const parts = raw.split('-');
+  if (parts.length !== 3) return raw;
+  const year = parts[0];
+  const monthIdx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
+  const day = parseInt(parts[2], 10);
+  if (Number.isNaN(day)) return raw;
+  return `${String(day).padStart(2, '0')} ${EN_MONTHS[monthIdx]} ${year}`;
+}
+
+export function normalizeWaPhone(phone: string): string {
+  const digits = (phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('8')) return `62${digits}`;
+  return digits;
+}
+
+export function generateInvoicePdfBlob(
+  b: BookingItem,
+  bookingCode: string,
+  stage: 'dp' | 'settlement'
+): { blob: Blob; filename: string; invNo: string; message: string; waPhone: string } {
+  const isDp = stage === 'dp';
+  const dpAmount = Math.round(b.totalPrice * 0.5);
+  const settlementAmount = b.totalPrice - dpAmount;
+  const amount = isDp ? dpAmount : settlementAmount;
+  const isPaid = isDp
+    ? Boolean(b.dpLunas || b.dpPosted)
+    : Boolean(b.settlementLunas || b.settlementPosted);
+  const stageLabel = isDp ? '50% Deposit (DP)' : '50% Final Payment';
+  const stageShort = isDp ? '50% Deposit' : '50% Final Payment';
+  const invNo = `INV-${isDp ? 'DP' : 'LS'}-${bookingCode}`;
+  const paymentDateEn = formatEnglishDate(isDp ? b.dpPaidDate : b.settlementPaidDate);
+  const bookedDateEn = formatEnglishDate(b.bookingDate);
+  const dpDateEn = formatEnglishDate(b.dpPaidDate);
+
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const left = 20;
+  const right = 190;
+  let y = 26;
+
+  // Header
+  doc.setFont('times', 'bold');
+  doc.setFontSize(17);
+  doc.setTextColor(17, 17, 17);
+  doc.text('MAKEUPARTIST.BYAGNAYU', left, y);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.setTextColor(34, 34, 34);
+  doc.text('INVOICE', right, y, { align: 'right' });
+
+  y += 6;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(85, 85, 85);
+  doc.text('Luxury Bridal & Editorial Makeup Studio', left, y);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(17, 17, 17);
+  doc.text(invNo, right, y, { align: 'right' });
+
+  y += 5;
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(85, 85, 85);
+  doc.text('makeupartistbyagungayu@gmail.com', left, y);
+  doc.text(`Payment Date: ${paymentDateEn}`, right, y, { align: 'right' });
+
+  y += 8;
+  doc.setDrawColor(226, 226, 226);
+  doc.setLineWidth(0.4);
+  doc.line(left, y, right, y);
+
+  // Client & Booking grid
+  y += 10;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(122, 122, 122);
+  doc.text('BILLED TO', left, y);
+  doc.text('BOOKING ID & SCHEDULE', right, y, { align: 'right' });
+
+  y += 5.5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(17, 17, 17);
+  doc.text(b.clientName, left, y);
+  doc.text(bookingCode, right, y, { align: 'right' });
+
+  y += 5;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(68, 68, 68);
+  doc.text(b.phone || '-', left, y);
+  doc.text(`Booked On: ${bookedDateEn}`, right, y, { align: 'right' });
+
+  y += 5;
+  doc.text(b.location || '-', left, y);
+  doc.text(`Event: ${b.eventDate} · ${b.eventTime} WIB`, right, y, { align: 'right' });
+
+  // Paid / Unpaid pill
+  y += 6.5;
+  const badgeText = isPaid ? 'PAID' : 'UNPAID';
+  const badgeW = isPaid ? 18 : 22;
+  if (isPaid) {
+    doc.setFillColor(234, 244, 238);
+    doc.setDrawColor(191, 216, 200);
+    doc.setTextColor(36, 90, 58);
+  } else {
+    doc.setFillColor(245, 239, 230);
+    doc.setDrawColor(224, 211, 190);
+    doc.setTextColor(122, 92, 54);
+  }
+  doc.roundedRect(right - badgeW, y - 4, badgeW, 6.5, 3, 3, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.text(badgeText, right - badgeW / 2, y + 0.5, { align: 'center' });
+
+  // Table header
+  y += 14;
+  doc.setFillColor(237, 237, 237);
+  doc.rect(left, y - 5, right - left, 9, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(68, 68, 68);
+  doc.text('SERVICE DESCRIPTION', left + 4, y + 0.5);
+  doc.text('AMOUNT', right - 4, y + 0.5, { align: 'right' });
+
+  // Line item
+  y += 12;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(17, 17, 17);
+  doc.text(`${b.service} — ${stageLabel}`, left + 4, y);
+  doc.text(formatIDR(amount), right - 4, y, { align: 'right' });
+
+  y += 5;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(85, 85, 85);
+  doc.text(`Total package value: ${formatIDR(b.totalPrice)}`, left + 4, y);
+
+  y += 6;
+  doc.setDrawColor(232, 232, 232);
+  doc.line(left, y, right, y);
+
+  // Synced green DP history row on Final Payment invoice only (date only, no time)
+  if (!isDp) {
+    doc.setFillColor(238, 247, 241);
+    doc.setDrawColor(197, 224, 207);
+    doc.rect(left, y, right - left, 8.5, 'FD');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(27, 77, 50);
+    const dpText =
+      b.dpLunas || b.dpPosted || b.dpPaidDate
+        ? `50% Deposit (${formatIDR(dpAmount)}) received · ${dpDateEn}`
+        : '50% Deposit not yet recorded.';
+    doc.text(dpText, left + 4, y + 5.5);
+    y += 8.5;
+  }
+
+  // Total row
+  doc.setFillColor(247, 247, 247);
+  doc.rect(left, y, right - left, 11, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11.5);
+  doc.setTextColor(17, 17, 17);
+  doc.text(`${isPaid ? 'Total Paid' : 'Total Due'} — ${stageShort}`, left + 4, y + 7);
+  doc.text(formatIDR(amount), right - 4, y + 7, { align: 'right' });
+  y += 22;
+
+  // Plain uniform Payment Method section (no box)
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(17, 17, 17);
+  doc.text('Payment Method (Bank Transfer)', left, y);
+  y += 5;
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(51, 51, 51);
+  doc.text(
+    'Bank Mandiri · a.n. I Gusti Agung Ayu Iswara · Account No: 1450015803519',
+    left,
+    y
+  );
+
+  // Plain uniform Terms & Conditions section (no box)
+  y += 11;
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(17, 17, 17);
+  doc.text('Terms & Conditions', left, y);
+  y += 5;
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(51, 51, 51);
+  doc.text('• Slot is secured upon receipt of a 50% deposit.', left + 1, y);
+  y += 5;
+  doc.text('• Cancellations result in forfeiture of the deposit (non-refundable).', left + 1, y);
+  y += 5;
+  doc.text('• Final payment is due no later than H-1 at 17:00 WIB.', left + 1, y);
+
+  // Footer
+  y += 18;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(122, 122, 122);
+  doc.text(
+    'Thank you for trusting Makeupartist.byagnayu with your special moment.',
+    105,
+    y,
+    { align: 'center' }
+  );
+
+  const blob = doc.output('blob');
+  const filename = `${invNo}.pdf`;
+  const waPhone = normalizeWaPhone(b.phone);
+  const message = [
+    `Hello ${b.clientName},`,
+    '',
+    `Thank you for your ${stageLabel} for ${b.service} (Booking ID: ${bookingCode}).`,
+    `Invoice No: ${invNo}`,
+    `Amount: ${formatIDR(amount)}`,
+    `Status: ${isPaid ? 'PAID' : 'UNPAID'}`,
+    `Payment Date: ${paymentDateEn}`,
+    '',
+    'Please find your invoice PDF attached.',
+    'Thank you for trusting Makeupartist.byagnayu!',
+  ].join('\n');
+
+  return { blob, filename, invNo, message, waPhone };
+}
+
+export async function sendInvoicePdfToWhatsApp(
+  b: BookingItem,
+  bookingCode: string,
+  stage: 'dp' | 'settlement'
+): Promise<void> {
+  const { blob, filename, invNo, message, waPhone } = generateInvoicePdfBlob(
+    b,
+    bookingCode,
+    stage
+  );
+  const pdfFile = new File([blob], filename, { type: 'application/pdf' });
+
+  // Mobile / PWA: native share sheet attaches the real PDF directly into WhatsApp
+  if (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.share === 'function' &&
+    typeof navigator.canShare === 'function' &&
+    navigator.canShare({ files: [pdfFile] })
+  ) {
+    try {
+      await navigator.share({
+        title: invNo,
+        text: message,
+        files: [pdfFile],
+      });
+      return;
+    } catch (err) {
+      // If user canceled the share sheet, do not fall through to download
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+    }
+  }
+
+  // Desktop fallback: download the real PDF & open client's WhatsApp chat directly
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  if (waPhone) {
+    const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  }
+}

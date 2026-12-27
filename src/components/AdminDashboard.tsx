@@ -19,7 +19,9 @@ import {
   User,
   Printer,
   Paperclip,
+  Send,
 } from 'lucide-react';
+import { formatEnglishDate, sendInvoicePdfToWhatsApp } from '../utils/invoicePdf';
 import {
   BRAND_TIERS,
   PRODUCT_TYPES,
@@ -169,20 +171,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   });
 
   const ROMAN_MONTHS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-  const ID_MONTHS = [
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
 
   const getTodayIso = () => {
     const now = new Date();
@@ -190,17 +178,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const m = String(now.getMonth() + 1).padStart(2, '0');
     const d = String(now.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
-  };
-
-  const formatIndonesianDate = (isoDate?: string) => {
-    const raw = isoDate || getTodayIso();
-    const parts = raw.split('-');
-    if (parts.length !== 3) return raw;
-    const year = parts[0];
-    const monthIdx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
-    const day = parseInt(parts[2], 10);
-    if (Number.isNaN(day)) return raw;
-    return `${String(day).padStart(2, '0')} ${ID_MONTHS[monthIdx]} ${year}`;
   };
 
   const bookingSeqMap = useMemo(() => {
@@ -244,13 +221,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const isPaid = isDp
       ? Boolean(b.dpLunas || b.dpPosted)
       : Boolean(b.settlementLunas || b.settlementPosted);
-    const stageLabel = isDp ? 'DP 50%' : 'Pelunasan 50%';
+    const stageLabel = isDp ? '50% Deposit (DP)' : '50% Final Payment';
+    const stageShort = isDp ? '50% Deposit' : '50% Final Payment';
     const invNo = `INV-${isDp ? 'DP' : 'LS'}-${bookingCode}`;
     const paymentDateIso = isDp ? b.dpPaidDate : b.settlementPaidDate;
-    const today = formatIndonesianDate(paymentDateIso);
+    const paymentDateEn = formatEnglishDate(paymentDateIso);
 
     const html = `<!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>${invNo} - ${b.clientName}</title>
@@ -415,7 +393,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 </head>
 <body>
   <div class="actions">
-    <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
+    <button class="btn-print" onclick="window.print()">Print / Save as PDF</button>
   </div>
   <div class="sheet">
     <div class="top">
@@ -427,31 +405,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <div class="inv-title">
         <h1>INVOICE</h1>
         <div><strong>${invNo}</strong></div>
-        <div>Tgl Bayar: ${today}</div>
+        <div>Payment Date: ${paymentDateEn}</div>
       </div>
     </div>
 
     <div class="grid">
       <div>
-        <div class="label">Ditagihkan Kepada</div>
+        <div class="label">Billed To</div>
         <div><strong>${b.clientName}</strong></div>
         <div>${b.phone}</div>
         <div>${b.location}</div>
       </div>
       <div style="text-align:right">
-        <div class="label">ID Booking &amp; Jadwal</div>
+        <div class="label">Booking ID &amp; Schedule</div>
         <div><strong>${bookingCode}</strong></div>
-        <div>Tgl Book: ${formatIndonesianDate(b.bookingDate)}</div>
-        <div>Acara: ${b.eventDate} · ${b.eventTime} WIB</div>
-        <div style="margin-top:6px"><span class="badge">${isPaid ? 'Lunas' : 'Belum Lunas'}</span></div>
+        <div>Booked On: ${formatEnglishDate(b.bookingDate)}</div>
+        <div>Event: ${b.eventDate} · ${b.eventTime} WIB</div>
+        <div style="margin-top:6px"><span class="badge">${isPaid ? 'PAID' : 'UNPAID'}</span></div>
       </div>
     </div>
 
     <table>
       <thead>
         <tr>
-          <th>Deskripsi Layanan</th>
-          <th class="right">Nominal</th>
+          <th>Service Description</th>
+          <th class="right">Amount</th>
         </tr>
       </thead>
       <tbody>
@@ -459,7 +437,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <td>
             <strong>${b.service}</strong> — ${stageLabel}
             <div style="font-size:12px;color:#555555;margin-top:4px">
-              Total nilai paket: ${formatIDR(b.totalPrice)}
+              Total package value: ${formatIDR(b.totalPrice)}
             </div>
           </td>
           <td class="right"><strong>${formatIDR(amount)}</strong></td>
@@ -470,36 +448,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <td colspan="2">
             ${
               b.dpLunas || b.dpPosted || b.dpPaidDate
-                ? `DP 50% (<strong>${formatIDR(dpAmount)}</strong>) diterima · ${formatIndonesianDate(b.dpPaidDate)}`
-                : 'DP 50% belum tercatat.'
+                ? `50% Deposit (<strong>${formatIDR(dpAmount)}</strong>) received · ${formatEnglishDate(b.dpPaidDate)}`
+                : '50% Deposit not yet recorded.'
             }
           </td>
         </tr>`
             : ''
         }
         <tr class="total-row">
-          <td>Total Tagihan ${stageLabel}</td>
+          <td>${isPaid ? 'Total Paid' : 'Total Due'} — ${stageShort}</td>
           <td class="right">${formatIDR(amount)}</td>
         </tr>
       </tbody>
     </table>
 
     <div class="plain-section">
-      <div class="plain-title">Metode Pembayaran (Transfer)</div>
-      <div>Bank Mandiri · a.n. I Gusti Agung Ayu Iswara · No. Rek: 1450015803519</div>
+      <div class="plain-title">Payment Method (Bank Transfer)</div>
+      <div>Bank Mandiri · a.n. I Gusti Agung Ayu Iswara · Account No: 1450015803519</div>
     </div>
 
     <div class="plain-section">
-      <div class="plain-title">Ketentuan</div>
+      <div class="plain-title">Terms &amp; Conditions</div>
       <ul>
-        <li>Slot dikunci setelah DP 50% diterima.</li>
-        <li>Pembatalan mengakibatkan DP hangus (non-refundable).</li>
-        <li>Pelunasan paling lambat H-1 pukul 17.00 WIB.</li>
+        <li>Slot is secured upon receipt of a 50% deposit.</li>
+        <li>Cancellations result in forfeiture of the deposit (non-refundable).</li>
+        <li>Final payment is due no later than H-1 at 17:00 WIB.</li>
       </ul>
     </div>
 
     <div class="footer">
-      Terima kasih telah mempercayakan momen istimewa Anda kepada Makeupartist.byagnayu.
+      Thank you for trusting Makeupartist.byagnayu with your special moment.
     </div>
   </div>
   <script>
@@ -516,7 +494,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       win.document.write(html);
       win.document.close();
     } else {
-      alert('Izinkan pop-up browser untuk mencetak invoice.');
+      alert('Please allow browser pop-ups to print the invoice.');
     }
   };
 
@@ -1200,23 +1178,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </button>
                               </span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-                              <span>Tgl bayar DP:</span>
-                              <input
-                                type="date"
-                                aria-label={`Tanggal bayar DP ${b.clientName}`}
-                                value={b.dpPaidDate || ''}
-                                onChange={(e) => onUpdateBooking(b.id, { dpPaidDate: e.target.value })}
-                                style={{
-                                  fontSize: '0.65rem',
-                                  padding: '1px 5px',
-                                  height: 20,
-                                  borderRadius: 5,
-                                  border: '1px solid var(--border-subtle)',
-                                  background: 'var(--bg-surface)',
-                                  color: 'var(--text-primary)',
-                                }}
-                              />
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                <span>Tgl bayar DP:</span>
+                                <input
+                                  type="date"
+                                  aria-label={`Tanggal bayar DP ${b.clientName}`}
+                                  value={b.dpPaidDate || ''}
+                                  onChange={(e) => onUpdateBooking(b.id, { dpPaidDate: e.target.value })}
+                                  style={{
+                                    fontSize: '0.65rem',
+                                    padding: '1px 5px',
+                                    height: 20,
+                                    borderRadius: 5,
+                                    border: '1px solid var(--border-subtle)',
+                                    background: 'var(--bg-surface)',
+                                    color: 'var(--text-primary)',
+                                  }}
+                                />
+                              </span>
+                              {(b.dpLunas || b.dpPosted) && (
+                                <button
+                                  type="button"
+                                  className="btn-gold btn-sm"
+                                  title="Kirim PDF Invoice DP ke WhatsApp Klien"
+                                  style={{ padding: '1px 7px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                  onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp')}
+                                >
+                                  <Send size={10} /> Kirim WA
+                                </button>
+                              )}
                             </div>
                           </div>
 
@@ -1286,23 +1277,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </button>
                               </span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-                              <span>Tgl bayar Lunas:</span>
-                              <input
-                                type="date"
-                                aria-label={`Tanggal bayar Pelunasan ${b.clientName}`}
-                                value={b.settlementPaidDate || ''}
-                                onChange={(e) => onUpdateBooking(b.id, { settlementPaidDate: e.target.value })}
-                                style={{
-                                  fontSize: '0.65rem',
-                                  padding: '1px 5px',
-                                  height: 20,
-                                  borderRadius: 5,
-                                  border: '1px solid var(--border-subtle)',
-                                  background: 'var(--bg-surface)',
-                                  color: 'var(--text-primary)',
-                                }}
-                              />
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                <span>Tgl bayar Lunas:</span>
+                                <input
+                                  type="date"
+                                  aria-label={`Tanggal bayar Pelunasan ${b.clientName}`}
+                                  value={b.settlementPaidDate || ''}
+                                  onChange={(e) => onUpdateBooking(b.id, { settlementPaidDate: e.target.value })}
+                                  style={{
+                                    fontSize: '0.65rem',
+                                    padding: '1px 5px',
+                                    height: 20,
+                                    borderRadius: 5,
+                                    border: '1px solid var(--border-subtle)',
+                                    background: 'var(--bg-surface)',
+                                    color: 'var(--text-primary)',
+                                  }}
+                                />
+                              </span>
+                              {(b.settlementLunas || b.settlementPosted) && (
+                                <button
+                                  type="button"
+                                  className="btn-gold btn-sm"
+                                  title="Kirim PDF Invoice Pelunasan ke WhatsApp Klien"
+                                  style={{ padding: '1px 7px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                  onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement')}
+                                >
+                                  <Send size={10} /> Kirim WA
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -1570,6 +1574,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           >
                             <Printer size={12} /> Inv
                           </button>
+                          {(b.dpLunas || b.dpPosted) && (
+                            <button
+                              type="button"
+                              className="btn-gold btn-sm"
+                              title="Kirim PDF Invoice DP ke WhatsApp Klien"
+                              style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                              onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp')}
+                            >
+                              <Send size={11} /> WA
+                            </button>
+                          )}
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -1645,6 +1660,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           >
                             <Printer size={12} /> Inv
                           </button>
+                          {(b.settlementLunas || b.settlementPosted) && (
+                            <button
+                              type="button"
+                              className="btn-gold btn-sm"
+                              title="Kirim PDF Invoice Pelunasan ke WhatsApp Klien"
+                              style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                              onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement')}
+                            >
+                              <Send size={11} /> WA
+                            </button>
+                          )}
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
