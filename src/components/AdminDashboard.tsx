@@ -934,6 +934,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 type="button"
                 className="btn-primary btn-sm"
                 onClick={() => {
+                  const defaultPkg = siteContent.packages[0];
                   setEditingBkId(null);
                   setNewBk({
                     clientName: '',
@@ -941,9 +942,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     bookingDate: getTodayIso(),
                     eventDate: '2027-01-20',
                     eventTime: '06:00',
-                    service: 'Signature Bridal',
+                    service: defaultPkg?.name || 'Signature Bridal',
                     location: '',
-                    totalPrice: 7500000,
+                    totalPrice: defaultPkg?.price ?? 0,
                     dpPaid: 0,
                     status: 'On Process',
                     lookNotes: '',
@@ -3763,6 +3764,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       value={newBk.location}
                       onChange={(e) => setNewBk({ ...newBk, location: e.target.value })}
                     />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Pilih Paket &amp; Harga</label>
+                  <select
+                    className="form-select"
+                    value={newBk.service}
+                    onChange={(e) => {
+                      const selectedName = e.target.value;
+                      const matched = siteContent.packages.find(
+                        (pkg) => pkg.name === selectedName
+                      );
+                      setNewBk({
+                        ...newBk,
+                        service: selectedName,
+                        ...(matched ? { totalPrice: matched.price } : {}),
+                      });
+                    }}
+                  >
+                    {siteContent.packages.map((pkg) => (
+                      <option key={pkg.id} value={pkg.name}>
+                        {pkg.name} — {formatIDR(pkg.price)}
+                      </option>
+                    ))}
+                    {newBk.service &&
+                      !siteContent.packages.some((pkg) => pkg.name === newBk.service) && (
+                        <option value={newBk.service}>
+                          {newBk.service} (Custom)
+                        </option>
+                      )}
+                  </select>
+                  <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                    DP 50%: <strong>{formatIDR(Math.round((newBk.totalPrice || 0) * 0.5))}</strong>
+                    {' · '}Harga diambil dari menu <strong>Edit → Paket &amp; Harga</strong>
                   </div>
                 </div>
                 <div className="form-grid">
