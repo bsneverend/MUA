@@ -96,7 +96,10 @@ export function App() {
     loadState(STORAGE_KEYS.expenses, INITIAL_EXPENSES)
   );
 
-  const ALLOWED_ADMIN_EMAILS = ['makeupartistbyagungayu@gmail.com'];
+  const ALLOWED_ADMIN_EMAILS = [
+  'makeupartistbyagungayu@gmail.com',
+  'bsampurna.ai@gmail.com',
+];
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
@@ -107,7 +110,7 @@ export function App() {
           setUser(null);
           setAuthError(
             !ALLOWED_ADMIN_EMAILS.includes(email)
-              ? `Akses ditolak (${currentUser.email || 'akun tidak dikenal'}). Hanya akun makeupartistbyagungayu@gmail.com yang dapat masuk ke Studio Admin.`
+              ? `Akses ditolak (${currentUser.email || 'akun tidak dikenal'}). Hanya akun admin terdaftar yang dapat masuk ke Studio Admin.`
               : `Email ${currentUser.email || ''} belum terverifikasi. Silakan verifikasi email Google Anda terlebih dahulu.`
           );
           setAuthLoading(false);
