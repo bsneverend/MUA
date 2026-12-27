@@ -158,7 +158,7 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
                   background: isSelected
                     ? 'var(--accent-gold-light)'
                     : count > 0
-                    ? 'rgba(176, 141, 87, 0.08)'
+                    ? 'rgba(0, 0, 0, 0.05)'
                     : 'transparent',
                   display: 'flex',
                   flexDirection: 'column',

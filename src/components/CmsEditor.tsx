@@ -180,7 +180,7 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
         <div class="card ${pkg.featured ? 'featured' : ''}">
           ${
             pkg.sampleImage
-              ? `<img src="${pkg.sampleImage}" alt="${pkg.name}" style="width:100%;height:170px;object-fit:cover;border-radius:8px;margin-bottom:12px;border:1px solid #e6ddd0;" />`
+              ? `<img src="${pkg.sampleImage}" alt="${pkg.name}" style="width:100%;height:170px;object-fit:cover;border-radius:8px;margin-bottom:12px;border:1px solid #e2e2e2;" />`
               : ''
           }
           <div class="tag">${pkg.tag}</div>
@@ -207,29 +207,29 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Plus Jakarta Sans', sans-serif; background: #faf7f2; color: #1f1b18; padding: 36px 28px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f7f7f7; color: #111111; padding: 36px 28px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .topbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 18px; }
-    .btn { padding: 9px 16px; border-radius: 6px; border: 1px solid #b08d57; background: #b08d57; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .btn-out { background: transparent; color: #1f1b18; border-color: #d5c8b7; }
+    .btn { padding: 9px 16px; border-radius: 6px; border: 1px solid #333333; background: #333333; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-out { background: transparent; color: #111111; border-color: #c7c7c7; }
     header { text-align: center; margin-bottom: 28px; }
-    .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: #b08d57; margin-bottom: 8px; }
+    .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: #333333; margin-bottom: 8px; }
     h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 38px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.1; }
-    .sub { font-size: 11px; letter-spacing: 0.26em; text-transform: uppercase; color: #685d52; margin-top: 6px; }
-    .line { width: 64px; height: 1px; background: #b08d57; margin: 16px auto; }
-    .intro { max-width: 520px; margin: 0 auto; font-size: 13px; color: #685d52; line-height: 1.6; }
+    .sub { font-size: 11px; letter-spacing: 0.26em; text-transform: uppercase; color: #555555; margin-top: 6px; }
+    .line { width: 64px; height: 1px; background: #333333; margin: 16px auto; }
+    .intro { max-width: 520px; margin: 0 auto; font-size: 13px; color: #555555; line-height: 1.6; }
     .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 22px; }
-    .card { background: #fff; border: 1px solid #d5c8b7; border-radius: 10px; padding: 20px; break-inside: avoid; }
-    .card.featured { border: 1.5px solid #b08d57; background: #fbf7f0; }
-    .tag { font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #b08d57; margin-bottom: 6px; }
+    .card { background: #fff; border: 1px solid #c7c7c7; border-radius: 10px; padding: 20px; break-inside: avoid; }
+    .card.featured { border: 1.5px solid #333333; background: #f5f5f5; }
+    .tag { font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #333333; margin-bottom: 6px; }
     h2 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 600; margin-bottom: 4px; }
-    .price { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; font-weight: 700; color: #8e6e3e; }
-    .duration { font-size: 12px; color: #988c7e; margin-top: 2px; }
-    .divider { height: 1px; background: #e6ddd0; margin: 12px 0; }
-    ul { list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; color: #463e37; }
+    .price { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; font-weight: 700; color: #111111; }
+    .duration { font-size: 12px; color: #7a7a7a; margin-top: 2px; }
+    .divider { height: 1px; background: #e2e2e2; margin: 12px 0; }
+    ul { list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; color: #333333; }
     li { display: flex; gap: 8px; line-height: 1.45; }
-    .chk { color: #b08d57; font-weight: 700; }
-    .note { background: #f3eadc; border-left: 3px solid #b08d57; padding: 12px 16px; font-size: 12px; color: #463e37; border-radius: 4px; margin-bottom: 20px; }
-    footer { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 18px; padding-top: 14px; border-top: 1px solid #d5c8b7; font-size: 11.5px; color: #685d52; }
+    .chk { color: #333333; font-weight: 700; }
+    .note { background: #ebebeb; border-left: 3px solid #333333; padding: 12px 16px; font-size: 12px; color: #333333; border-radius: 4px; margin-bottom: 20px; }
+    footer { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 18px; padding-top: 14px; border-top: 1px solid #c7c7c7; font-size: 11.5px; color: #555555; }
     @media (max-width: 640px) { .grid, footer { grid-template-columns: 1fr; } h1 { font-size: 28px; } body { padding: 20px 16px; } }
     @media print { .topbar { display: none !important; } body { padding: 16px; } }
   </style>

@@ -260,14 +260,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       margin: 0;
       padding: 32px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #1F1B18;
-      background: #FAF7F2;
+      color: #111111;
+      background: #F7F7F7;
     }
     .sheet {
       max-width: 640px;
       margin: 0 auto;
       background: #FFFFFF;
-      border: 1px solid #E8DFD3;
+      border: 1px solid #E2E2E2;
       border-radius: 14px;
       padding: 36px;
     }
@@ -275,7 +275,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      border-bottom: 1px solid #E8DFD3;
+      border-bottom: 1px solid #E2E2E2;
       padding-bottom: 20px;
       margin-bottom: 24px;
       gap: 16px;
@@ -286,11 +286,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       font-weight: 600;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #1F1B18;
+      color: #111111;
     }
     .brand-sub {
       font-size: 12px;
-      color: #6E655D;
+      color: #555555;
       margin-top: 4px;
     }
     .inv-title {
@@ -300,11 +300,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       margin: 0;
       font-size: 22px;
       letter-spacing: 0.12em;
-      color: #B08D57;
+      color: #222222;
     }
     .inv-title div {
       font-size: 12px;
-      color: #6E655D;
+      color: #555555;
       margin-top: 4px;
     }
     .grid {
@@ -318,7 +318,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: #8A8077;
+      color: #7A7A7A;
       margin-bottom: 4px;
       font-weight: 600;
     }
@@ -331,22 +331,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     th {
       text-align: left;
       padding: 10px 12px;
-      background: #F3ECE2;
-      color: #5C524A;
+      background: #EDEDED;
+      color: #444444;
       font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      border-bottom: 1px solid #E8DFD3;
+      border-bottom: 1px solid #E2E2E2;
     }
     td {
       padding: 12px;
-      border-bottom: 1px solid #EFE8DD;
+      border-bottom: 1px solid #E8E8E8;
     }
     .right { text-align: right; }
     .total-row td {
       font-weight: 700;
       font-size: 15px;
-      background: #FAF7F2;
+      background: #F7F7F7;
       border-bottom: none;
     }
     .badge {
@@ -357,9 +357,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       font-weight: 700;
       letter-spacing: 0.05em;
       text-transform: uppercase;
-      background: ${isPaid ? '#E6F4EC' : '#F8F1E1'};
-      color: ${isPaid ? '#1F6B45' : '#8A6728'};
-      border: 1px solid ${isPaid ? '#BFE0CC' : '#E6D4AE'};
+      background: ${isPaid ? '#1A1A1A' : '#EFEFEF'};
+      color: ${isPaid ? '#FFFFFF' : '#444444'};
+      border: 1px solid ${isPaid ? '#1A1A1A' : '#CCCCCC'};
     }
     .dp-sync-row td {
       padding: 7px 12px;
@@ -373,15 +373,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       margin-top: 20px;
       font-size: 12px;
       line-height: 1.65;
-      color: #4F4740;
+      color: #333333;
     }
     .plain-section .plain-title {
       font-size: 12px;
       font-weight: 700;
-      color: #1F1B18;
+      color: #111111;
       margin-bottom: 2px;
     }
-    .plain-section strong { color: #1F1B18; }
+    .plain-section strong { color: #111111; }
     .plain-section ul {
       margin: 2px 0 0;
       padding-left: 16px;
@@ -389,7 +389,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     .footer {
       margin-top: 26px;
       font-size: 12px;
-      color: #8A8077;
+      color: #7A7A7A;
       text-align: center;
     }
     .actions {
@@ -398,7 +398,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       text-align: right;
     }
     .btn-print {
-      background: #1F1B18;
+      background: #111111;
       color: #FFFFFF;
       border: none;
       padding: 10px 18px;
@@ -458,7 +458,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <tr>
           <td>
             <strong>${b.service}</strong> — ${stageLabel}
-            <div style="font-size:12px;color:#6E655D;margin-top:4px">
+            <div style="font-size:12px;color:#555555;margin-top:4px">
               Total nilai paket: ${formatIDR(b.totalPrice)}
             </div>
           </td>
@@ -768,14 +768,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     <div className="admin-shell">
       {/* Compact Mobile PWA Topbar */}
       <header className="mobile-admin-topbar">
-        <div className="brand-name" style={{ fontSize: '0.96rem', color: '#f7f3ec', letterSpacing: '0.06em' }}>
+        <div className="brand-name" style={{ fontSize: '0.96rem', color: '#f5f5f5', letterSpacing: '0.06em' }}>
           {siteContent.brandName}
         </div>
         <button
           type="button"
           onClick={onBackToSite}
           aria-label="Website Publik"
-          style={{ color: '#e4c99b', display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.74rem' }}
+          style={{ color: '#e5e5e5', display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.74rem' }}
         >
           <ArrowLeft size={15} /> Web
         </button>
@@ -784,10 +784,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Sidebar (Desktop) */}
       <aside className="admin-sidebar">
         <div className="sidebar-brand">
-          <div className="brand-name" style={{ fontSize: '0.9rem', color: '#f7f3ec', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
+          <div className="brand-name" style={{ fontSize: '0.9rem', color: '#f5f5f5', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
             {siteContent.brandName}
           </div>
-          <div className="brand-sub" style={{ color: 'rgba(247,243,236,0.45)' }}>
+          <div className="brand-sub" style={{ color: 'rgba(245,245,245,0.45)' }}>
             Studio Management
           </div>
         </div>
@@ -868,7 +868,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div
               style={{
                 fontSize: '0.68rem',
-                color: 'rgba(247,243,236,0.52)',
+                color: 'rgba(245,245,245,0.52)',
                 padding: '0 10px 4px',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -1009,7 +1009,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="kpi-card">
                 <div className="kpi-label">
                   <span>Nilai Booking</span>
-                  <TrendingUp size={15} color="#b08d57" />
+                  <TrendingUp size={15} color="#222222" />
                 </div>
                 <div className="kpi-value">{formatIDR(totalRevenue)}</div>
                 <div className="kpi-hint">{bookings.length} total klien terdaftar</div>
@@ -1018,7 +1018,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="kpi-card">
                 <div className="kpi-label">
                   <span>Nilai Kas Diterima</span>
-                  <Wallet size={15} color="#b08d57" />
+                  <Wallet size={15} color="#222222" />
                 </div>
                 <div className="kpi-value">{formatIDR(totalDpCollected)}</div>
                 <div className="kpi-hint">
@@ -1029,7 +1029,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="kpi-card">
                 <div className="kpi-label">
                   <span>Nilai Inventory</span>
-                  <Package size={15} color="#b08d57" />
+                  <Package size={15} color="#222222" />
                 </div>
                 <div className="kpi-value">{formatIDR(totalKitValue)}</div>
                 <div className="kpi-hint">{inventory.length} SKU produk & kuas</div>
@@ -1159,9 +1159,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     height: 23,
                                     borderRadius: 6,
                                     fontWeight: 600,
-                                    background: b.dpLunas || b.dpPosted ? '#E6F4EC' : '#F8F1E1',
-                                    color: b.dpLunas || b.dpPosted ? '#1F6B45' : '#8A6728',
-                                    border: `1px solid ${b.dpLunas || b.dpPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                                    background: b.dpLunas || b.dpPosted ? '#1A1A1A' : '#EFEFEF',
+                                    color: b.dpLunas || b.dpPosted ? '#FFFFFF' : '#444444',
+                                    border: `1px solid ${b.dpLunas || b.dpPosted ? '#1A1A1A' : '#CCCCCC'}`,
                                   }}
                                 >
                                   <option value="belum">Belum</option>
@@ -1245,9 +1245,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     height: 23,
                                     borderRadius: 6,
                                     fontWeight: 600,
-                                    background: b.settlementLunas || b.settlementPosted ? '#E6F4EC' : '#F8F1E1',
-                                    color: b.settlementLunas || b.settlementPosted ? '#1F6B45' : '#8A6728',
-                                    border: `1px solid ${b.settlementLunas || b.settlementPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                                    background: b.settlementLunas || b.settlementPosted ? '#1A1A1A' : '#EFEFEF',
+                                    color: b.settlementLunas || b.settlementPosted ? '#FFFFFF' : '#444444',
+                                    border: `1px solid ${b.settlementLunas || b.settlementPosted ? '#1A1A1A' : '#CCCCCC'}`,
                                   }}
                                 >
                                   <option value="belum">Belum</option>
@@ -1540,9 +1540,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               height: 26,
                               borderRadius: 6,
                               fontWeight: 600,
-                              background: b.dpLunas || b.dpPosted ? '#E6F4EC' : '#F8F1E1',
-                              color: b.dpLunas || b.dpPosted ? '#1F6B45' : '#8A6728',
-                              border: `1px solid ${b.dpLunas || b.dpPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                              background: b.dpLunas || b.dpPosted ? '#1A1A1A' : '#EFEFEF',
+                              color: b.dpLunas || b.dpPosted ? '#FFFFFF' : '#444444',
+                              border: `1px solid ${b.dpLunas || b.dpPosted ? '#1A1A1A' : '#CCCCCC'}`,
                             }}
                           >
                             <option value="belum">Belum</option>
@@ -1615,9 +1615,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               height: 26,
                               borderRadius: 6,
                               fontWeight: 600,
-                              background: b.settlementLunas || b.settlementPosted ? '#E6F4EC' : '#F8F1E1',
-                              color: b.settlementLunas || b.settlementPosted ? '#1F6B45' : '#8A6728',
-                              border: `1px solid ${b.settlementLunas || b.settlementPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                              background: b.settlementLunas || b.settlementPosted ? '#1A1A1A' : '#EFEFEF',
+                              color: b.settlementLunas || b.settlementPosted ? '#FFFFFF' : '#444444',
+                              border: `1px solid ${b.settlementLunas || b.settlementPosted ? '#1A1A1A' : '#CCCCCC'}`,
                             }}
                           >
                             <option value="belum">Belum</option>
@@ -2338,7 +2338,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     Pemasukan
                   </span>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <i style={{ width: 10, height: 10, background: '#d5c8b7', borderRadius: 2, display: 'inline-block' }} />
+                    <i style={{ width: 10, height: 10, background: '#c7c7c7', borderRadius: 2, display: 'inline-block' }} />
                     Pengeluaran
                   </span>
                 </div>

@@ -329,10 +329,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         <div className="container">
           <div className="footer-grid">
             <div>
-              <div className="brand-name" style={{ color: '#f7f3ec', marginBottom: 8 }}>
+              <div className="brand-name" style={{ color: '#f5f5f5', marginBottom: 8 }}>
                 {content.brandName}
               </div>
-              <p style={{ fontSize: '0.86rem', color: 'rgba(247,243,236,0.68)', maxWidth: 340 }}>
+              <p style={{ fontSize: '0.86rem', color: 'rgba(245,245,245,0.68)', maxWidth: 340 }}>
                 {content.footerDesc}
               </p>
             </div>
@@ -348,10 +348,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               >
                 Studio
               </div>
-              <p style={{ fontSize: '0.85rem', color: 'rgba(247,243,236,0.75)', display: 'flex', gap: 8, marginBottom: 8 }}>
+              <p style={{ fontSize: '0.85rem', color: 'rgba(245,245,245,0.75)', display: 'flex', gap: 8, marginBottom: 8 }}>
                 <MapPin size={15} /> {content.footerAddress}
               </p>
-              <p style={{ fontSize: '0.85rem', color: 'rgba(247,243,236,0.75)', display: 'flex', gap: 8 }}>
+              <p style={{ fontSize: '0.85rem', color: 'rgba(245,245,245,0.75)', display: 'flex', gap: 8 }}>
                 <Calendar size={15} /> {content.footerHours}
               </p>
             </div>
@@ -367,10 +367,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               >
                 Kontak
               </div>
-              <p style={{ fontSize: '0.85rem', color: 'rgba(247,243,236,0.75)', display: 'flex', gap: 8, marginBottom: 8 }}>
+              <p style={{ fontSize: '0.85rem', color: 'rgba(245,245,245,0.75)', display: 'flex', gap: 8, marginBottom: 8 }}>
                 <Camera size={15} /> {content.footerInstagram}
               </p>
-              <p style={{ fontSize: '0.85rem', color: 'rgba(247,243,236,0.75)', display: 'flex', gap: 8 }}>
+              <p style={{ fontSize: '0.85rem', color: 'rgba(245,245,245,0.75)', display: 'flex', gap: 8 }}>
                 <Mail size={15} /> {content.footerEmail}
               </p>
             </div>
@@ -379,7 +379,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             <span>{content.footerCopyright}</span>
             <button
               type="button"
-              style={{ color: '#e4c99b', fontSize: '0.78rem' }}
+              style={{ color: '#e5e5e5', fontSize: '0.78rem' }}
               onClick={onOpenAdmin}
             >
               Masuk ke Dashboard Studio →
