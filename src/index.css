@@ -1503,3 +1503,35 @@ img {
     display: flex;
   }
 }
+
+/* Clean Print / PDF Export */
+@media print {
+  .admin-sidebar,
+  .mobile-admin-topbar,
+  .mobile-bottom-nav,
+  .toolbar,
+  .action-menu-wrap,
+  .portfolio-filters,
+  .search-box,
+  .btn-primary,
+  .btn-outline,
+  .btn-gold {
+    display: none !important;
+  }
+  .admin-shell {
+    display: block !important;
+    background: #ffffff !important;
+  }
+  .admin-main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .panel,
+  .kpi-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

@@ -501,7 +501,29 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
       {section === 'packages' && (
         <div className="panel">
           <div className="panel-header">
-            <h2 className="panel-title">Paket Layanan & Harga</h2>
+            <h2 className="panel-title">Paket Layanan & Harga ({draft.packages.length})</h2>
+            <button
+              type="button"
+              className="btn-outline btn-sm"
+              onClick={() =>
+                setDraft((prev) => ({
+                  ...prev,
+                  packages: [
+                    ...prev.packages,
+                    {
+                      id: `pkg-${Date.now()}`,
+                      name: 'Paket Baru',
+                      tag: 'Terbaru',
+                      price: 1500000,
+                      duration: '2 Jam',
+                      features: ['Skin prep & konsultasi look'],
+                    },
+                  ],
+                }))
+              }
+            >
+              <Plus size={14} /> Tambah Paket
+            </button>
           </div>
           <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {draft.packages.map((pkg, idx) => (
@@ -514,6 +536,21 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                   background: 'var(--bg-ivory)',
                 }}
               >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <strong style={{ fontSize: '0.9rem' }}>Paket #{idx + 1}: {pkg.name}</strong>
+                  <button
+                    type="button"
+                    className="badge badge-danger"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        packages: prev.packages.filter((_, i) => i !== idx),
+                      }))
+                    }
+                  >
+                    <Trash2 size={12} /> Hapus Paket
+                  </button>
+                </div>
                 <div className="form-grid">
                   <div className="form-group">
                     <label className="form-label">Nama Paket</label>
@@ -577,6 +614,79 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                         }))
                       }
                     />
+                  </div>
+                </div>
+
+                {/* Isi Layanan (Features) */}
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>
+                      Isi Layanan ({pkg.features.length})
+                    </label>
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      style={{ padding: '4px 10px', fontSize: '0.7rem' }}
+                      onClick={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          packages: prev.packages.map((p, i) =>
+                            i === idx
+                              ? { ...p, features: [...p.features, ''] }
+                              : p
+                          ),
+                        }))
+                      }
+                    >
+                      <Plus size={12} /> Tambah Poin
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {pkg.features.map((feat, fIdx) => (
+                      <div key={fIdx} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <input
+                          className="form-input"
+                          placeholder="Tulis rincian layanan..."
+                          value={feat}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              packages: prev.packages.map((p, i) =>
+                                i === idx
+                                  ? {
+                                      ...p,
+                                      features: p.features.map((f, fi) =>
+                                        fi === fIdx ? e.target.value : f
+                                      ),
+                                    }
+                                  : p
+                              ),
+                            }))
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="action-trigger"
+                          style={{ color: 'var(--status-danger)', flexShrink: 0 }}
+                          aria-label="Hapus poin layanan"
+                          onClick={() =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              packages: prev.packages.map((p, i) =>
+                                i === idx
+                                  ? {
+                                      ...p,
+                                      features: p.features.filter((_, fi) => fi !== fIdx),
+                                    }
+                                  : p
+                              ),
+                            }))
+                          }
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>

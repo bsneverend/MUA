@@ -20,6 +20,7 @@ import {
   MoreVertical,
   Eye,
   User,
+  Printer,
 } from 'lucide-react';
 import {
   BRAND_TIERS,
@@ -418,7 +419,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <span className="sidebar-link-left">
               <FileEdit size={17} />
-              Content Management
+              Edit
             </span>
           </button>
 
@@ -494,6 +495,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </p>
           </div>
           <div className="toolbar">
+            {(activeTab === 'bookings' ||
+              activeTab === 'inventory' ||
+              activeTab === 'finance') && (
+              <button
+                type="button"
+                className="btn-outline btn-sm"
+                onClick={() => window.print()}
+              >
+                <Printer size={15} />
+                Cetak / PDF
+              </button>
+            )}
             {activeTab === 'bookings' && (
               <button
                 type="button"
@@ -2430,7 +2443,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           onClick={() => setActiveTab('cms')}
         >
           <FileEdit size={18} />
-          <span>Konten</span>
+          <span>Edit</span>
         </button>
         <button
           type="button"
