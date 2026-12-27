@@ -54,7 +54,14 @@ interface AdminDashboardProps {
   onDeleteBooking: (id: string) => void;
   onPostPayment: (id: string, stage: 'dp' | 'settlement') => void;
   onAdjustStock: (id: string, delta: number) => void;
-  onAddInventory: (item: Omit<InventoryItem, 'id'>) => void;
+  onAddInventory: (
+    item: Omit<InventoryItem, 'id'>,
+    expenseMeta?: {
+      category?: ExpenseItem['category'];
+      description?: string;
+      receiptImage?: string;
+    }
+  ) => void;
   onUpdateInventory: (id: string, updated: Partial<InventoryItem>) => void;
   onRecordRestock: (id: string, entry: RestockEntry) => void;
   onDeleteInventory: (id: string) => void;
@@ -487,6 +494,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [syncToInventory, setSyncToInventory] = useState(true);
   const [syncInvId, setSyncInvId] = useState('');
   const [syncInvQty, setSyncInvQty] = useState(1);
+  const [newJournalInv, setNewJournalInv] = useState({
+    brand: '',
+    name: '',
+    unit: 'pcs',
+  });
   const [syncToBooking, setSyncToBooking] = useState(true);
   const [syncBookingId, setSyncBookingId] = useState('');
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
@@ -822,8 +834,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 onClick={() => {
                   setEditingExpId(null);
                   setSyncToInventory(true);
-                  setSyncInvId(inventory[0]?.id || '');
+                  setSyncInvId(inventory[0]?.id || '__NEW__');
                   setSyncInvQty(1);
+                  setNewJournalInv({ brand: '', name: '', unit: 'pcs' });
                   setSyncToBooking(true);
                   setSyncBookingId(bookings[0]?.id || '');
                   setNewExp({
@@ -1526,12 +1539,46 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </td>
                       </tr>
                     ))}
+                    {filteredInventory.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          style={{
+                            textAlign: 'center',
+                            padding: '32px 16px',
+                            color: 'var(--text-muted)',
+                            fontSize: '0.86rem',
+                          }}
+                        >
+                          Belum ada data inventory. Tambahkan lewat{' '}
+                          <strong>Keuangan → Entri Jurnal</strong> atau tombol{' '}
+                          <strong>Tambah Item Kit</strong>.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
 
               {/* Mobile / iPhone Card View (Zero Clipping) */}
               <div className="mobile-inv-list">
+                {filteredInventory.length === 0 && (
+                  <div
+                    style={{
+                      textAlign: 'center',
+                      padding: '28px 16px',
+                      color: 'var(--text-muted)',
+                      fontSize: '0.84rem',
+                      background: 'var(--bg-ivory)',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    Belum ada data inventory. Tambahkan lewat{' '}
+                    <strong>Keuangan → Entri Jurnal</strong> atau tombol{' '}
+                    <strong>Tambah Item Kit</strong>.
+                  </div>
+                )}
                 {filteredInventory.map((item, idx) => (
                   <div key={item.id} className="inv-card">
                     <div className="inv-card-top">
@@ -2712,22 +2759,67 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   } else if (
                     newExp.type === 'expense' &&
                     syncToInventory &&
-                    syncInvId &&
                     (newExp.category === 'Restock Kosmetik' ||
                       newExp.category === 'Studio & Peralatan')
                   ) {
-                    const target = inventory.find((i) => i.id === syncInvId);
                     const qty = Math.max(1, syncInvQty);
-                    const unitPrice = target
-                      ? Math.round((newExp.amount || target.unitPrice * qty) / qty)
-                      : Math.round(newExp.amount / qty);
-                    onRecordRestock(syncInvId, {
-                      date: newExp.date,
-                      qty,
-                      unitPrice,
-                      supplier: target?.supplier || 'Pembelian via Jurnal',
-                      note: newExp.description || 'Entri Jurnal Keuangan',
-                    });
+                    if (syncInvId === '__NEW__' || !syncInvId) {
+                      const brandVal = newJournalInv.brand.trim() || 'Umum';
+                      const nameVal =
+                        newJournalInv.name.trim() ||
+                        newExp.description.trim() ||
+                        'Produk Baru';
+                      const unitVal = newJournalInv.unit.trim() || 'pcs';
+                      const unitPrice = Math.round(newExp.amount / qty);
+                      onAddInventory(
+                        {
+                          name: nameVal,
+                          brand: brandVal,
+                          category: 'Mid Range',
+                          brandCountry: 'Indonesia',
+                          productType:
+                            newExp.category === 'Studio & Peralatan'
+                              ? 'Brushes & Tools'
+                              : 'Lainnya',
+                          shade: '',
+                          stock: qty,
+                          minStock: 1,
+                          unit: unitVal,
+                          unitPrice,
+                          supplier: 'Pembelian via Jurnal',
+                          lastRestocked: newExp.date,
+                          expiryDate: '',
+                          restockHistory: [
+                            {
+                              date: newExp.date,
+                              qty,
+                              unitPrice,
+                              supplier: 'Pembelian via Jurnal',
+                              note: newExp.description || 'Entri Jurnal Keuangan',
+                            },
+                          ],
+                        },
+                        {
+                          category: newExp.category,
+                          description:
+                            newExp.description ||
+                            `Pembelian ${brandVal} ${nameVal} (${qty} ${unitVal})`,
+                          receiptImage: newExp.receiptImage || undefined,
+                        }
+                      );
+                    } else {
+                      const target = inventory.find((i) => i.id === syncInvId);
+                      const unitPrice = target
+                        ? Math.round((newExp.amount || target.unitPrice * qty) / qty)
+                        : Math.round(newExp.amount / qty);
+                      onRecordRestock(syncInvId, {
+                        date: newExp.date,
+                        qty,
+                        unitPrice,
+                        supplier: target?.supplier || 'Pembelian via Jurnal',
+                        note: newExp.description || 'Entri Jurnal Keuangan',
+                      });
+                    }
                   } else {
                     onAddExpense({
                       date: newExp.date,
@@ -2918,55 +3010,97 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </label>
 
                       {syncToInventory && (
-                        <div className="form-grid" style={{ marginBottom: 0 }}>
-                          <div className="form-group" style={{ marginBottom: 0 }}>
-                            <label className="form-label">Pilih Produk / Alat</label>
-                            <select
-                              className="form-select"
-                              value={syncInvId}
-                              onChange={(e) => {
-                                const id = e.target.value;
-                                setSyncInvId(id);
-                                const found = inventory.find((i) => i.id === id);
-                                if (found) {
-                                  setNewExp((prev) => ({
-                                    ...prev,
-                                    description:
-                                      prev.description ||
-                                      `Pembelian ${found.brand} ${found.name}`,
-                                    amount: found.unitPrice * syncInvQty,
-                                  }));
-                                }
+                        <>
+                          <div className="form-grid" style={{ marginBottom: syncInvId === '__NEW__' ? 10 : 0 }}>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Pilih Produk / Alat</label>
+                              <select
+                                className="form-select"
+                                value={syncInvId || '__NEW__'}
+                                onChange={(e) => {
+                                  const id = e.target.value;
+                                  setSyncInvId(id);
+                                  if (id !== '__NEW__') {
+                                    const found = inventory.find((i) => i.id === id);
+                                    if (found) {
+                                      setNewExp((prev) => ({
+                                        ...prev,
+                                        description:
+                                          prev.description ||
+                                          `Pembelian ${found.brand} ${found.name}`,
+                                        amount: found.unitPrice * syncInvQty,
+                                      }));
+                                    }
+                                  }
+                                }}
+                              >
+                                <option value="__NEW__">+ Produk Baru ke Inventory</option>
+                                {inventory.map((i) => (
+                                  <option key={i.id} value={i.id}>
+                                    {i.brand} — {i.name} (stok {i.stock})
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Qty Masuk (+)</label>
+                              <input
+                                type="number"
+                                className="form-input"
+                                min={1}
+                                value={syncInvQty}
+                                onChange={(e) => {
+                                  const q = Math.max(1, Number(e.target.value));
+                                  setSyncInvQty(q);
+                                  const found = inventory.find((i) => i.id === syncInvId);
+                                  if (found) {
+                                    setNewExp((prev) => ({
+                                      ...prev,
+                                      amount: found.unitPrice * q,
+                                    }));
+                                  }
+                                }}
+                              />
+                            </div>
+                          </div>
+
+                          {(syncInvId === '__NEW__' || !syncInvId) && (
+                            <div
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
+                                gap: 8,
                               }}
                             >
-                              {inventory.map((i) => (
-                                <option key={i.id} value={i.id}>
-                                  {i.brand} — {i.name} (stok {i.stock})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                          <div className="form-group" style={{ marginBottom: 0 }}>
-                            <label className="form-label">Qty Masuk (+)</label>
-                            <input
-                              type="number"
-                              className="form-input"
-                              min={1}
-                              value={syncInvQty}
-                              onChange={(e) => {
-                                const q = Math.max(1, Number(e.target.value));
-                                setSyncInvQty(q);
-                                const found = inventory.find((i) => i.id === syncInvId);
-                                if (found) {
-                                  setNewExp((prev) => ({
-                                    ...prev,
-                                    amount: found.unitPrice * q,
-                                  }));
+                              <input
+                                className="form-input"
+                                required
+                                placeholder="Brand (mis. Dior)"
+                                value={newJournalInv.brand}
+                                onChange={(e) =>
+                                  setNewJournalInv({ ...newJournalInv, brand: e.target.value })
                                 }
-                              }}
-                            />
-                          </div>
-                        </div>
+                              />
+                              <input
+                                className="form-input"
+                                required
+                                placeholder="Nama Produk / Alat"
+                                value={newJournalInv.name}
+                                onChange={(e) =>
+                                  setNewJournalInv({ ...newJournalInv, name: e.target.value })
+                                }
+                              />
+                              <input
+                                className="form-input"
+                                placeholder="Unit"
+                                value={newJournalInv.unit}
+                                onChange={(e) =>
+                                  setNewJournalInv({ ...newJournalInv, unit: e.target.value })
+                                }
+                              />
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   )}

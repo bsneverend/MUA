@@ -21,7 +21,6 @@ import {
   DEFAULT_SITE_CONTENT,
   INITIAL_BOOKINGS,
   INITIAL_EXPENSES,
-  INITIAL_INVENTORY,
   type BookingItem,
   type ExpenseItem,
   type InventoryItem,
@@ -31,7 +30,7 @@ import {
 
 const STORAGE_KEYS = {
   bookings: 'makeupartist_byagnayu_bookings_v1',
-  inventory: 'makeupartist_byagnayu_inventory_v2',
+  inventory: 'makeupartist_byagnayu_inventory_v3',
   expenses: 'makeupartist_byagnayu_expenses_v1',
   siteContent: 'makeupartist_byagnayu_cms_v1',
 };
@@ -85,7 +84,7 @@ export function App() {
     loadState(STORAGE_KEYS.bookings, INITIAL_BOOKINGS)
   );
   const [inventory, setInventory] = useState<InventoryItem[]>(() =>
-    loadState(STORAGE_KEYS.inventory, INITIAL_INVENTORY)
+    loadState<InventoryItem[]>(STORAGE_KEYS.inventory, [])
   );
   const [expenses, setExpenses] = useState<ExpenseItem[]>(() =>
     loadState(STORAGE_KEYS.expenses, INITIAL_EXPENSES)
@@ -137,10 +136,8 @@ export function App() {
     const unsubBookings = onSnapshot(
       collection(db, 'bookings'),
       (snap) => {
-        if (!snap.empty) {
-          const items = snap.docs.map((d) => d.data() as BookingItem);
-          setBookings(items.sort((a, b) => b.id.localeCompare(a.id)));
-        }
+        const items = snap.docs.map((d) => ({ ...(d.data() as BookingItem), id: d.id }));
+        setBookings(items.sort((a, b) => b.id.localeCompare(a.id)));
       },
       (err) => console.warn('bookings sync error:', err.message)
     );
@@ -148,10 +145,8 @@ export function App() {
     const unsubInventory = onSnapshot(
       collection(db, 'inventory'),
       (snap) => {
-        if (!snap.empty) {
-          const items = snap.docs.map((d) => d.data() as InventoryItem);
-          setInventory(items.sort((a, b) => a.id.localeCompare(b.id)));
-        }
+        const items = snap.docs.map((d) => ({ ...(d.data() as InventoryItem), id: d.id }));
+        setInventory(items.sort((a, b) => a.id.localeCompare(b.id)));
       },
       (err) => console.warn('inventory sync error:', err.message)
     );
@@ -159,10 +154,8 @@ export function App() {
     const unsubExpenses = onSnapshot(
       collection(db, 'expenses'),
       (snap) => {
-        if (!snap.empty) {
-          const items = snap.docs.map((d) => d.data() as ExpenseItem);
-          setExpenses(items.sort((a, b) => b.date.localeCompare(a.date)));
-        }
+        const items = snap.docs.map((d) => ({ ...(d.data() as ExpenseItem), id: d.id }));
+        setExpenses(items.sort((a, b) => b.date.localeCompare(a.date)));
       },
       (err) => console.warn('expenses sync error:', err.message)
     );
@@ -321,11 +314,20 @@ export function App() {
     updateDoc(doc(db, 'inventory', id), { stock: nextStock, lastRestocked }).catch(() => {});
   };
 
-  const handleAddInventory = (item: Omit<InventoryItem, 'id'>) => {
-    const nextId = `INV-${String(inventory.length + 1).padStart(3, '0')}`;
+  const handleAddInventory = (
+    item: Omit<InventoryItem, 'id'>,
+    expenseMeta?: {
+      category?: ExpenseItem['category'];
+      description?: string;
+      receiptImage?: string;
+    }
+  ) => {
+    const nextId = `INV-${Date.now().toString().slice(-6)}`;
     const newItem: InventoryItem = { ...item, id: nextId };
     setInventory((prev) => [newItem, ...prev]);
-    setDoc(doc(db, 'inventory', nextId), newItem).catch(() => {});
+    setDoc(doc(db, 'inventory', nextId), newItem).catch((err) => {
+      console.error('Gagal menyimpan inventory ke Firestore:', err);
+    });
 
     // Auto-connect new inventory purchase to Laporan Keuangan (Expenses)
     if (item.stock > 0 && item.unitPrice > 0) {
@@ -333,18 +335,31 @@ export function App() {
       const autoExpense: ExpenseItem = {
         id: expId,
         date: item.lastRestocked || new Date().toISOString().slice(0, 10),
-        category: 'Restock Kosmetik',
-        description: `Pembelian ${item.brand} ${item.name} (${item.stock} ${item.unit})`,
+        type: 'expense',
+        category: expenseMeta?.category || 'Restock Kosmetik',
+        description:
+          expenseMeta?.description ||
+          `Pembelian ${item.brand} ${item.name} (${item.stock} ${item.unit})`,
         amount: item.stock * item.unitPrice,
+        ...(expenseMeta?.receiptImage ? { receiptImage: expenseMeta.receiptImage } : {}),
       };
       setExpenses((prev) => [autoExpense, ...prev]);
-      setDoc(doc(db, 'expenses', expId), autoExpense).catch(() => {});
+      setDoc(doc(db, 'expenses', expId), autoExpense).catch((err) => {
+        console.error('Gagal menyimpan jurnal pembelian ke Firestore:', err);
+      });
     }
   };
 
   const handleDeleteInventory = (id: string) => {
     setInventory((prev) => prev.filter((item) => item.id !== id));
-    deleteDoc(doc(db, 'inventory', id)).catch(() => {});
+    deleteDoc(doc(db, 'inventory', id)).catch((err) => {
+      console.error('Gagal menghapus inventory dari Firestore:', err);
+      alert(
+        `Gagal menghapus item dari cloud: ${
+          err instanceof Error ? err.message : 'Periksa koneksi / login Anda.'
+        }`
+      );
+    });
   };
 
   const handleUpdateInventory = (id: string, updated: Partial<InventoryItem>) => {
