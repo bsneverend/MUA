@@ -184,9 +184,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editingExpId, setEditingExpId] = useState<string | null>(null);
   const [ledgerFilter, setLedgerFilter] = useState<'all' | 'income' | 'expense'>('all');
   const [financePeriod, setFinancePeriod] = useState<FinancePeriodMode>('month');
-  const [selectedPeriodKey, setSelectedPeriodKey] = useState<string>(() =>
-    getTodayIso().slice(0, 7)
-  );
+  const [selectedPeriodKey, setSelectedPeriodKey] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
   const [exportingFinancePdf, setExportingFinancePdf] = useState(false);
 
   const [newInv, setNewInv] = useState({
