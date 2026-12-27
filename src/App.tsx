@@ -218,8 +218,14 @@ export function App() {
   };
 
   const handleAddBooking = (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => {
-    const nextId = `BK-2026-${String(bookings.length + 18).padStart(3, '0')}`;
-    const newItem: BookingItem = { ...booking, id: nextId, reminderSent: false };
+    const nextId = `BK-${Date.now().toString().slice(-6)}`;
+    const today = new Date().toISOString().slice(0, 10);
+    const newItem: BookingItem = {
+      ...booking,
+      id: nextId,
+      bookingDate: booking.bookingDate || today,
+      reminderSent: false,
+    };
     setBookings((prev) => [newItem, ...prev]);
     setDoc(doc(db, 'bookings', nextId), newItem).catch(() => {});
   };
@@ -257,11 +263,14 @@ export function App() {
     deleteDoc(doc(db, 'bookings', id)).catch(() => {});
   };
 
-  const handlePostPayment = (id: string, stage: 'dp' | 'settlement') => {
+  const handlePostPayment = (id: string, stage: 'dp' | 'settlement', paidDate?: string) => {
     const target = bookings.find((b) => b.id === id);
     if (!target) return;
     const halfAmount = Math.round(target.totalPrice * 0.5);
-    const today = new Date().toISOString().slice(0, 10);
+    const paymentDate =
+      paidDate ||
+      (stage === 'dp' ? target.dpPaidDate : target.settlementPaidDate) ||
+      new Date().toISOString().slice(0, 10);
 
     const nextDpPosted = stage === 'dp' ? true : Boolean(target.dpPosted);
     const nextSettlementPosted =
@@ -277,6 +286,9 @@ export function App() {
       settlementPosted: nextSettlementPosted,
       dpPaid: nextDpPaid,
       status: nextStatus,
+      ...(stage === 'dp'
+        ? { dpPaidDate: paymentDate }
+        : { settlementPaidDate: paymentDate }),
     };
 
     setBookings((prev) =>
@@ -287,7 +299,7 @@ export function App() {
     const expId = `PAY-${Date.now().toString().slice(-6)}`;
     const journalEntry: ExpenseItem = {
       id: expId,
-      date: today,
+      date: paymentDate,
       type: 'income',
       category: 'Pemasukan Lainnya',
       description:

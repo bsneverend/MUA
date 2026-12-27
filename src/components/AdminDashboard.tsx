@@ -52,7 +52,7 @@ interface AdminDashboardProps {
   onAddBooking: (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => void;
   onUpdateBooking: (id: string, updated: Partial<BookingItem>) => void;
   onDeleteBooking: (id: string) => void;
-  onPostPayment: (id: string, stage: 'dp' | 'settlement') => void;
+  onPostPayment: (id: string, stage: 'dp' | 'settlement', paidDate?: string) => void;
   onAdjustStock: (id: string, delta: number) => void;
   onAddInventory: (
     item: Omit<InventoryItem, 'id'>,
@@ -169,10 +169,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   });
 
   const ROMAN_MONTHS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+  const ID_MONTHS = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+
+  const getTodayIso = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
+  const formatIndonesianDate = (isoDate?: string) => {
+    const raw = isoDate || getTodayIso();
+    const parts = raw.split('-');
+    if (parts.length !== 3) return raw;
+    const year = parts[0];
+    const monthIdx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
+    const day = parseInt(parts[2], 10);
+    if (Number.isNaN(day)) return raw;
+    return `${String(day).padStart(2, '0')} ${ID_MONTHS[monthIdx]} ${year}`;
+  };
 
   const formatBookingCode = (b: BookingItem, seqIndex: number) => {
     const seq = String(seqIndex + 1).padStart(3, '0');
-    const parts = (b.eventDate || '').split('-');
+    const refDate = b.bookingDate || getTodayIso();
+    const parts = refDate.split('-');
     const year2 = parts[0] && parts[0].length >= 2 ? parts[0].slice(-2) : '26';
     const monthIdx = parts[1] ? Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1)) : 0;
     const roman = ROMAN_MONTHS[monthIdx] || 'I';
@@ -189,12 +223,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const amount = isDp ? dpAmount : settlementAmount;
     const isPaid = isDp ? Boolean(b.dpPosted) : Boolean(b.settlementPosted);
     const stageLabel = isDp ? 'DP 50%' : 'Pelunasan 50%';
-    const invNo = `INV-${bookingCode}-${isDp ? 'DP' : 'PL'}`;
-    const today = new Date().toLocaleDateString('id-ID', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    });
+    const invNo = `INV-${isDp ? 'DP' : 'LS'}-${bookingCode}`;
+    const paymentDateIso = isDp ? b.dpPaidDate : b.settlementPaidDate;
+    const today = formatIndonesianDate(paymentDateIso);
 
     const html = `<!doctype html>
 <html lang="id">
@@ -359,7 +390,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <div class="inv-title">
         <h1>INVOICE</h1>
         <div><strong>${invNo}</strong></div>
-        <div>${today}</div>
+        <div>Tgl Bayar: ${today}</div>
       </div>
     </div>
 
@@ -373,7 +404,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <div style="text-align:right">
         <div class="label">ID Booking &amp; Jadwal</div>
         <div><strong>${bookingCode}</strong></div>
-        <div>${b.eventDate} · ${b.eventTime} WIB</div>
+        <div>Tgl Book: ${formatIndonesianDate(b.bookingDate)}</div>
+        <div>Acara: ${b.eventDate} · ${b.eventTime} WIB</div>
         <div style="margin-top:6px"><span class="badge">${isPaid ? 'Lunas' : 'Belum Lunas'}</span></div>
       </div>
     </div>
@@ -506,6 +538,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newBk, setNewBk] = useState({
     clientName: '',
     phone: '',
+    bookingDate: getTodayIso(),
     eventDate: '2027-01-20',
     eventTime: '06:00',
     service: 'Signature Bridal',
@@ -811,7 +844,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 className="btn-primary btn-sm"
-                onClick={() => setBkModalOpen(true)}
+                onClick={() => {
+                  setEditingBkId(null);
+                  setNewBk({
+                    clientName: '',
+                    phone: '',
+                    bookingDate: getTodayIso(),
+                    eventDate: '2027-01-20',
+                    eventTime: '06:00',
+                    service: 'Signature Bridal',
+                    location: '',
+                    totalPrice: 7500000,
+                    dpPaid: 0,
+                    status: 'On Process',
+                    lookNotes: '',
+                  });
+                  setBkModalOpen(true);
+                }}
               >
                 <Plus size={15} />
                 Booking Baru
@@ -986,108 +1035,149 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <div style={{ fontWeight: 600, fontSize: '0.82rem', marginBottom: 6 }}>
                           Total: {formatIDR(b.totalPrice)}
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexWrap: 'nowrap', fontSize: '0.71rem' }}>
-                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              <span style={{ color: 'var(--text-muted)' }}>DP 50%:</span>{' '}
-                              <strong>{formatIDR(dpAmount)}</strong>
-                            </span>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
-                              <select
-                                className="form-select"
-                                aria-label={`Status DP ${b.clientName}`}
-                                value={b.dpPosted ? 'lunas' : 'belum'}
-                                onChange={(e) => {
-                                  if (e.target.value === 'lunas' && !b.dpPosted) {
-                                    onPostPayment(b.id, 'dp');
-                                  }
-                                }}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexWrap: 'nowrap', fontSize: '0.71rem' }}>
+                              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                <span style={{ color: 'var(--text-muted)' }}>DP 50%:</span>{' '}
+                                <strong>{formatIDR(dpAmount)}</strong>
+                              </span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
+                                <select
+                                  className="form-select"
+                                  aria-label={`Status DP ${b.clientName}`}
+                                  value={b.dpPosted ? 'lunas' : 'belum'}
+                                  onChange={(e) => {
+                                    if (e.target.value === 'lunas' && !b.dpPosted) {
+                                      onPostPayment(b.id, 'dp', b.dpPaidDate || getTodayIso());
+                                    }
+                                  }}
+                                  style={{
+                                    padding: '2px 16px 2px 5px',
+                                    fontSize: '0.66rem',
+                                    width: 'auto',
+                                    minWidth: 0,
+                                    height: 23,
+                                    borderRadius: 6,
+                                    fontWeight: 600,
+                                    background: b.dpPosted ? '#E6F4EC' : '#F8F1E1',
+                                    color: b.dpPosted ? '#1F6B45' : '#8A6728',
+                                    border: `1px solid ${b.dpPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                                  }}
+                                >
+                                  <option value="belum">Belum</option>
+                                  <option value="lunas">Lunas</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  className={b.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                                  style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap' }}
+                                  disabled={b.dpPosted}
+                                  onClick={() => onPostPayment(b.id, 'dp', b.dpPaidDate || getTodayIso())}
+                                >
+                                  {b.dpPosted ? 'Posted ✓' : 'Posting'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-outline btn-sm"
+                                  title="Cetak Invoice DP 50%"
+                                  style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                  onClick={() => handlePrintInvoice(b, idx, 'dp')}
+                                >
+                                  <Printer size={11} /> Inv
+                                </button>
+                              </span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                              <span>Tgl bayar DP:</span>
+                              <input
+                                type="date"
+                                aria-label={`Tanggal bayar DP ${b.clientName}`}
+                                value={b.dpPaidDate || ''}
+                                onChange={(e) => onUpdateBooking(b.id, { dpPaidDate: e.target.value })}
                                 style={{
-                                  padding: '2px 16px 2px 5px',
-                                  fontSize: '0.66rem',
-                                  width: 'auto',
-                                  minWidth: 0,
-                                  height: 23,
-                                  borderRadius: 6,
-                                  fontWeight: 600,
-                                  background: b.dpPosted ? '#E6F4EC' : '#F8F1E1',
-                                  color: b.dpPosted ? '#1F6B45' : '#8A6728',
-                                  border: `1px solid ${b.dpPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                                  fontSize: '0.65rem',
+                                  padding: '1px 5px',
+                                  height: 20,
+                                  borderRadius: 5,
+                                  border: '1px solid var(--border-subtle)',
+                                  background: 'var(--bg-surface)',
+                                  color: 'var(--text-primary)',
                                 }}
-                              >
-                                <option value="belum">Belum</option>
-                                <option value="lunas">Lunas</option>
-                              </select>
-                              <button
-                                type="button"
-                                className={b.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                                style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap' }}
-                                disabled={b.dpPosted}
-                                onClick={() => onPostPayment(b.id, 'dp')}
-                              >
-                                {b.dpPosted ? 'Posted ✓' : 'Posting'}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-outline btn-sm"
-                                title="Cetak Invoice DP 50%"
-                                style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                                onClick={() => handlePrintInvoice(b, idx, 'dp')}
-                              >
-                                <Printer size={11} /> Inv
-                              </button>
-                            </span>
+                              />
+                            </div>
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexWrap: 'nowrap', fontSize: '0.71rem' }}>
-                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              <span style={{ color: 'var(--text-muted)' }}>Pelunasan 50%:</span>{' '}
-                              <strong>{formatIDR(settlementAmount)}</strong>
-                            </span>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
-                              <select
-                                className="form-select"
-                                aria-label={`Status Pelunasan ${b.clientName}`}
-                                value={b.settlementPosted ? 'lunas' : 'belum'}
-                                onChange={(e) => {
-                                  if (e.target.value === 'lunas' && !b.settlementPosted) {
-                                    onPostPayment(b.id, 'settlement');
-                                  }
-                                }}
+
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexWrap: 'nowrap', fontSize: '0.71rem' }}>
+                              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                <span style={{ color: 'var(--text-muted)' }}>Pelunasan 50%:</span>{' '}
+                                <strong>{formatIDR(settlementAmount)}</strong>
+                              </span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
+                                <select
+                                  className="form-select"
+                                  aria-label={`Status Pelunasan ${b.clientName}`}
+                                  value={b.settlementPosted ? 'lunas' : 'belum'}
+                                  onChange={(e) => {
+                                    if (e.target.value === 'lunas' && !b.settlementPosted) {
+                                      onPostPayment(b.id, 'settlement', b.settlementPaidDate || getTodayIso());
+                                    }
+                                  }}
+                                  style={{
+                                    padding: '2px 16px 2px 5px',
+                                    fontSize: '0.66rem',
+                                    width: 'auto',
+                                    minWidth: 0,
+                                    height: 23,
+                                    borderRadius: 6,
+                                    fontWeight: 600,
+                                    background: b.settlementPosted ? '#E6F4EC' : '#F8F1E1',
+                                    color: b.settlementPosted ? '#1F6B45' : '#8A6728',
+                                    border: `1px solid ${b.settlementPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                                  }}
+                                >
+                                  <option value="belum">Belum</option>
+                                  <option value="lunas">Lunas</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  className={b.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                                  style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap' }}
+                                  disabled={b.settlementPosted}
+                                  onClick={() => onPostPayment(b.id, 'settlement', b.settlementPaidDate || getTodayIso())}
+                                >
+                                  {b.settlementPosted ? 'Posted ✓' : 'Posting'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-outline btn-sm"
+                                  title="Cetak Invoice Pelunasan 50%"
+                                  style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                  onClick={() => handlePrintInvoice(b, idx, 'settlement')}
+                                >
+                                  <Printer size={11} /> Inv
+                                </button>
+                              </span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                              <span>Tgl bayar Lunas:</span>
+                              <input
+                                type="date"
+                                aria-label={`Tanggal bayar Pelunasan ${b.clientName}`}
+                                value={b.settlementPaidDate || ''}
+                                onChange={(e) => onUpdateBooking(b.id, { settlementPaidDate: e.target.value })}
                                 style={{
-                                  padding: '2px 16px 2px 5px',
-                                  fontSize: '0.66rem',
-                                  width: 'auto',
-                                  minWidth: 0,
-                                  height: 23,
-                                  borderRadius: 6,
-                                  fontWeight: 600,
-                                  background: b.settlementPosted ? '#E6F4EC' : '#F8F1E1',
-                                  color: b.settlementPosted ? '#1F6B45' : '#8A6728',
-                                  border: `1px solid ${b.settlementPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                                  fontSize: '0.65rem',
+                                  padding: '1px 5px',
+                                  height: 20,
+                                  borderRadius: 5,
+                                  border: '1px solid var(--border-subtle)',
+                                  background: 'var(--bg-surface)',
+                                  color: 'var(--text-primary)',
                                 }}
-                              >
-                                <option value="belum">Belum</option>
-                                <option value="lunas">Lunas</option>
-                              </select>
-                              <button
-                                type="button"
-                                className={b.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                                style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap' }}
-                                disabled={b.settlementPosted}
-                                onClick={() => onPostPayment(b.id, 'settlement')}
-                              >
-                                {b.settlementPosted ? 'Posted ✓' : 'Posting'}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-outline btn-sm"
-                                title="Cetak Invoice Pelunasan 50%"
-                                style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                                onClick={() => handlePrintInvoice(b, idx, 'settlement')}
-                              >
-                                <Printer size={11} /> Inv
-                              </button>
-                            </span>
+                              />
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -1149,6 +1239,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   setNewBk({
                                     clientName: b.clientName,
                                     phone: b.phone,
+                                    bookingDate: b.bookingDate || getTodayIso(),
                                     eventDate: b.eventDate,
                                     eventTime: b.eventTime,
                                     service: b.service,
@@ -1192,15 +1283,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Mobile / iPhone Booking Cards (Zero Horizontal Scroll) */}
             <div className="mobile-bk-list">
-              {filteredBookings.map((b) => {
+              {filteredBookings.map((b, idx) => {
+                const bookingCode = formatBookingCode(b, idx);
                 const dpAmount = Math.round(b.totalPrice * 0.5);
                 const settlementAmount = b.totalPrice - dpAmount;
                 return (
                 <div key={b.id} className="bk-card">
                   <div className="bk-card-top">
                     <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: '0.69rem', fontWeight: 700, color: 'var(--accent-gold-dark)', letterSpacing: '0.03em', marginBottom: 2 }}>
+                        {bookingCode}
+                      </div>
                       <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: 2 }}>
-                        {b.eventDate} · {b.eventTime} WIB · {b.id}
+                        {b.eventDate} · {b.eventTime} WIB
                       </div>
                       <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-primary)' }}>
                         {b.clientName}
@@ -1241,6 +1336,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               setNewBk({
                                 clientName: b.clientName,
                                 phone: b.phone,
+                                bookingDate: b.bookingDate || getTodayIso(),
                                 eventDate: b.eventDate,
                                 eventTime: b.eventTime,
                                 service: b.service,
@@ -1292,45 +1388,142 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
-                  <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: '0.78rem' }}>
-                      <div style={{ minWidth: 0 }}>
-                        <span style={{ color: 'var(--text-muted)', marginRight: 6 }}>DP 50%:</span>
-                        <strong>{formatIDR(dpAmount)}</strong>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                        <span className={`badge ${b.dpPosted ? 'badge-ok' : 'badge-warn'}`}>
-                          {b.dpPosted ? 'Sudah' : 'Belum'}
+                  <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', fontSize: '0.78rem' }}>
+                        <span>
+                          <span style={{ color: 'var(--text-muted)', marginRight: 4 }}>DP 50%:</span>
+                          <strong>{formatIDR(dpAmount)}</strong>
                         </span>
-                        <button
-                          type="button"
-                          className={b.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                          style={{ padding: '4px 9px', fontSize: '0.72rem' }}
-                          disabled={b.dpPosted}
-                          onClick={() => onPostPayment(b.id, 'dp')}
-                        >
-                          {b.dpPosted ? 'Posted ✓' : 'Posting'}
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <select
+                            className="form-select"
+                            aria-label={`Status DP ${b.clientName}`}
+                            value={b.dpPosted ? 'lunas' : 'belum'}
+                            onChange={(e) => {
+                              if (e.target.value === 'lunas' && !b.dpPosted) {
+                                onPostPayment(b.id, 'dp', b.dpPaidDate || getTodayIso());
+                              }
+                            }}
+                            style={{
+                              padding: '2px 18px 2px 6px',
+                              fontSize: '0.7rem',
+                              width: 'auto',
+                              minWidth: 0,
+                              height: 26,
+                              borderRadius: 6,
+                              fontWeight: 600,
+                              background: b.dpPosted ? '#E6F4EC' : '#F8F1E1',
+                              color: b.dpPosted ? '#1F6B45' : '#8A6728',
+                              border: `1px solid ${b.dpPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                            }}
+                          >
+                            <option value="belum">Belum</option>
+                            <option value="lunas">Lunas</option>
+                          </select>
+                          <button
+                            type="button"
+                            className={b.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                            style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26 }}
+                            disabled={b.dpPosted}
+                            onClick={() => onPostPayment(b.id, 'dp', b.dpPaidDate || getTodayIso())}
+                          >
+                            {b.dpPosted ? 'Posted ✓' : 'Posting'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-outline btn-sm"
+                            style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                            onClick={() => handlePrintInvoice(b, idx, 'dp')}
+                          >
+                            <Printer size={12} /> Inv
+                          </button>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        <span>Tgl bayar DP:</span>
+                        <input
+                          type="date"
+                          value={b.dpPaidDate || ''}
+                          onChange={(e) => onUpdateBooking(b.id, { dpPaidDate: e.target.value })}
+                          style={{
+                            fontSize: '0.72rem',
+                            padding: '2px 6px',
+                            borderRadius: 6,
+                            border: '1px solid var(--border-subtle)',
+                            background: 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                          }}
+                        />
                       </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: '0.78rem' }}>
-                      <div style={{ minWidth: 0 }}>
-                        <span style={{ color: 'var(--text-muted)', marginRight: 6 }}>Pelunasan 50%:</span>
-                        <strong>{formatIDR(settlementAmount)}</strong>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                        <span className={`badge ${b.settlementPosted ? 'badge-ok' : 'badge-warn'}`}>
-                          {b.settlementPosted ? 'Sudah' : 'Belum'}
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', fontSize: '0.78rem' }}>
+                        <span>
+                          <span style={{ color: 'var(--text-muted)', marginRight: 4 }}>Pelunasan 50%:</span>
+                          <strong>{formatIDR(settlementAmount)}</strong>
                         </span>
-                        <button
-                          type="button"
-                          className={b.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                          style={{ padding: '4px 9px', fontSize: '0.72rem' }}
-                          disabled={b.settlementPosted}
-                          onClick={() => onPostPayment(b.id, 'settlement')}
-                        >
-                          {b.settlementPosted ? 'Posted ✓' : 'Posting'}
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <select
+                            className="form-select"
+                            aria-label={`Status Pelunasan ${b.clientName}`}
+                            value={b.settlementPosted ? 'lunas' : 'belum'}
+                            onChange={(e) => {
+                              if (e.target.value === 'lunas' && !b.settlementPosted) {
+                                onPostPayment(b.id, 'settlement', b.settlementPaidDate || getTodayIso());
+                              }
+                            }}
+                            style={{
+                              padding: '2px 18px 2px 6px',
+                              fontSize: '0.7rem',
+                              width: 'auto',
+                              minWidth: 0,
+                              height: 26,
+                              borderRadius: 6,
+                              fontWeight: 600,
+                              background: b.settlementPosted ? '#E6F4EC' : '#F8F1E1',
+                              color: b.settlementPosted ? '#1F6B45' : '#8A6728',
+                              border: `1px solid ${b.settlementPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                            }}
+                          >
+                            <option value="belum">Belum</option>
+                            <option value="lunas">Lunas</option>
+                          </select>
+                          <button
+                            type="button"
+                            className={b.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                            style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26 }}
+                            disabled={b.settlementPosted}
+                            onClick={() => onPostPayment(b.id, 'settlement', b.settlementPaidDate || getTodayIso())}
+                          >
+                            {b.settlementPosted ? 'Posted ✓' : 'Posting'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-outline btn-sm"
+                            style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                            onClick={() => handlePrintInvoice(b, idx, 'settlement')}
+                          >
+                            <Printer size={12} /> Inv
+                          </button>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        <span>Tgl bayar Lunas:</span>
+                        <input
+                          type="date"
+                          value={b.settlementPaidDate || ''}
+                          onChange={(e) => onUpdateBooking(b.id, { settlementPaidDate: e.target.value })}
+                          style={{
+                            fontSize: '0.72rem',
+                            padding: '2px 6px',
+                            borderRadius: 6,
+                            border: '1px solid var(--border-subtle)',
+                            background: 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                          }}
+                        />
                       </div>
                     </div>
                   </div>
@@ -3261,7 +3454,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
                 <div className="form-grid">
                   <div className="form-group">
-                    <label className="form-label">Tanggal</label>
+                    <label className="form-label">Tanggal Book (No. Booking)</label>
+                    <input
+                      type="date"
+                      className="form-input"
+                      value={newBk.bookingDate}
+                      onChange={(e) => setNewBk({ ...newBk, bookingDate: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Tanggal Acara</label>
                     <input
                       type="date"
                       className="form-input"
@@ -3269,8 +3471,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onChange={(e) => setNewBk({ ...newBk, eventDate: e.target.value })}
                     />
                   </div>
+                </div>
+                <div className="form-grid">
                   <div className="form-group">
-                    <label className="form-label">Jam</label>
+                    <label className="form-label">Jam Acara</label>
                     <input
                       type="time"
                       className="form-input"
@@ -3278,14 +3482,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onChange={(e) => setNewBk({ ...newBk, eventTime: e.target.value })}
                     />
                   </div>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Lokasi / Venue</label>
-                  <input
-                    className="form-input"
-                    value={newBk.location}
-                    onChange={(e) => setNewBk({ ...newBk, location: e.target.value })}
-                  />
+                  <div className="form-group">
+                    <label className="form-label">Lokasi / Venue</label>
+                    <input
+                      className="form-input"
+                      value={newBk.location}
+                      onChange={(e) => setNewBk({ ...newBk, location: e.target.value })}
+                    />
+                  </div>
                 </div>
                 <div className="form-grid">
                   <div className="form-group">

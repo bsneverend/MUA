@@ -22,12 +22,15 @@ export interface BookingItem {
   id: string;
   clientName: string;
   phone: string;
+  bookingDate?: string;
   eventDate: string;
   eventTime: string;
   service: string;
   location: string;
   totalPrice: number;
   dpPaid: number;
+  dpPaidDate?: string;
+  settlementPaidDate?: string;
   status: 'On Process' | 'Selesai' | 'DP Diterima' | 'Menunggu DP' | 'Lunas';
   dpPosted?: boolean;
   settlementPosted?: boolean;
