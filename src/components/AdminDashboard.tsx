@@ -214,6 +214,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     amount: 0,
   });
 
+  const [syncToInventory, setSyncToInventory] = useState(true);
+  const [syncInvId, setSyncInvId] = useState('');
+  const [syncInvQty, setSyncInvQty] = useState(1);
+
   const [newBk, setNewBk] = useState({
     clientName: '',
     phone: '',
@@ -550,10 +554,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 className="btn-primary btn-sm"
-                onClick={() => setExpModalOpen(true)}
+                onClick={() => {
+                  setEditingExpId(null);
+                  setSyncToInventory(true);
+                  setSyncInvId(inventory[0]?.id || '');
+                  setSyncInvQty(1);
+                  setExpModalOpen(true);
+                }}
               >
                 <Plus size={15} />
-                Catat Pengeluaran
+                Entri Jurnal
               </button>
             )}
           </div>
@@ -2183,13 +2193,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Modal: Add / Edit Expense */}
+      {/* Modal: Entri Jurnal (Add / Edit) */}
       {expModalOpen && (
         <div className="modal-backdrop" onClick={() => setExpModalOpen(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 className="modal-title">
-                {editingExpId ? 'Edit Pengeluaran' : 'Catat Pengeluaran'}
+                {editingExpId ? 'Edit Entri Jurnal' : 'Entri Jurnal Keuangan'}
               </h3>
               <button type="button" onClick={() => setExpModalOpen(false)}>
                 <X size={20} />
@@ -2202,6 +2212,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   if (editingExpId) {
                     onUpdateExpense(editingExpId, newExp);
                     setEditingExpId(null);
+                  } else if (
+                    syncToInventory &&
+                    syncInvId &&
+                    (newExp.category === 'Restock Kosmetik' ||
+                      newExp.category === 'Studio & Peralatan')
+                  ) {
+                    const target = inventory.find((i) => i.id === syncInvId);
+                    const qty = Math.max(1, syncInvQty);
+                    const unitPrice = target
+                      ? Math.round((newExp.amount || target.unitPrice * qty) / qty)
+                      : Math.round(newExp.amount / qty);
+                    onRecordRestock(syncInvId, {
+                      date: newExp.date,
+                      qty,
+                      unitPrice,
+                      supplier: target?.supplier || 'Pembelian via Jurnal',
+                      note: newExp.description || 'Entri Jurnal Keuangan',
+                    });
                   } else {
                     onAddExpense(newExp);
                   }
@@ -2220,7 +2248,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Kategori</label>
+                    <label className="form-label">Kategori Akun</label>
                     <select
                       className="form-select"
                       value={newExp.category}
@@ -2232,15 +2260,101 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }
                     >
                       <option value="Restock Kosmetik">Restock Kosmetik</option>
-                      <option value="Transport & Akomodasi">Transport & Akomodasi</option>
                       <option value="Studio & Peralatan">Studio & Peralatan</option>
+                      <option value="Transport & Akomodasi">Transport & Akomodasi</option>
                       <option value="Marketing">Marketing</option>
                       <option value="Lainnya">Lainnya</option>
                     </select>
                   </div>
                 </div>
+
+                {!editingExpId &&
+                  (newExp.category === 'Restock Kosmetik' ||
+                    newExp.category === 'Studio & Peralatan') && (
+                    <div
+                      style={{
+                        background: 'var(--bg-ivory)',
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: 'var(--radius-sm)',
+                        padding: 12,
+                        marginBottom: 16,
+                      }}
+                    >
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          fontSize: '0.82rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          marginBottom: syncToInventory ? 10 : 0,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={syncToInventory}
+                          onChange={(e) => setSyncToInventory(e.target.checked)}
+                        />
+                        Sinkronkan otomatis ke Inventory &amp; History Restock
+                      </label>
+
+                      {syncToInventory && (
+                        <div className="form-grid" style={{ marginBottom: 0 }}>
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Pilih Produk / Alat</label>
+                            <select
+                              className="form-select"
+                              value={syncInvId}
+                              onChange={(e) => {
+                                const id = e.target.value;
+                                setSyncInvId(id);
+                                const found = inventory.find((i) => i.id === id);
+                                if (found) {
+                                  setNewExp((prev) => ({
+                                    ...prev,
+                                    description:
+                                      prev.description ||
+                                      `Pembelian ${found.brand} ${found.name}`,
+                                    amount: found.unitPrice * syncInvQty,
+                                  }));
+                                }
+                              }}
+                            >
+                              {inventory.map((i) => (
+                                <option key={i.id} value={i.id}>
+                                  {i.brand} — {i.name} (stok {i.stock})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Qty Masuk (+)</label>
+                            <input
+                              type="number"
+                              className="form-input"
+                              min={1}
+                              value={syncInvQty}
+                              onChange={(e) => {
+                                const q = Math.max(1, Number(e.target.value));
+                                setSyncInvQty(q);
+                                const found = inventory.find((i) => i.id === syncInvId);
+                                if (found) {
+                                  setNewExp((prev) => ({
+                                    ...prev,
+                                    amount: found.unitPrice * q,
+                                  }));
+                                }
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                 <div className="form-group">
-                  <label className="form-label">Deskripsi</label>
+                  <label className="form-label">Deskripsi / Keterangan Jurnal</label>
                   <input
                     className="form-input"
                     required
@@ -2250,7 +2364,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Nominal (IDR)</label>
+                  <label className="form-label">Nominal Total (IDR)</label>
                   <input
                     type="number"
                     className="form-input"
