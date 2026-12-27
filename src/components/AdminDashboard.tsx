@@ -1065,7 +1065,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="kpi-grid-3">
               <div className="kpi-card">
                 <div className="kpi-label">
-                  <span>Nilai Booking</span>
+                  <span>{labels.overview.card1Label}</span>
                   <TrendingUp size={15} color="#222222" />
                 </div>
                 <div className="kpi-value">{formatIDR(totalRevenue)}</div>
@@ -1074,7 +1074,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <div className="kpi-card">
                 <div className="kpi-label">
-                  <span>Nilai Kas Diterima</span>
+                  <span>{labels.overview.card2Label}</span>
                   <Wallet size={15} color="#222222" />
                 </div>
                 <div className="kpi-value">{formatIDR(totalDpCollected)}</div>
@@ -1085,7 +1085,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <div className="kpi-card">
                 <div className="kpi-label">
-                  <span>Nilai Inventory</span>
+                  <span>{labels.overview.card3Label}</span>
                   <Package size={15} color="#222222" />
                 </div>
                 <div className="kpi-value">{formatIDR(totalKitValue)}</div>
@@ -1106,7 +1106,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {activeTab === 'bookings' && (
           <div className="panel">
             <div className="panel-header">
-              <h2 className="panel-title">Daftar Booking ({filteredBookings.length})</h2>
+              <h2 className="panel-title">{labels.bookings.panelTitle} ({filteredBookings.length})</h2>
               <div className="toolbar">
                 <select
                   className="form-select"
@@ -1866,19 +1866,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <>
             <div className="kpi-grid-3">
               <div className="kpi-card">
-                <div className="kpi-label">Total Nilai Pro-Kit</div>
+                <div className="kpi-label">{labels.inventory.card1Label}</div>
                 <div className="kpi-value">{formatIDR(totalKitValue)}</div>
                 <div className="kpi-hint">Berdasarkan stok × harga satuan</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">Item Menipis / Restock</div>
+                <div className="kpi-label">{labels.inventory.card2Label}</div>
                 <div className="kpi-value" style={{ color: 'var(--status-danger)' }}>
                   {restockItems.length} Produk
                 </div>
                 <div className="kpi-hint">Di bawah atau sama dengan batas minimum</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">Estimasi Budget Restock</div>
+                <div className="kpi-label">{labels.inventory.card3Label}</div>
                 <div className="kpi-value">{formatIDR(estRestockCost)}</div>
                 <div className="kpi-hint">Untuk mengembalikan stok ke level aman</div>
               </div>
@@ -1887,7 +1887,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="panel">
               <div className="panel-header">
                 <h2 className="panel-title">
-                  Daftar Produk & Alat ({filteredInventory.length})
+                  {labels.inventory.panelTitle} ({filteredInventory.length})
                 </h2>
                 <div className="toolbar">
                   <button
@@ -2197,7 +2197,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <>
             <div className="kpi-grid-4">
               <div className="kpi-card">
-                <div className="kpi-label">Pemasukan (Jurnal)</div>
+                <div className="kpi-label">{labels.finance.card1Label}</div>
                 <div className="kpi-value" style={{ color: 'var(--status-ok)' }}>
                   {formatIDR(totalIncome)}
                 </div>
@@ -2206,14 +2206,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">Pengeluaran (Jurnal)</div>
+                <div className="kpi-label">{labels.finance.card2Label}</div>
                 <div className="kpi-value" style={{ color: 'var(--status-danger)' }}>
                   {formatIDR(totalExpenses)}
                 </div>
                 <div className="kpi-hint">{expenseCount} transaksi keluar &amp; restock</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">Laba Bersih (Kas)</div>
+                <div className="kpi-label">{labels.finance.card3Label}</div>
                 <div
                   className="kpi-value"
                   style={{
@@ -2228,7 +2228,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="kpi-hint">Pemasukan − Pengeluaran</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">Piutang Klien</div>
+                <div className="kpi-label">{labels.finance.card4Label}</div>
                 <div
                   className="kpi-value"
                   style={{
@@ -2249,7 +2249,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Daftar Piutang Klien */}
             <div className="panel">
               <div className="panel-header">
-                <h2 className="panel-title">Piutang Klien ({receivables.length})</h2>
+                <h2 className="panel-title">{labels.finance.panelTitle} ({receivables.length})</h2>
                 <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--accent-gold-dark)' }}>
                   Total Sisa: {formatIDR(totalReceivables)}
                 </span>
@@ -2822,7 +2822,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="form-grid" style={{ alignItems: 'start', gap: 20 }}>
             <div className="panel">
               <div className="panel-header">
-                <h2 className="panel-title">Akun Login (Google)</h2>
+                <h2 className="panel-title">{labels.profile.panelTitle}</h2>
               </div>
               <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -2853,13 +2853,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <div className="detail-grid" style={{ marginBottom: 4 }}>
                   <div className="detail-box">
-                    <div className="detail-box-label">Status Sesi</div>
+                    <div className="detail-box-label">{labels.profile.card1Label}</div>
                     <div className="detail-box-value" style={{ color: 'var(--status-ok)' }}>
                       Aktif (Google Auth)
                     </div>
                   </div>
                   <div className="detail-box">
-                    <div className="detail-box-label">Database</div>
+                    <div className="detail-box-label">{labels.profile.card2Label}</div>
                     <div className="detail-box-value">Firestore Cloud</div>
                   </div>
                 </div>
@@ -2917,7 +2917,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             <div className="panel">
               <div className="panel-header">
-                <h2 className="panel-title">Kontak &amp; Identitas Perusahaan</h2>
+                <h2 className="panel-title">{labels.profile.card3Label}</h2>
               </div>
               <div className="panel-body">
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 14 }}>
@@ -4344,6 +4344,106 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     }
                   />
                 </div>
+                {DEFAULT_ADMIN_LABELS[labelEditTab].panelTitle !== undefined && (
+                  <div className="form-group">
+                    <label className="form-label">Judul Kotak / Panel Utama</label>
+                    <input
+                      className="form-input"
+                      value={draftLabels[labelEditTab].panelTitle || ''}
+                      onChange={(e) =>
+                        setDraftLabels({
+                          ...draftLabels,
+                          [labelEditTab]: {
+                            ...draftLabels[labelEditTab],
+                            panelTitle: e.target.value,
+                          },
+                        })
+                      }
+                    />
+                  </div>
+                )}
+                {(DEFAULT_ADMIN_LABELS[labelEditTab].card1Label !== undefined ||
+                  DEFAULT_ADMIN_LABELS[labelEditTab].card2Label !== undefined) && (
+                  <div className="form-grid">
+                    {DEFAULT_ADMIN_LABELS[labelEditTab].card1Label !== undefined && (
+                      <div className="form-group">
+                        <label className="form-label">Judul Kotak 1</label>
+                        <input
+                          className="form-input"
+                          value={draftLabels[labelEditTab].card1Label || ''}
+                          onChange={(e) =>
+                            setDraftLabels({
+                              ...draftLabels,
+                              [labelEditTab]: {
+                                ...draftLabels[labelEditTab],
+                                card1Label: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                      </div>
+                    )}
+                    {DEFAULT_ADMIN_LABELS[labelEditTab].card2Label !== undefined && (
+                      <div className="form-group">
+                        <label className="form-label">Judul Kotak 2</label>
+                        <input
+                          className="form-input"
+                          value={draftLabels[labelEditTab].card2Label || ''}
+                          onChange={(e) =>
+                            setDraftLabels({
+                              ...draftLabels,
+                              [labelEditTab]: {
+                                ...draftLabels[labelEditTab],
+                                card2Label: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+                {(DEFAULT_ADMIN_LABELS[labelEditTab].card3Label !== undefined ||
+                  DEFAULT_ADMIN_LABELS[labelEditTab].card4Label !== undefined) && (
+                  <div className="form-grid">
+                    {DEFAULT_ADMIN_LABELS[labelEditTab].card3Label !== undefined && (
+                      <div className="form-group">
+                        <label className="form-label">Judul Kotak 3</label>
+                        <input
+                          className="form-input"
+                          value={draftLabels[labelEditTab].card3Label || ''}
+                          onChange={(e) =>
+                            setDraftLabels({
+                              ...draftLabels,
+                              [labelEditTab]: {
+                                ...draftLabels[labelEditTab],
+                                card3Label: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                      </div>
+                    )}
+                    {DEFAULT_ADMIN_LABELS[labelEditTab].card4Label !== undefined && (
+                      <div className="form-group">
+                        <label className="form-label">Judul Kotak 4</label>
+                        <input
+                          className="form-input"
+                          value={draftLabels[labelEditTab].card4Label || ''}
+                          onChange={(e) =>
+                            setDraftLabels({
+                              ...draftLabels,
+                              [labelEditTab]: {
+                                ...draftLabels[labelEditTab],
+                                card4Label: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' }}>
                   <button
                     type="button"

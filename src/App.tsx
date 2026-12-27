@@ -90,8 +90,24 @@ export function App() {
     loadState(STORAGE_KEYS.expenses, INITIAL_EXPENSES)
   );
 
+  const ALLOWED_ADMIN_EMAILS = ['makeupartistbyagungayu@gmail.com'];
+
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (currentUser) => {
+    const unsub = onAuthStateChanged(auth, async (currentUser) => {
+      if (currentUser) {
+        const email = (currentUser.email || '').toLowerCase();
+        if (!currentUser.emailVerified || !ALLOWED_ADMIN_EMAILS.includes(email)) {
+          await signOut(auth);
+          setUser(null);
+          setAuthError(
+            !ALLOWED_ADMIN_EMAILS.includes(email)
+              ? `Akses ditolak (${currentUser.email || 'akun tidak dikenal'}). Hanya akun makeupartistbyagungayu@gmail.com yang dapat masuk ke Studio Admin.`
+              : `Email ${currentUser.email || ''} belum terverifikasi. Silakan verifikasi email Google Anda terlebih dahulu.`
+          );
+          setAuthLoading(false);
+          return;
+        }
+      }
       setUser(currentUser);
       setAuthLoading(false);
     });
@@ -659,7 +675,6 @@ export function App() {
     <PublicWebsite
       content={siteContent}
       onOpenAdmin={() => navigateView('admin')}
-      onAddBooking={handleAddBooking}
     />
   );
 }

@@ -12,14 +12,12 @@ import {
 } from 'lucide-react';
 import {
   formatIDR,
-  type BookingItem,
   type SiteContent,
 } from '../data/studioData';
 
 interface PublicWebsiteProps {
   content: SiteContent;
   onOpenAdmin: () => void;
-  onAddBooking: (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => void;
 }
 
 const CATEGORIES = ['Semua', 'Bridal', 'Editorial', 'Graduation', 'Evening'] as const;
@@ -27,7 +25,6 @@ const CATEGORIES = ['Semua', 'Bridal', 'Editorial', 'Graduation', 'Evening'] as 
 export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   content,
   onOpenAdmin,
-  onAddBooking,
 }) => {
   const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]>('Semua');
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
@@ -56,22 +53,32 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
     setBookingModalOpen(true);
   };
 
-  const handleSubmitBooking = (e: React.FormEvent) => {
-    e.preventDefault();
+  const getStudioWhatsAppUrl = () => {
+    const rawPhone = (content.footerPhone || '').replace(/\D/g, '');
+    if (!rawPhone) return '';
+    const waNumber = rawPhone.startsWith('0') ? `62${rawPhone.slice(1)}` : rawPhone;
     const pkg =
       content.packages.find((p) => p.name === formData.service) || content.packages[0];
-    onAddBooking({
-      clientName: formData.clientName,
-      phone: formData.phone,
-      eventDate: formData.eventDate,
-      eventTime: formData.eventTime,
-      service: pkg?.name || formData.service,
-      location: formData.location || content.footerAddress,
-      totalPrice: pkg?.price || 0,
-      dpPaid: 0,
-      status: 'Menunggu DP',
-      lookNotes: formData.lookNotes || 'Konsultasi moodboard menyusul via WhatsApp.',
-    });
+    const message = [
+      `Halo ${content.brandName}, saya ingin reservasi jadwal makeup:`,
+      ``,
+      `Nama: ${formData.clientName}`,
+      `No. WhatsApp: ${formData.phone}`,
+      `Paket: ${pkg?.name || formData.service}${pkg?.price ? ` (${formatIDR(pkg.price)})` : ''}`,
+      `Tanggal Acara: ${formData.eventDate}`,
+      `Jam Mulai: ${formData.eventTime} WIB`,
+      `Lokasi / Venue: ${formData.location || content.footerAddress}`,
+      `Catatan Look: ${formData.lookNotes || '-'}`,
+    ].join('\n');
+    return `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
+  };
+
+  const handleSubmitBooking = (e: React.FormEvent) => {
+    e.preventDefault();
+    const waUrl = getStudioWhatsAppUrl();
+    if (waUrl) {
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    }
     setBookingSubmitted(true);
   };
 
@@ -423,14 +430,13 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     <Check size={24} />
                   </div>
                   <h4 style={{ fontSize: '1.6rem', marginBottom: 8 }}>
-                    Permintaan Reservasi Diterima
+                    Permintaan Reservasi Siap Dikirim
                   </h4>
                   <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: 22 }}>
-                    Data reservasi atas nama <strong>{formData.clientName}</strong> telah
-                    otomatis masuk ke jadwal <strong>Studio Admin</strong> dengan status
-                    Menunggu DP.
+                    Terima kasih, <strong>{formData.clientName}</strong>. Silakan lanjutkan
+                    konfirmasi jadwal dan ketersediaan slot melalui WhatsApp studio kami.
                   </p>
-                  <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+                  <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       className="btn-outline btn-sm"
@@ -438,16 +444,16 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     >
                       Tutup
                     </button>
-                    <button
-                      type="button"
-                      className="btn-primary btn-sm"
-                      onClick={() => {
-                        setBookingModalOpen(false);
-                        onOpenAdmin();
-                      }}
-                    >
-                      Lihat di Dashboard Admin
-                    </button>
+                    {getStudioWhatsAppUrl() && (
+                      <a
+                        href={getStudioWhatsAppUrl()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-primary btn-sm"
+                      >
+                        Kirim via WhatsApp
+                      </a>
+                    )}
                   </div>
                 </div>
               ) : (

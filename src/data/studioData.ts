@@ -268,6 +268,11 @@ export interface AdminSectionLabel {
   mobileLabel: string;
   pageTitle: string;
   pageSubtitle: string;
+  panelTitle?: string;
+  card1Label?: string;
+  card2Label?: string;
+  card3Label?: string;
+  card4Label?: string;
 }
 
 export interface AdminLabels {
@@ -285,24 +290,37 @@ export const DEFAULT_ADMIN_LABELS: AdminLabels = {
     mobileLabel: 'Ringkasan',
     pageTitle: 'Ringkasan Studio',
     pageSubtitle: 'Pantau performa bisnis, jadwal H-1, dan status restock kit luxury Anda.',
+    card1Label: 'Nilai Booking',
+    card2Label: 'Nilai Kas Diterima',
+    card3Label: 'Nilai Inventory',
   },
   bookings: {
     navLabel: 'Jadwal & Klien',
     mobileLabel: 'Booking',
     pageTitle: 'Jadwal Booking & Klien',
     pageSubtitle: 'Kelola reservasi, status DP/pelunasan, pengingat H-1, dan catatan makeup klien.',
+    panelTitle: 'Daftar Booking',
   },
   inventory: {
     navLabel: 'Inventory & Kit',
     mobileLabel: 'Inventory',
     pageTitle: 'Inventory Alat & Produk',
     pageSubtitle: 'Kontrol stok produk pro-kit, harga satuan, nilai aset, dan pengingat restock otomatis.',
+    panelTitle: 'Daftar Produk & Alat',
+    card1Label: 'Total Nilai Pro-Kit',
+    card2Label: 'Item Menipis / Restock',
+    card3Label: 'Estimasi Budget Restock',
   },
   finance: {
     navLabel: 'Keuangan',
     mobileLabel: 'Keuangan',
     pageTitle: 'Laporan Keuangan',
     pageSubtitle: 'Rekap pemasukan booking, pengeluaran restock, dan laba bersih bulanan.',
+    panelTitle: 'Piutang Klien',
+    card1Label: 'Pemasukan (Jurnal)',
+    card2Label: 'Pengeluaran (Jurnal)',
+    card3Label: 'Laba Bersih (Kas)',
+    card4Label: 'Piutang Klien',
   },
   cms: {
     navLabel: 'Edit',
@@ -315,6 +333,10 @@ export const DEFAULT_ADMIN_LABELS: AdminLabels = {
     mobileLabel: 'Profile',
     pageTitle: 'Profile Akun',
     pageSubtitle: 'Informasi akun admin yang sedang masuk dan pengaturan sesi.',
+    panelTitle: 'Akun Login (Google)',
+    card1Label: 'Status Sesi',
+    card2Label: 'Database',
+    card3Label: 'Kontak & Identitas Perusahaan',
   },
 };
 
