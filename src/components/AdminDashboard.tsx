@@ -203,8 +203,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return `${String(day).padStart(2, '0')} ${ID_MONTHS[monthIdx]} ${year}`;
   };
 
-  const formatBookingCode = (b: BookingItem, seqIndex: number) => {
-    const seq = String(seqIndex + 1).padStart(3, '0');
+  const bookingSeqMap = useMemo(() => {
+    const ordered = [...bookings].sort((a, b) => {
+      if (a.bookingSeq != null && b.bookingSeq != null && a.bookingSeq !== b.bookingSeq) {
+        return a.bookingSeq - b.bookingSeq;
+      }
+      if (a.createdAt != null && b.createdAt != null && a.createdAt !== b.createdAt) {
+        return a.createdAt - b.createdAt;
+      }
+      const dateCmp = (a.bookingDate || '').localeCompare(b.bookingDate || '');
+      if (dateCmp !== 0) return dateCmp;
+      return a.id.localeCompare(b.id);
+    });
+    const map = new Map<string, number>();
+    ordered.forEach((item, index) => {
+      map.set(item.id, item.bookingSeq ?? index + 1);
+    });
+    return map;
+  }, [bookings]);
+
+  const formatBookingCode = (b: BookingItem) => {
+    const seqNum = b.bookingSeq ?? bookingSeqMap.get(b.id) ?? 1;
+    const seq = String(seqNum).padStart(3, '0');
     const refDate = b.bookingDate || getTodayIso();
     const parts = refDate.split('-');
     const year2 = parts[0] && parts[0].length >= 2 ? parts[0].slice(-2) : '26';
@@ -215,8 +235,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return `BK-${seq}-${roman}-${year2}-${last3}`;
   };
 
-  const handlePrintInvoice = (b: BookingItem, seqIndex: number, stage: 'dp' | 'settlement') => {
-    const bookingCode = formatBookingCode(b, seqIndex);
+  const handlePrintInvoice = (b: BookingItem, stage: 'dp' | 'settlement') => {
+    const bookingCode = formatBookingCode(b);
     const dpAmount = Math.round(b.totalPrice * 0.5);
     const settlementAmount = b.totalPrice - dpAmount;
     const isDp = stage === 'dp';
@@ -1002,8 +1022,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredBookings.map((b, idx) => {
-                    const bookingCode = formatBookingCode(b, idx);
+                  {filteredBookings.map((b) => {
+                    const bookingCode = formatBookingCode(b);
                     const dpAmount = Math.round(b.totalPrice * 0.5);
                     const settlementAmount = b.totalPrice - dpAmount;
                     return (
@@ -1082,7 +1102,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   className="btn-outline btn-sm"
                                   title="Cetak Invoice DP 50%"
                                   style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                                  onClick={() => handlePrintInvoice(b, idx, 'dp')}
+                                  onClick={() => handlePrintInvoice(b, 'dp')}
                                 >
                                   <Printer size={11} /> Inv
                                 </button>
@@ -1154,7 +1174,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   className="btn-outline btn-sm"
                                   title="Cetak Invoice Pelunasan 50%"
                                   style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                                  onClick={() => handlePrintInvoice(b, idx, 'settlement')}
+                                  onClick={() => handlePrintInvoice(b, 'settlement')}
                                 >
                                   <Printer size={11} /> Inv
                                 </button>
@@ -1283,8 +1303,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Mobile / iPhone Booking Cards (Zero Horizontal Scroll) */}
             <div className="mobile-bk-list">
-              {filteredBookings.map((b, idx) => {
-                const bookingCode = formatBookingCode(b, idx);
+              {filteredBookings.map((b) => {
+                const bookingCode = formatBookingCode(b);
                 const dpAmount = Math.round(b.totalPrice * 0.5);
                 const settlementAmount = b.totalPrice - dpAmount;
                 return (
@@ -1434,7 +1454,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             type="button"
                             className="btn-outline btn-sm"
                             style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                            onClick={() => handlePrintInvoice(b, idx, 'dp')}
+                            onClick={() => handlePrintInvoice(b, 'dp')}
                           >
                             <Printer size={12} /> Inv
                           </button>
@@ -1503,7 +1523,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             type="button"
                             className="btn-outline btn-sm"
                             style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                            onClick={() => handlePrintInvoice(b, idx, 'settlement')}
+                            onClick={() => handlePrintInvoice(b, 'settlement')}
                           >
                             <Printer size={12} /> Inv
                           </button>
@@ -2948,6 +2968,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         `Transfer klien ${target?.clientName || ''}`,
                       amount: newExp.amount,
                       receiptImage: newExp.receiptImage || undefined,
+                      bookingId: syncBookingId,
                     });
                   } else if (
                     newExp.type === 'expense' &&

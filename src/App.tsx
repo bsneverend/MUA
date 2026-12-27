@@ -218,16 +218,23 @@ export function App() {
   };
 
   const handleAddBooking = (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => {
-    const nextId = `BK-${Date.now().toString().slice(-6)}`;
+    const now = Date.now();
+    const nextId = `BK-${String(now).slice(-6)}`;
     const today = new Date().toISOString().slice(0, 10);
+    const maxSeq = bookings.reduce((max, b) => Math.max(max, b.bookingSeq ?? 0), 0);
+    const nextSeq = Math.max(maxSeq, bookings.length) + 1;
     const newItem: BookingItem = {
       ...booking,
       id: nextId,
       bookingDate: booking.bookingDate || today,
+      createdAt: booking.createdAt ?? now,
+      bookingSeq: booking.bookingSeq ?? nextSeq,
       reminderSent: false,
     };
     setBookings((prev) => [newItem, ...prev]);
-    setDoc(doc(db, 'bookings', nextId), newItem).catch(() => {});
+    setDoc(doc(db, 'bookings', nextId), newItem).catch((err) => {
+      console.error('Gagal menyimpan booking ke Firestore:', err);
+    });
   };
 
   const handleUpdateBookingStatus = (id: string, status: BookingItem['status']) => {
@@ -259,8 +266,35 @@ export function App() {
   };
 
   const handleDeleteBooking = (id: string) => {
+    const target = bookings.find((b) => b.id === id);
+    const linkedExpenseIds = expenses
+      .filter((e) => {
+        if (e.bookingId === id) return true;
+        if (!e.bookingId && target && e.type === 'income') {
+          const legacyMatch = `— ${target.clientName} (${target.service})`;
+          return (
+            e.description.includes(legacyMatch) ||
+            e.description === `Transfer klien ${target.clientName}`
+          );
+        }
+        return false;
+      })
+      .map((e) => e.id);
+
     setBookings((prev) => prev.filter((b) => b.id !== id));
-    deleteDoc(doc(db, 'bookings', id)).catch(() => {});
+    deleteDoc(doc(db, 'bookings', id)).catch((err) => {
+      console.error('Gagal menghapus booking dari Firestore:', err);
+    });
+
+    if (linkedExpenseIds.length > 0) {
+      const idSet = new Set(linkedExpenseIds);
+      setExpenses((prev) => prev.filter((e) => !idSet.has(e.id)));
+      linkedExpenseIds.forEach((expId) => {
+        deleteDoc(doc(db, 'expenses', expId)).catch((err) => {
+          console.error('Gagal menghapus jurnal terkait booking:', err);
+        });
+      });
+    }
   };
 
   const handlePostPayment = (id: string, stage: 'dp' | 'settlement', paidDate?: string) => {
@@ -307,6 +341,7 @@ export function App() {
           ? `DP 50% — ${target.clientName} (${target.service})`
           : `Pelunasan 50% — ${target.clientName} (${target.service})`,
       amount: stage === 'dp' ? halfAmount : target.totalPrice - halfAmount,
+      bookingId: id,
     };
     setExpenses((prev) => [journalEntry, ...prev]);
     setDoc(doc(db, 'expenses', expId), journalEntry).catch(() => {});

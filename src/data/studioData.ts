@@ -23,6 +23,8 @@ export interface BookingItem {
   clientName: string;
   phone: string;
   bookingDate?: string;
+  createdAt?: number;
+  bookingSeq?: number;
   eventDate: string;
   eventTime: string;
   service: string;
@@ -156,6 +158,7 @@ export interface ExpenseItem {
   description: string;
   amount: number;
   receiptImage?: string;
+  bookingId?: string;
 }
 
 export const formatIDR = (value: number): string =>
