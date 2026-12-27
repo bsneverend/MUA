@@ -46,8 +46,12 @@ export function normalizeWaPhone(phone: string): string {
 export function generateInvoicePdfBlob(
   b: BookingItem,
   bookingCode: string,
-  stage: 'dp' | 'settlement'
+  stage: 'dp' | 'settlement',
+  studio?: { brandName?: string; email?: string; phone?: string }
 ): { blob: Blob; filename: string; invNo: string; message: string; waPhone: string } {
+  const studioBrand = (studio?.brandName || 'Makeupartist.byagnayu').trim();
+  const studioEmail = (studio?.email || 'makeupartistbyagungayu@gmail.com').trim();
+  const studioPhone = (studio?.phone || '').trim();
   const isDp = stage === 'dp';
   const dpAmount = Math.round(b.totalPrice * 0.5);
   const settlementAmount = b.totalPrice - dpAmount;
@@ -71,7 +75,7 @@ export function generateInvoicePdfBlob(
   doc.setFont('times', 'bold');
   doc.setFontSize(17);
   doc.setTextColor(17, 17, 17);
-  doc.text('MAKEUPARTIST.BYAGNAYU', left, y);
+  doc.text(studioBrand.toUpperCase(), left, y);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(20);
@@ -90,7 +94,7 @@ export function generateInvoicePdfBlob(
   y += 5;
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(85, 85, 85);
-  doc.text('makeupartistbyagungayu@gmail.com', left, y);
+  doc.text(studioPhone ? `${studioEmail} · ${studioPhone}` : studioEmail, left, y);
   doc.text(`Payment Date: ${paymentDateEn}`, right, y, { align: 'right' });
 
   y += 8;
@@ -258,12 +262,14 @@ export function generateInvoicePdfBlob(
 export async function sendInvoicePdfToWhatsApp(
   b: BookingItem,
   bookingCode: string,
-  stage: 'dp' | 'settlement'
+  stage: 'dp' | 'settlement',
+  studio?: { brandName?: string; email?: string; phone?: string }
 ): Promise<void> {
   const { blob, filename, invNo, message, waPhone } = generateInvoicePdfBlob(
     b,
     bookingCode,
-    stage
+    stage,
+    studio
   );
   const pdfFile = new File([blob], filename, { type: 'application/pdf' });
 
@@ -317,7 +323,8 @@ async function blobToBase64(blob: Blob): Promise<string> {
 export async function sendInvoicePdfToEmail(
   b: BookingItem,
   bookingCode: string,
-  stage: 'dp' | 'settlement'
+  stage: 'dp' | 'settlement',
+  studio?: { brandName?: string; email?: string; phone?: string }
 ): Promise<{ ok: boolean; error?: string; to?: string }> {
   const to = (b.clientEmail || '').trim();
   if (!to) {
@@ -327,11 +334,16 @@ export async function sendInvoicePdfToEmail(
     };
   }
 
-  const { blob, filename, invNo, message } = generateInvoicePdfBlob(b, bookingCode, stage);
+  const { blob, filename, invNo, message } = generateInvoicePdfBlob(
+    b,
+    bookingCode,
+    stage,
+    studio
+  );
   const pdfBase64 = await blobToBase64(blob);
 
   const stageShort = stage === 'dp' ? '50% Down Payment' : '50% Final Payment';
-  const subject = `Invoice ${invNo} — ${stageShort} | Makeupartist.byagnayu`;
+  const subject = `Invoice ${invNo} — ${stageShort} | ${studio?.brandName || 'Makeupartist.byagnayu'}`;
 
   const resp = await fetch('/api/send-invoice-email', {
     method: 'POST',

@@ -343,6 +343,7 @@ export interface SiteContent {
   footerAddress: string;
   footerHours: string;
   footerInstagram: string;
+  footerPhone?: string;
   footerEmail: string;
   footerCopyright: string;
   portfolio: PortfolioLook[];
@@ -413,6 +414,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   footerAddress: 'Jl. Kemang Raya No. 28, Jakarta Selatan',
   footerHours: 'By Appointment Only · 05.00 – 21.00 WIB',
   footerInstagram: '@makeupartist.byagnayu',
+  footerPhone: '',
   footerEmail: 'makeupartistbyagungayu@gmail.com',
   footerCopyright: '© 2026 Makeupartist.byagnayu. Seluruh hak cipta dilindungi.',
   portfolio: PORTFOLIO_LOOKS,

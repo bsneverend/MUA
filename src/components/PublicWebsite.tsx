@@ -6,6 +6,7 @@ import {
   MapPin,
   Camera,
   Mail,
+  Phone,
   X,
   LayoutDashboard,
 } from 'lucide-react';
@@ -367,6 +368,11 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               >
                 Kontak
               </div>
+              {content.footerPhone && (
+                <p style={{ fontSize: '0.85rem', color: 'rgba(245,245,245,0.75)', display: 'flex', gap: 8, marginBottom: 8 }}>
+                  <Phone size={15} /> {content.footerPhone}
+                </p>
+              )}
               <p style={{ fontSize: '0.85rem', color: 'rgba(245,245,245,0.75)', display: 'flex', gap: 8, marginBottom: 8 }}>
                 <Camera size={15} /> {content.footerInstagram}
               </p>

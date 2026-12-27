@@ -917,13 +917,23 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                 />
               </div>
               <div className="form-group">
-                <label className="form-label">Email Kontak</label>
+                <label className="form-label">No. HP / WhatsApp Perusahaan</label>
                 <input
                   className="form-input"
-                  value={draft.footerEmail}
-                  onChange={(e) => setDraft({ ...draft, footerEmail: e.target.value })}
+                  placeholder="mis. 0812-3456-7890"
+                  value={draft.footerPhone || ''}
+                  onChange={(e) => setDraft({ ...draft, footerPhone: e.target.value })}
                 />
               </div>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Email Perusahaan</label>
+              <input
+                type="email"
+                className="form-input"
+                value={draft.footerEmail}
+                onChange={(e) => setDraft({ ...draft, footerEmail: e.target.value })}
+              />
             </div>
             <div className="form-group">
               <label className="form-label">Teks Copyright</label>

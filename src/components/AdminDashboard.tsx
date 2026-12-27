@@ -426,9 +426,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   <div class="sheet">
     <div class="top">
       <div>
-        <div class="brand">Makeupartist.byagnayu</div>
+        <div class="brand">${siteContent.brandName}</div>
         <div class="brand-sub">Luxury Bridal &amp; Editorial Makeup Studio</div>
-        <div class="brand-sub">makeupartistbyagungayu@gmail.com</div>
+        <div class="brand-sub">${siteContent.footerEmail}${siteContent.footerPhone ? ` · ${siteContent.footerPhone}` : ''}</div>
       </div>
       <div class="inv-title">
         <h1>INVOICE</h1>
@@ -600,6 +600,43 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const [sendingEmailKey, setSendingEmailKey] = useState<string | null>(null);
 
+  const studioInfo = useMemo(
+    () => ({
+      brandName: siteContent.brandName,
+      email: siteContent.footerEmail,
+      phone: siteContent.footerPhone || '',
+    }),
+    [siteContent.brandName, siteContent.footerEmail, siteContent.footerPhone]
+  );
+
+  const [companyDraft, setCompanyDraft] = useState({
+    brandName: siteContent.brandName,
+    footerEmail: siteContent.footerEmail,
+    footerPhone: siteContent.footerPhone || '',
+    footerInstagram: siteContent.footerInstagram,
+    footerAddress: siteContent.footerAddress,
+    footerHours: siteContent.footerHours,
+  });
+  const [companySavedMsg, setCompanySavedMsg] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    setCompanyDraft({
+      brandName: siteContent.brandName,
+      footerEmail: siteContent.footerEmail,
+      footerPhone: siteContent.footerPhone || '',
+      footerInstagram: siteContent.footerInstagram,
+      footerAddress: siteContent.footerAddress,
+      footerHours: siteContent.footerHours,
+    });
+  }, [
+    siteContent.brandName,
+    siteContent.footerEmail,
+    siteContent.footerPhone,
+    siteContent.footerInstagram,
+    siteContent.footerAddress,
+    siteContent.footerHours,
+  ]);
+
   const handleSendInvoiceEmail = async (
     b: BookingItem,
     bookingCode: string,
@@ -608,7 +645,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const key = `${b.id}-${stage}`;
     setSendingEmailKey(key);
     try {
-      const result = await sendInvoicePdfToEmail(b, bookingCode, stage);
+      const result = await sendInvoicePdfToEmail(b, bookingCode, stage, studioInfo);
       if (result.ok) {
         alert(`✓ PDF Invoice berhasil dikirim otomatis ke ${result.to}`);
       } else {
@@ -1251,7 +1288,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     className="btn-gold btn-sm"
                                     title="Kirim PDF Invoice DP ke WhatsApp Klien"
                                     style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                                    onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp')}
+                                    onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp', studioInfo)}
                                   >
                                     <Send size={10} /> WA
                                   </button>
@@ -1362,7 +1399,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     className="btn-gold btn-sm"
                                     title="Kirim PDF Invoice Pelunasan ke WhatsApp Klien"
                                     style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                                    onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement')}
+                                    onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement', studioInfo)}
                                   >
                                     <Send size={10} /> WA
                                   </button>
@@ -1659,7 +1696,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 className="btn-gold btn-sm"
                                 title="Kirim PDF Invoice DP ke WhatsApp Klien"
                                 style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                                onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp')}
+                                onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp', studioInfo)}
                               >
                                 <Send size={11} /> WA
                               </button>
@@ -1757,7 +1794,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 className="btn-gold btn-sm"
                                 title="Kirim PDF Invoice Pelunasan ke WhatsApp Klien"
                                 style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                                onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement')}
+                                onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement', studioInfo)}
                               >
                                 <Send size={11} /> WA
                               </button>
@@ -2782,97 +2819,212 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             TAB: PROFILE
            ===================================================== */}
         {activeTab === 'profile' && (
-          <div className="panel" style={{ maxWidth: 520 }}>
-            <div className="panel-header">
-              <h2 className="panel-title">Akun Admin Studio</h2>
+          <div className="form-grid" style={{ alignItems: 'start', gap: 20 }}>
+            <div className="panel">
+              <div className="panel-header">
+                <h2 className="panel-title">Akun Login (Google)</h2>
+              </div>
+              <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <div
+                    style={{
+                      width: 52,
+                      height: 52,
+                      borderRadius: '50%',
+                      background: 'var(--accent-gold-light)',
+                      color: 'var(--accent-gold-dark)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <User size={22} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.96rem', color: 'var(--text-primary)' }}>
+                      {userEmail || 'Admin Terautentikasi'}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      Akun Google yang sedang masuk (bukan email kontak perusahaan)
+                    </div>
+                  </div>
+                </div>
+
+                <div className="detail-grid" style={{ marginBottom: 4 }}>
+                  <div className="detail-box">
+                    <div className="detail-box-label">Status Sesi</div>
+                    <div className="detail-box-value" style={{ color: 'var(--status-ok)' }}>
+                      Aktif (Google Auth)
+                    </div>
+                  </div>
+                  <div className="detail-box">
+                    <div className="detail-box-label">Database</div>
+                    <div className="detail-box-value">Firestore Cloud</div>
+                  </div>
+                </div>
+
+                {syncStatus && (
+                  <div
+                    style={{
+                      fontSize: '0.82rem',
+                      padding: '10px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      background: syncStatus.startsWith('✓')
+                        ? 'var(--status-ok-bg)'
+                        : syncStatus.startsWith('Gagal')
+                        ? 'var(--status-danger-bg)'
+                        : 'var(--accent-gold-light)',
+                      color: syncStatus.startsWith('✓')
+                        ? 'var(--status-ok)'
+                        : syncStatus.startsWith('Gagal')
+                        ? 'var(--status-danger)'
+                        : 'var(--accent-gold-dark)',
+                    }}
+                  >
+                    {syncStatus}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <button
+                    type="button"
+                    className="btn-gold"
+                    style={{ width: '100%' }}
+                    onClick={onSyncToCloud}
+                  >
+                    Sinkronkan Semua Data ke Cloud
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    style={{ width: '100%' }}
+                    onClick={onBackToSite}
+                  >
+                    <ArrowLeft size={15} /> Lihat Website Publik
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    style={{ width: '100%', background: 'var(--status-danger)' }}
+                    onClick={onLogout}
+                  >
+                    <LogOut size={15} /> Keluar (Logout)
+                  </button>
+                </div>
+              </div>
             </div>
-            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <div
-                  style={{
-                    width: 52,
-                    height: 52,
-                    borderRadius: '50%',
-                    background: 'var(--accent-gold-light)',
-                    color: 'var(--accent-gold-dark)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
+
+            <div className="panel">
+              <div className="panel-header">
+                <h2 className="panel-title">Kontak &amp; Identitas Perusahaan</h2>
+              </div>
+              <div className="panel-body">
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 14 }}>
+                  Data ini tampil di Website Publik, Invoice (PDF/Cetak), dan Pricelist.
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    onSaveSiteContent({
+                      ...siteContent,
+                      brandName: companyDraft.brandName.trim() || siteContent.brandName,
+                      footerEmail: companyDraft.footerEmail.trim(),
+                      footerPhone: companyDraft.footerPhone.trim(),
+                      footerInstagram: companyDraft.footerInstagram.trim(),
+                      footerAddress: companyDraft.footerAddress.trim(),
+                      footerHours: companyDraft.footerHours.trim(),
+                    });
+                    setCompanySavedMsg('✓ Kontak perusahaan berhasil disimpan & disinkronkan.');
+                    setTimeout(() => setCompanySavedMsg(null), 4000);
                   }}
                 >
-                  <User size={22} />
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: '0.96rem', color: 'var(--text-primary)' }}>
-                    {siteContent.brandName}
+                  <div className="form-group">
+                    <label className="form-label">Nama Studio / Brand</label>
+                    <input
+                      className="form-input"
+                      required
+                      value={companyDraft.brandName}
+                      onChange={(e) =>
+                        setCompanyDraft({ ...companyDraft, brandName: e.target.value })
+                      }
+                    />
                   </div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
-                    {userEmail || 'Admin Terautentikasi'}
+                  <div className="form-group">
+                    <label className="form-label">Email Perusahaan</label>
+                    <input
+                      type="email"
+                      className="form-input"
+                      required
+                      placeholder="makeupartistbyagungayu@gmail.com"
+                      value={companyDraft.footerEmail}
+                      onChange={(e) =>
+                        setCompanyDraft({ ...companyDraft, footerEmail: e.target.value })
+                      }
+                    />
                   </div>
-                </div>
-              </div>
-
-              <div className="detail-grid" style={{ marginBottom: 4 }}>
-                <div className="detail-box">
-                  <div className="detail-box-label">Status Sesi</div>
-                  <div className="detail-box-value" style={{ color: 'var(--status-ok)' }}>
-                    Aktif (Google Auth)
+                  <div className="form-grid">
+                    <div className="form-group">
+                      <label className="form-label">No. HP / WhatsApp</label>
+                      <input
+                        className="form-input"
+                        placeholder="mis. 0812-3456-7890"
+                        value={companyDraft.footerPhone}
+                        onChange={(e) =>
+                          setCompanyDraft({ ...companyDraft, footerPhone: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Instagram</label>
+                      <input
+                        className="form-input"
+                        placeholder="@makeupartist.byagnayu"
+                        value={companyDraft.footerInstagram}
+                        onChange={(e) =>
+                          setCompanyDraft({ ...companyDraft, footerInstagram: e.target.value })
+                        }
+                      />
+                    </div>
                   </div>
-                </div>
-                <div className="detail-box">
-                  <div className="detail-box-label">Database</div>
-                  <div className="detail-box-value">Firestore Cloud</div>
-                </div>
-              </div>
-
-              {syncStatus && (
-                <div
-                  style={{
-                    fontSize: '0.82rem',
-                    padding: '10px 12px',
-                    borderRadius: 'var(--radius-sm)',
-                    background: syncStatus.startsWith('✓')
-                      ? 'var(--status-ok-bg)'
-                      : syncStatus.startsWith('Gagal')
-                      ? 'var(--status-danger-bg)'
-                      : 'var(--accent-gold-light)',
-                    color: syncStatus.startsWith('✓')
-                      ? 'var(--status-ok)'
-                      : syncStatus.startsWith('Gagal')
-                      ? 'var(--status-danger)'
-                      : 'var(--accent-gold-dark)',
-                  }}
-                >
-                  {syncStatus}
-                </div>
-              )}
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <button
-                  type="button"
-                  className="btn-gold"
-                  style={{ width: '100%' }}
-                  onClick={onSyncToCloud}
-                >
-                  Sinkronkan Semua Data ke Cloud
-                </button>
-                <button
-                  type="button"
-                  className="btn-outline"
-                  style={{ width: '100%' }}
-                  onClick={onBackToSite}
-                >
-                  <ArrowLeft size={15} /> Lihat Website Publik
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  style={{ width: '100%', background: 'var(--status-danger)' }}
-                  onClick={onLogout}
-                >
-                  <LogOut size={15} /> Keluar (Logout)
-                </button>
+                  <div className="form-group">
+                    <label className="form-label">Alamat Studio</label>
+                    <input
+                      className="form-input"
+                      value={companyDraft.footerAddress}
+                      onChange={(e) =>
+                        setCompanyDraft({ ...companyDraft, footerAddress: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Jam Operasional</label>
+                    <input
+                      className="form-input"
+                      value={companyDraft.footerHours}
+                      onChange={(e) =>
+                        setCompanyDraft({ ...companyDraft, footerHours: e.target.value })
+                      }
+                    />
+                  </div>
+                  {companySavedMsg && (
+                    <div
+                      style={{
+                        fontSize: '0.8rem',
+                        padding: '9px 12px',
+                        borderRadius: 'var(--radius-sm)',
+                        background: 'var(--status-ok-bg)',
+                        color: 'var(--status-ok)',
+                        marginBottom: 12,
+                      }}
+                    >
+                      {companySavedMsg}
+                    </div>
+                  )}
+                  <button type="submit" className="btn-primary" style={{ width: '100%' }}>
+                    Simpan Kontak Perusahaan
+                  </button>
+                </form>
               </div>
             </div>
           </div>
