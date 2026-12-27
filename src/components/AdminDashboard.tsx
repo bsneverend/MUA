@@ -8,7 +8,6 @@ import {
   Plus,
   Search,
   X,
-  TrendingUp,
   FileEdit,
   LogOut,
   Trash2,
@@ -678,6 +677,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     [inventory]
   );
 
+  const upcomingBookings = useMemo(() => {
+    const today = getTodayIso();
+    const upcoming = bookings
+      .filter((b) => b.eventDate >= today && b.status !== 'Selesai')
+      .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
+    const source =
+      upcoming.length > 0
+        ? upcoming
+        : [...bookings]
+            .filter((b) => b.status !== 'Selesai')
+            .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
+    return source.slice(0, 3);
+  }, [bookings]);
+
   const totalRevenue = useMemo(
     () => bookings.reduce((sum, b) => sum + b.totalPrice, 0),
     [bookings]
@@ -1062,41 +1075,156 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
            ===================================================== */}
         {activeTab === 'overview' && (
           <>
-            <div className="kpi-grid-3">
-              <div className="kpi-card">
-                <div className="kpi-label">
-                  <span>{labels.overview.card1Label}</span>
-                  <TrendingUp size={15} color="#222222" />
-                </div>
-                <div className="kpi-value">{formatIDR(totalRevenue)}</div>
-                <div className="kpi-hint">{bookings.length} total klien terdaftar</div>
-              </div>
-
-              <div className="kpi-card">
-                <div className="kpi-label">
-                  <span>{labels.overview.card2Label}</span>
-                  <Wallet size={15} color="#222222" />
-                </div>
-                <div className="kpi-value">{formatIDR(totalDpCollected)}</div>
-                <div className="kpi-hint">
-                  Sisa piutang {formatIDR(Math.max(0, totalRevenue - totalDpCollected))}
-                </div>
-              </div>
-
-              <div className="kpi-card">
-                <div className="kpi-label">
-                  <span>{labels.overview.card3Label}</span>
-                  <Package size={15} color="#222222" />
-                </div>
-                <div className="kpi-value">{formatIDR(totalKitValue)}</div>
-                <div className="kpi-hint">{inventory.length} SKU produk & kuas</div>
-              </div>
-            </div>
-
             <StudioCalendar
               bookings={bookings}
               buildGoogleCalendarUrl={buildGoogleCalendarUrl}
             />
+
+            <div className="overview-digest-grid">
+              <div className="digest-card">
+                <div className="digest-header">
+                  <span className="digest-title">Booking Terdekat</span>
+                  <button
+                    type="button"
+                    className="digest-link"
+                    onClick={() => setActiveTab('bookings')}
+                  >
+                    Lihat semua
+                  </button>
+                </div>
+                {upcomingBookings.length === 0 ? (
+                  <div className="digest-empty">Belum ada jadwal booking aktif.</div>
+                ) : (
+                  <div className="digest-list">
+                    {upcomingBookings.map((b) => {
+                      const isPaidFull = b.dpPaid >= b.totalPrice && b.totalPrice > 0;
+                      const hasDp = b.dpPaid > 0 && !isPaidFull;
+                      return (
+                        <div key={b.id} className="digest-row">
+                          <div className="digest-row-main">
+                            <div className="digest-row-title">{b.clientName}</div>
+                            <div className="digest-row-sub">
+                              {b.eventDate} · {b.eventTime} · {b.service}
+                            </div>
+                          </div>
+                          <span
+                            className={`badge ${
+                              isPaidFull ? 'badge-ok' : hasDp ? 'badge-warn' : 'badge-neutral'
+                            }`}
+                          >
+                            {isPaidFull ? 'Lunas' : hasDp ? 'DP' : 'Belum'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="digest-card">
+                <div className="digest-header">
+                  <span className="digest-title">Perlu Restock ({restockItems.length})</span>
+                  <button
+                    type="button"
+                    className="digest-link"
+                    onClick={() => setActiveTab('inventory')}
+                  >
+                    Kelola
+                  </button>
+                </div>
+                {restockItems.length === 0 ? (
+                  <div className="digest-empty">
+                    {inventory.length === 0
+                      ? 'Belum ada data inventory.'
+                      : 'Semua stok produk aman.'}
+                  </div>
+                ) : (
+                  <div className="digest-list">
+                    {restockItems.slice(0, 3).map((item) => (
+                      <div key={item.id} className="digest-row">
+                        <div className="digest-row-main">
+                          <div className="digest-row-title">
+                            {item.brand} {item.name}
+                          </div>
+                          <div className="digest-row-sub">
+                            Sisa {item.stock}/{item.minStock} {item.unit}
+                          </div>
+                        </div>
+                        <span
+                          className={`badge ${item.stock <= 0 ? 'badge-danger' : 'badge-warn'}`}
+                        >
+                          {item.stock <= 0 ? 'Habis' : 'Menipis'}
+                        </span>
+                      </div>
+                    ))}
+                    <div className="digest-kv-row" style={{ paddingTop: 4 }}>
+                      <span className="digest-kv-label">Estimasi restock</span>
+                      <span className="digest-kv-value">{formatIDR(estRestockCost)}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="digest-card">
+                <div className="digest-header">
+                  <span className="digest-title">Ringkasan Keuangan</span>
+                  <button
+                    type="button"
+                    className="digest-link"
+                    onClick={() => setActiveTab('finance')}
+                  >
+                    Buka laporan
+                  </button>
+                </div>
+                <div className="digest-list">
+                  <div className="digest-kv-row">
+                    <span className="digest-kv-label">Pemasukan ({incomeCount})</span>
+                    <span className="digest-kv-value" style={{ color: '#2f6b47' }}>
+                      {formatIDR(totalIncome)}
+                    </span>
+                  </div>
+                  <div className="digest-kv-row">
+                    <span className="digest-kv-label">Pengeluaran ({expenseCount})</span>
+                    <span className="digest-kv-value">{formatIDR(totalExpenses)}</span>
+                  </div>
+                  <div className="digest-kv-row" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 8 }}>
+                    <span className="digest-kv-label">Laba Bersih (Kas)</span>
+                    <span className="digest-kv-value">{formatIDR(totalIncome - totalExpenses)}</span>
+                  </div>
+                  <div className="digest-kv-row">
+                    <span className="digest-kv-label">Piutang ({receivables.length} booking)</span>
+                    <span
+                      className="digest-kv-value"
+                      style={{ color: totalReceivables > 0 ? '#7a5c36' : 'var(--text-primary)' }}
+                    >
+                      {formatIDR(totalReceivables)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="overview-simple-strip">
+              <div className="simple-stat-item">
+                <span className="simple-stat-label">{labels.overview.card1Label}</span>
+                <span className="simple-stat-value">{formatIDR(totalRevenue)}</span>
+                <span className="simple-stat-sub">{bookings.length} total klien</span>
+              </div>
+
+              <div className="simple-stat-item">
+                <span className="simple-stat-label">{labels.overview.card2Label}</span>
+                <span className="simple-stat-value">{formatIDR(totalDpCollected)}</span>
+                <span className="simple-stat-sub">
+                  Piutang {formatIDR(Math.max(0, totalRevenue - totalDpCollected))}
+                </span>
+              </div>
+
+              <div className="simple-stat-item">
+                <span className="simple-stat-label">{labels.overview.card3Label}</span>
+                <span className="simple-stat-value">{formatIDR(totalKitValue)}</span>
+                <span className="simple-stat-sub">{inventory.length} SKU produk &amp; kuas</span>
+              </div>
+            </div>
           </>
         )}
 
