@@ -470,7 +470,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <td colspan="2">
             ${
               b.dpLunas || b.dpPosted || b.dpPaidDate
-                ? `DP 50% (<strong>${formatIDR(dpAmount)}</strong>) diterima · ${formatIndonesianDate(b.dpPaidDate)}${b.dpPaidTime ? ` · ${b.dpPaidTime.replace(':', '.')} WIB` : ''}`
+                ? `DP 50% (<strong>${formatIDR(dpAmount)}</strong>) diterima · ${formatIndonesianDate(b.dpPaidDate)}`
                 : 'DP 50% belum tercatat.'
             }
           </td>
