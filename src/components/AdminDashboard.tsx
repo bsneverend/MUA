@@ -127,7 +127,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [bookingSearch, setBookingSearch] = useState('');
-  const [bookingSort, setBookingSort] = useState<'date-asc' | 'date-desc' | 'name' | 'price-desc' | 'status'>('date-asc');
+  const [bookingSort, setBookingSort] = useState<'date-asc' | 'date-desc' | 'book-asc' | 'book-desc' | 'name' | 'price-desc' | 'status'>('date-asc');
   const [paymentItem, setPaymentItem] = useState<BookingItem | null>(null);
   const [invSearch, setInvSearch] = useState('');
   const [onlyRestock, setOnlyRestock] = useState(false);
@@ -734,13 +734,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         b.location.toLowerCase().includes(bookingSearch.toLowerCase())
     );
     return [...list].sort((a, b) => {
+      const seqA = a.bookingSeq ?? bookingSeqMap.get(a.id) ?? 0;
+      const seqB = b.bookingSeq ?? bookingSeqMap.get(b.id) ?? 0;
+      if (bookingSort === 'book-asc') return seqA - seqB;
+      if (bookingSort === 'book-desc') return seqB - seqA;
       if (bookingSort === 'date-asc') return a.eventDate.localeCompare(b.eventDate);
       if (bookingSort === 'date-desc') return b.eventDate.localeCompare(a.eventDate);
       if (bookingSort === 'name') return a.clientName.localeCompare(b.clientName);
       if (bookingSort === 'price-desc') return b.totalPrice - a.totalPrice;
       return a.status.localeCompare(b.status);
     });
-  }, [bookings, bookingSearch, bookingSort]);
+  }, [bookings, bookingSearch, bookingSort, bookingSeqMap]);
 
   const filteredInventory = inventory.filter((item) => {
     const matchesSearch =
@@ -1056,6 +1060,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       e.target.value as
                         | 'date-asc'
                         | 'date-desc'
+                        | 'book-asc'
+                        | 'book-desc'
                         | 'name'
                         | 'price-desc'
                         | 'status'
@@ -1063,6 +1069,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   }
                   aria-label="Sortir booking"
                 >
+                  <option value="book-asc">Sortir: No. Book (Kecil–Besar)</option>
+                  <option value="book-desc">Sortir: No. Book (Besar–Kecil)</option>
                   <option value="date-asc">Sortir: Tanggal Terdekat</option>
                   <option value="date-desc">Sortir: Tanggal Terjauh</option>
                   <option value="name">Sortir: Nama A–Z</option>
