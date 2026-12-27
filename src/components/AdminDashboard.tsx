@@ -666,72 +666,114 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
             <div className="desktop-only-table">
-              <table className="data-table">
+              <table className="data-table" style={{ width: '100%', tableLayout: 'fixed' }}>
                 <thead>
                   <tr>
-                    <th>ID / Tanggal</th>
-                    <th>Klien &amp; Kontak</th>
-                    <th>Paket &amp; Catatan Look</th>
-                    <th>Total / DP</th>
-                    <th>Status</th>
-                    <th>Pengingat H-1</th>
-                    <th style={{ width: 64, textAlign: 'right' }}>Aksi</th>
+                    <th style={{ width: '21%' }}>Klien &amp; Jadwal</th>
+                    <th style={{ width: '19%' }}>Paket &amp; Look</th>
+                    <th style={{ width: '36%' }}>Payment (DP &amp; Pelunasan)</th>
+                    <th style={{ width: '18%' }}>Status &amp; H-1</th>
+                    <th style={{ width: '6%', textAlign: 'right' }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredBookings.map((b) => (
+                  {filteredBookings.map((b) => {
+                    const dpAmount = Math.round(b.totalPrice * 0.5);
+                    const settlementAmount = b.totalPrice - dpAmount;
+                    return (
                     <tr key={b.id}>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>{b.eventDate}</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          {b.eventTime} WIB · {b.id}
+                      <td style={{ wordBreak: 'break-word' }}>
+                        <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{b.clientName}</div>
+                        <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                          {b.eventDate} · {b.eventTime} WIB
                         </div>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>{b.clientName}</div>
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                        <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
                           {b.phone}
                         </div>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                           {b.location}
                         </div>
                       </td>
-                      <td style={{ maxWidth: 260 }}>
-                        <div style={{ fontWeight: 500 }}>{b.service}</div>
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                          {b.lookNotes}
+                      <td style={{ wordBreak: 'break-word' }}>
+                        <div style={{ fontWeight: 500, fontSize: '0.82rem' }}>{b.service}</div>
+                        {b.lookNotes && (
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                            {b.lookNotes}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 600, fontSize: '0.84rem', marginBottom: 6 }}>
+                          Total: {formatIDR(b.totalPrice)}
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', fontSize: '0.74rem' }}>
+                            <span>
+                              <span style={{ color: 'var(--text-muted)' }}>DP 50%:</span>{' '}
+                              <strong>{formatIDR(dpAmount)}</strong>
+                            </span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                              <span className={`badge ${b.dpPosted ? 'badge-ok' : 'badge-warn'}`} style={{ fontSize: '0.68rem', padding: '2px 7px' }}>
+                                {b.dpPosted ? 'Sudah' : 'Belum'}
+                              </span>
+                              <button
+                                type="button"
+                                className={b.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                                style={{ padding: '3px 8px', fontSize: '0.7rem' }}
+                                disabled={b.dpPosted}
+                                onClick={() => onPostPayment(b.id, 'dp')}
+                              >
+                                {b.dpPosted ? 'Posted ✓' : 'Posting'}
+                              </button>
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', fontSize: '0.74rem' }}>
+                            <span>
+                              <span style={{ color: 'var(--text-muted)' }}>Pelunasan 50%:</span>{' '}
+                              <strong>{formatIDR(settlementAmount)}</strong>
+                            </span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                              <span className={`badge ${b.settlementPosted ? 'badge-ok' : 'badge-warn'}`} style={{ fontSize: '0.68rem', padding: '2px 7px' }}>
+                                {b.settlementPosted ? 'Sudah' : 'Belum'}
+                              </span>
+                              <button
+                                type="button"
+                                className={b.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                                style={{ padding: '3px 8px', fontSize: '0.7rem' }}
+                                disabled={b.settlementPosted}
+                                onClick={() => onPostPayment(b.id, 'settlement')}
+                              >
+                                {b.settlementPosted ? 'Posted ✓' : 'Posting'}
+                              </button>
+                            </span>
+                          </div>
                         </div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 600 }}>{formatIDR(b.totalPrice)}</div>
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                          DP: {formatIDR(b.dpPaid)}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
+                          <select
+                            className="form-select"
+                            style={{ padding: '5px 8px', fontSize: '0.75rem', width: '100%' }}
+                            value={b.status}
+                            onChange={(e) =>
+                              onUpdateBookingStatus(
+                                b.id,
+                                e.target.value as BookingItem['status']
+                              )
+                            }
+                          >
+                            <option value="On Process">On Process</option>
+                            <option value="Selesai">Selesai</option>
+                          </select>
+                          <button
+                            type="button"
+                            className={`badge ${b.reminderSent ? 'badge-ok' : 'badge-neutral'}`}
+                            style={{ fontSize: '0.7rem', padding: '4px 8px', whiteSpace: 'nowrap' }}
+                            onClick={() => onToggleReminder(b.id)}
+                          >
+                            {b.reminderSent ? 'H-1 Terkirim' : 'Kirim H-1'}
+                          </button>
                         </div>
-                      </td>
-                      <td>
-                        <select
-                          className="form-select"
-                          style={{ padding: '6px 10px', fontSize: '0.78rem', minWidth: 135 }}
-                          value={b.status}
-                          onChange={(e) =>
-                            onUpdateBookingStatus(
-                              b.id,
-                              e.target.value as BookingItem['status']
-                            )
-                          }
-                        >
-                          <option value="On Process">On Process</option>
-                          <option value="Selesai">Selesai</option>
-                        </select>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className={`badge ${b.reminderSent ? 'badge-ok' : 'badge-neutral'}`}
-                          onClick={() => onToggleReminder(b.id)}
-                        >
-                          {b.reminderSent ? 'Sudah Diingatkan' : 'Tandai Terkirim'}
-                        </button>
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <div className="action-menu-wrap">
@@ -810,7 +852,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
