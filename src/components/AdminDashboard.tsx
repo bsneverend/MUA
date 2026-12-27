@@ -64,6 +64,33 @@ interface AdminDashboardProps {
 
 type AdminTab = 'overview' | 'bookings' | 'inventory' | 'finance' | 'cms' | 'profile';
 
+function buildGoogleCalendarUrl(b: BookingItem): string {
+  const [y, m, d] = b.eventDate.split('-').map(Number);
+  const [hh, mm] = (b.eventTime || '08:00').split(':').map(Number);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const startStr = `${y}${pad(m)}${pad(d)}T${pad(hh)}${pad(mm)}00`;
+  const endHour = Math.min(23, hh + 2);
+  const endStr = `${y}${pad(m)}${pad(d)}T${pad(endHour)}${pad(mm)}00`;
+  const title = `${b.service} — ${b.clientName}`;
+  const details = [
+    `Klien: ${b.clientName} (${b.phone})`,
+    `Status: ${b.status}`,
+    `Total: ${formatIDR(b.totalPrice)} | DP: ${formatIDR(b.dpPaid)}`,
+    b.lookNotes ? `Catatan Look: ${b.lookNotes}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: title,
+    dates: `${startStr}/${endStr}`,
+    ctz: 'Asia/Jakarta',
+    location: b.location || '',
+    details,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   bookings,
   inventory,
@@ -799,6 +826,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </button>
                           {openMenuId === b.id && (
                             <div className="action-popover">
+                              <a
+                                href={buildGoogleCalendarUrl(b)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="action-popover-item"
+                                onClick={() => setOpenMenuId(null)}
+                              >
+                                <Calendar size={14} /> Tambah ke Google Calendar
+                              </a>
                               <button
                                 type="button"
                                 className="action-popover-item"
