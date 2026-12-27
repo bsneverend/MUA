@@ -130,6 +130,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editingBkId, setEditingBkId] = useState<string | null>(null);
   const [editingExpId, setEditingExpId] = useState<string | null>(null);
   const [ledgerFilter, setLedgerFilter] = useState<'all' | 'income' | 'expense'>('all');
+  const [financePeriod, setFinancePeriod] = useState<'all' | 'week' | 'month' | 'year'>('month');
 
   const [newInv, setNewInv] = useState({
     name: '',
@@ -294,6 +295,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (ledgerFilter === 'all') return ledgerEntries;
     return ledgerEntries.filter((row) => row.type === ledgerFilter);
   }, [ledgerEntries, ledgerFilter]);
+
+  // Period breakdown helper (Week / Month / Year)
+  const periodSummaries = useMemo(() => {
+    const getWeekKey = (dateStr: string) => {
+      const dt = new Date(`${dateStr}T00:00:00`);
+      if (Number.isNaN(dt.getTime())) return dateStr;
+      const start = new Date(dt.getFullYear(), 0, 1);
+      const dayOfYear = Math.floor((dt.getTime() - start.getTime()) / 86400000) + 1;
+      const weekNum = Math.ceil(dayOfYear / 7);
+      return `${dt.getFullYear()} · Minggu ${String(weekNum).padStart(2, '0')}`;
+    };
+
+    const groups: Record<
+      string,
+      { label: string; income: number; expense: number; count: number }
+    > = {};
+
+    for (const row of ledgerEntries) {
+      let key = 'Semua Periode';
+      if (financePeriod === 'week') {
+        key = getWeekKey(row.date);
+      } else if (financePeriod === 'month') {
+        key = row.date ? row.date.slice(0, 7) : 'Tanpa Tanggal';
+      } else if (financePeriod === 'year') {
+        key = row.date ? row.date.slice(0, 4) : 'Tanpa Tanggal';
+      }
+      if (!groups[key]) {
+        groups[key] = { label: key, income: 0, expense: 0, count: 0 };
+      }
+      if (row.type === 'income') groups[key].income += row.amount;
+      else groups[key].expense += row.amount;
+      groups[key].count += 1;
+    }
+
+    return Object.values(groups).sort((a, b) => b.label.localeCompare(a.label));
+  }, [ledgerEntries, financePeriod]);
 
   const filteredBookings = bookings.filter(
     (b) =>
@@ -1176,6 +1213,129 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="kpi-hint">
                   Sisa piutang booking {formatIDR(Math.max(0, totalRevenue - totalDpCollected))}
                 </div>
+              </div>
+            </div>
+
+            {/* Detailed Period Summary (Per Minggu / Per Bulan / Per Tahun) */}
+            <div className="panel">
+              <div className="panel-header">
+                <h2 className="panel-title">Rangkuman Detail per Periode</h2>
+                <div className="portfolio-filters">
+                  {(
+                    [
+                      ['week', 'Per Minggu'],
+                      ['month', 'Per Bulan'],
+                      ['year', 'Per Tahun'],
+                      ['all', 'Semua'],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={`filter-btn ${financePeriod === val ? 'active' : ''}`}
+                      onClick={() => setFinancePeriod(val)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="desktop-only-table">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Periode</th>
+                      <th>Transaksi</th>
+                      <th style={{ textAlign: 'right' }}>Pemasukan</th>
+                      <th style={{ textAlign: 'right' }}>Pengeluaran</th>
+                      <th style={{ textAlign: 'right' }}>Laba Bersih</th>
+                      <th style={{ textAlign: 'right' }}>Margin</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {periodSummaries.map((p) => {
+                      const net = p.income - p.expense;
+                      const margin =
+                        p.income > 0 ? Math.round((net / p.income) * 100) : 0;
+                      return (
+                        <tr key={p.label}>
+                          <td style={{ fontWeight: 600 }}>{p.label}</td>
+                          <td>{p.count} trx</td>
+                          <td style={{ textAlign: 'right', color: 'var(--status-ok)', fontWeight: 600 }}>
+                            + {formatIDR(p.income)}
+                          </td>
+                          <td style={{ textAlign: 'right', color: 'var(--status-danger)', fontWeight: 600 }}>
+                            − {formatIDR(p.expense)}
+                          </td>
+                          <td
+                            style={{
+                              textAlign: 'right',
+                              fontWeight: 700,
+                              color: net >= 0 ? 'var(--text-primary)' : 'var(--status-danger)',
+                            }}
+                          >
+                            {formatIDR(net)}
+                          </td>
+                          <td style={{ textAlign: 'right' }}>
+                            <span
+                              className={`badge ${
+                                margin >= 50
+                                  ? 'badge-ok'
+                                  : margin >= 0
+                                  ? 'badge-gold'
+                                  : 'badge-danger'
+                              }`}
+                            >
+                              {p.income > 0 ? `${margin}%` : '—'}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Period Summary Cards */}
+              <div className="mobile-exp-list">
+                {periodSummaries.map((p) => {
+                  const net = p.income - p.expense;
+                  const margin =
+                    p.income > 0 ? Math.round((net / p.income) * 100) : 0;
+                  return (
+                    <div
+                      key={p.label}
+                      className="alert-item"
+                      style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <strong style={{ fontSize: '0.88rem' }}>{p.label}</strong>
+                        <span
+                          className={`badge ${
+                            margin >= 50
+                              ? 'badge-ok'
+                              : margin >= 0
+                              ? 'badge-gold'
+                              : 'badge-danger'
+                          }`}
+                        >
+                          {p.income > 0 ? `Margin ${margin}%` : `${p.count} trx`}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
+                        <span style={{ color: 'var(--status-ok)' }}>+ {formatIDR(p.income)}</span>
+                        <span style={{ color: 'var(--status-danger)' }}>− {formatIDR(p.expense)}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', borderTop: '1px solid var(--border-subtle)', paddingTop: 5 }}>
+                        <span style={{ color: 'var(--text-muted)' }}>Laba Bersih</span>
+                        <strong style={{ color: net >= 0 ? 'var(--text-primary)' : 'var(--status-danger)' }}>
+                          {formatIDR(net)}
+                        </strong>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
