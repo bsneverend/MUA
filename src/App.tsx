@@ -315,13 +315,21 @@ export function App() {
     const nextStatus: BookingItem['status'] =
       nextDpPosted && nextSettlementPosted ? 'Selesai' : 'On Process';
 
+    const now = new Date();
+    const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(
+      now.getMinutes()
+    ).padStart(2, '0')}`;
+
     const bookingPatch: Partial<BookingItem> = {
       dpPosted: nextDpPosted,
       settlementPosted: nextSettlementPosted,
       dpPaid: nextDpPaid,
       status: nextStatus,
       ...(stage === 'dp'
-        ? { dpPaidDate: paymentDate }
+        ? {
+            dpPaidDate: paymentDate,
+            dpPaidTime: target.dpPaidTime || currentTime,
+          }
         : { settlementPaidDate: paymentDate }),
     };
 

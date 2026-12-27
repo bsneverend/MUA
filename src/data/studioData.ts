@@ -32,6 +32,7 @@ export interface BookingItem {
   totalPrice: number;
   dpPaid: number;
   dpPaidDate?: string;
+  dpPaidTime?: string;
   settlementPaidDate?: string;
   status: 'On Process' | 'Selesai' | 'DP Diterima' | 'Menunggu DP' | 'Lunas';
   dpPosted?: boolean;

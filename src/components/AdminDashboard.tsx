@@ -369,6 +369,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       line-height: 1.6;
     }
     .bank-box strong { color: #1F1B18; }
+    .dp-sync-box {
+      margin-top: 16px;
+      padding: 13px 16px;
+      background: #EEF7F1;
+      border: 1px solid #C5E0CF;
+      border-radius: 10px;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #1B4D32;
+    }
+    .dp-sync-box .label { color: #1F6B45; }
+    .note-box {
+      margin-top: 16px;
+      padding: 14px 18px;
+      background: #FDF9F3;
+      border: 1px dashed #D8C7AF;
+      border-radius: 10px;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #4F4740;
+    }
+    .note-box ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+    }
     .footer {
       margin-top: 26px;
       font-size: 12px;
@@ -454,11 +479,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       </tbody>
     </table>
 
+    ${
+      !isDp
+        ? `<div class="dp-sync-box">
+      <div class="label">Catatan Pembayaran DP 50%</div>
+      ${
+        b.dpPosted || b.dpPaidDate
+          ? `Klien telah melakukan pembayaran <strong>DP 50%</strong> sebesar <strong>${formatIDR(dpAmount)}</strong> pada tanggal <strong>${formatIndonesianDate(b.dpPaidDate)}</strong>${b.dpPaidTime ? ` pukul <strong>${b.dpPaidTime.replace(':', '.')} WIB</strong>` : ''}.`
+          : 'Pembayaran DP 50% belum tercatat pada sistem.'
+      }
+    </div>`
+        : ''
+    }
+
     <div class="bank-box">
       <div class="label">Metode Pembayaran (Transfer)</div>
       <div><strong>Bank Mandiri</strong></div>
       <div>a.n. <strong>I Gusti Agung Ayu Iswara</strong></div>
       <div>No. Rekening: <strong>1450015803519</strong></div>
+    </div>
+
+    <div class="note-box">
+      <div class="label">Note / Syarat &amp; Ketentuan</div>
+      <ul>
+        <li>Untuk mengamankan (book) slot wajib melakukan pembayaran <strong>DP 50%</strong> terlebih dahulu.</li>
+        <li>Jika terjadi pembatalan (<strong>cancel</strong>), <strong>DP hangus / tidak dapat di-refund</strong>.</li>
+        <li><strong>Pelunasan wajib dilakukan H-1 sebelum acara maksimal pukul 17.00 WIB.</strong></li>
+      </ul>
     </div>
 
     <div class="footer">
@@ -1108,13 +1155,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </button>
                               </span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-                              <span>Tgl bayar DP:</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                              <span>Tgl/jam DP:</span>
                               <input
                                 type="date"
                                 aria-label={`Tanggal bayar DP ${b.clientName}`}
                                 value={b.dpPaidDate || ''}
                                 onChange={(e) => onUpdateBooking(b.id, { dpPaidDate: e.target.value })}
+                                style={{
+                                  fontSize: '0.65rem',
+                                  padding: '1px 5px',
+                                  height: 20,
+                                  borderRadius: 5,
+                                  border: '1px solid var(--border-subtle)',
+                                  background: 'var(--bg-surface)',
+                                  color: 'var(--text-primary)',
+                                }}
+                              />
+                              <input
+                                type="time"
+                                aria-label={`Jam bayar DP ${b.clientName}`}
+                                value={b.dpPaidTime || ''}
+                                onChange={(e) => onUpdateBooking(b.id, { dpPaidTime: e.target.value })}
                                 style={{
                                   fontSize: '0.65rem',
                                   padding: '1px 5px',
@@ -1460,12 +1522,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </button>
                         </div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                        <span>Tgl bayar DP:</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        <span>Tgl/jam DP:</span>
                         <input
                           type="date"
                           value={b.dpPaidDate || ''}
                           onChange={(e) => onUpdateBooking(b.id, { dpPaidDate: e.target.value })}
+                          style={{
+                            fontSize: '0.72rem',
+                            padding: '2px 6px',
+                            borderRadius: 6,
+                            border: '1px solid var(--border-subtle)',
+                            background: 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                          }}
+                        />
+                        <input
+                          type="time"
+                          value={b.dpPaidTime || ''}
+                          onChange={(e) => onUpdateBooking(b.id, { dpPaidTime: e.target.value })}
                           style={{
                             fontSize: '0.72rem',
                             padding: '2px 6px',
