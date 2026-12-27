@@ -20,8 +20,13 @@ import {
   Printer,
   Paperclip,
   Send,
+  Mail,
 } from 'lucide-react';
-import { formatEnglishDate, sendInvoicePdfToWhatsApp } from '../utils/invoicePdf';
+import {
+  formatEnglishDate,
+  sendInvoicePdfToEmail,
+  sendInvoicePdfToWhatsApp,
+} from '../utils/invoicePdf';
 import {
   BRAND_TIERS,
   PRODUCT_TYPES,
@@ -221,8 +226,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const isPaid = isDp
       ? Boolean(b.dpLunas || b.dpPosted)
       : Boolean(b.settlementLunas || b.settlementPosted);
-    const stageLabel = isDp ? '50% Deposit (DP)' : '50% Final Payment';
-    const stageShort = isDp ? '50% Deposit' : '50% Final Payment';
+    const stageLabel = isDp ? '50% Down Payment (DP)' : '50% Final Payment';
+    const stageShort = isDp ? '50% Down Payment' : '50% Final Payment';
     const invNo = `INV-${isDp ? 'DP' : 'LS'}-${bookingCode}`;
     const paymentDateIso = isDp ? b.dpPaidDate : b.settlementPaidDate;
     const paymentDateEn = formatEnglishDate(paymentDateIso);
@@ -448,8 +453,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <td colspan="2">
             ${
               b.dpLunas || b.dpPosted || b.dpPaidDate
-                ? `50% Deposit (<strong>${formatIDR(dpAmount)}</strong>) received · ${formatEnglishDate(b.dpPaidDate)}`
-                : '50% Deposit not yet recorded.'
+                ? `50% Down Payment (<strong>${formatIDR(dpAmount)}</strong>) received · ${formatEnglishDate(b.dpPaidDate)}`
+                : '50% Down Payment not yet recorded.'
             }
           </td>
         </tr>`
@@ -470,8 +475,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     <div class="plain-section">
       <div class="plain-title">Terms &amp; Conditions</div>
       <ul>
-        <li>Slot is secured upon receipt of a 50% deposit.</li>
-        <li>Cancellations result in forfeiture of the deposit (non-refundable).</li>
+        <li>Slot is secured upon receipt of a 50% down payment (DP).</li>
+        <li>Cancellations result in forfeiture of the down payment (non-refundable).</li>
         <li>Final payment is due no later than H-1 at 17:00 WIB.</li>
       </ul>
     </div>
@@ -570,9 +575,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [syncBookingId, setSyncBookingId] = useState('');
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
 
+  const [sendingEmailKey, setSendingEmailKey] = useState<string | null>(null);
+
+  const handleSendInvoiceEmail = async (
+    b: BookingItem,
+    bookingCode: string,
+    stage: 'dp' | 'settlement'
+  ) => {
+    const key = `${b.id}-${stage}`;
+    setSendingEmailKey(key);
+    try {
+      const result = await sendInvoicePdfToEmail(b, bookingCode, stage);
+      if (result.ok) {
+        alert(`✓ PDF Invoice berhasil dikirim otomatis ke ${result.to}`);
+      } else {
+        alert(result.error || 'Gagal mengirim email invoice.');
+      }
+    } catch {
+      alert('Gagal menghubungi server untuk mengirim email.');
+    } finally {
+      setSendingEmailKey(null);
+    }
+  };
+
   const [newBk, setNewBk] = useState({
     clientName: '',
     phone: '',
+    clientEmail: '',
     bookingDate: getTodayIso(),
     eventDate: '2027-01-20',
     eventTime: '06:00',
@@ -921,6 +950,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setNewBk({
                     clientName: '',
                     phone: '',
+                    clientEmail: '',
                     bookingDate: getTodayIso(),
                     eventDate: '2027-01-20',
                     eventTime: '06:00',
@@ -1095,6 +1125,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                           {b.phone}
                         </div>
+                        {b.clientEmail && (
+                          <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', wordBreak: 'break-all' }}>
+                            {b.clientEmail}
+                          </div>
+                        )}
                         <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)' }}>
                           {b.location}
                         </div>
@@ -1198,15 +1233,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 />
                               </span>
                               {(b.dpLunas || b.dpPosted) && (
-                                <button
-                                  type="button"
-                                  className="btn-gold btn-sm"
-                                  title="Kirim PDF Invoice DP ke WhatsApp Klien"
-                                  style={{ padding: '1px 7px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                                  onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp')}
-                                >
-                                  <Send size={10} /> Kirim WA
-                                </button>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                                  <button
+                                    type="button"
+                                    className="btn-gold btn-sm"
+                                    title="Kirim PDF Invoice DP ke WhatsApp Klien"
+                                    style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                    onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp')}
+                                  >
+                                    <Send size={10} /> WA
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-primary btn-sm"
+                                    disabled={sendingEmailKey === `${b.id}-dp`}
+                                    title="Kirim Otomatis PDF Invoice DP ke Email Klien"
+                                    style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                    onClick={() => handleSendInvoiceEmail(b, bookingCode, 'dp')}
+                                  >
+                                    <Mail size={10} /> {sendingEmailKey === `${b.id}-dp` ? '...' : 'Email'}
+                                  </button>
+                                </span>
                               )}
                             </div>
                           </div>
@@ -1297,15 +1344,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 />
                               </span>
                               {(b.settlementLunas || b.settlementPosted) && (
-                                <button
-                                  type="button"
-                                  className="btn-gold btn-sm"
-                                  title="Kirim PDF Invoice Pelunasan ke WhatsApp Klien"
-                                  style={{ padding: '1px 7px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                                  onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement')}
-                                >
-                                  <Send size={10} /> Kirim WA
-                                </button>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                                  <button
+                                    type="button"
+                                    className="btn-gold btn-sm"
+                                    title="Kirim PDF Invoice Pelunasan ke WhatsApp Klien"
+                                    style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                    onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement')}
+                                  >
+                                    <Send size={10} /> WA
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-primary btn-sm"
+                                    disabled={sendingEmailKey === `${b.id}-settlement`}
+                                    title="Kirim Otomatis PDF Invoice Pelunasan ke Email Klien"
+                                    style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                    onClick={() => handleSendInvoiceEmail(b, bookingCode, 'settlement')}
+                                  >
+                                    <Mail size={10} /> {sendingEmailKey === `${b.id}-settlement` ? '...' : 'Email'}
+                                  </button>
+                                </span>
                               )}
                             </div>
                           </div>
@@ -1369,6 +1428,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   setNewBk({
                                     clientName: b.clientName,
                                     phone: b.phone,
+                                    clientEmail: b.clientEmail || '',
                                     bookingDate: b.bookingDate || getTodayIso(),
                                     eventDate: b.eventDate,
                                     eventTime: b.eventTime,
@@ -1433,6 +1493,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
                         {b.phone} · {b.location}
                       </div>
+                      {b.clientEmail && (
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 1, wordBreak: 'break-all' }}>
+                          {b.clientEmail}
+                        </div>
+                      )}
                     </div>
 
                     <div className="action-menu-wrap">
@@ -1466,6 +1531,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               setNewBk({
                                 clientName: b.clientName,
                                 phone: b.phone,
+                                clientEmail: b.clientEmail || '',
                                 bookingDate: b.bookingDate || getTodayIso(),
                                 eventDate: b.eventDate,
                                 eventTime: b.eventTime,
@@ -1575,15 +1641,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <Printer size={12} /> Inv
                           </button>
                           {(b.dpLunas || b.dpPosted) && (
-                            <button
-                              type="button"
-                              className="btn-gold btn-sm"
-                              title="Kirim PDF Invoice DP ke WhatsApp Klien"
-                              style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                              onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp')}
-                            >
-                              <Send size={11} /> WA
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                className="btn-gold btn-sm"
+                                title="Kirim PDF Invoice DP ke WhatsApp Klien"
+                                style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp')}
+                              >
+                                <Send size={11} /> WA
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-primary btn-sm"
+                                disabled={sendingEmailKey === `${b.id}-dp`}
+                                title="Kirim Otomatis PDF Invoice DP ke Email Klien"
+                                style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                onClick={() => handleSendInvoiceEmail(b, bookingCode, 'dp')}
+                              >
+                                <Mail size={11} /> {sendingEmailKey === `${b.id}-dp` ? '...' : 'Email'}
+                              </button>
+                            </>
                           )}
                         </div>
                       </div>
@@ -1661,15 +1739,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <Printer size={12} /> Inv
                           </button>
                           {(b.settlementLunas || b.settlementPosted) && (
-                            <button
-                              type="button"
-                              className="btn-gold btn-sm"
-                              title="Kirim PDF Invoice Pelunasan ke WhatsApp Klien"
-                              style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                              onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement')}
-                            >
-                              <Send size={11} /> WA
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                className="btn-gold btn-sm"
+                                title="Kirim PDF Invoice Pelunasan ke WhatsApp Klien"
+                                style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement')}
+                              >
+                                <Send size={11} /> WA
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-primary btn-sm"
+                                disabled={sendingEmailKey === `${b.id}-settlement`}
+                                title="Kirim Otomatis PDF Invoice Pelunasan ke Email Klien"
+                                style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                onClick={() => handleSendInvoiceEmail(b, bookingCode, 'settlement')}
+                              >
+                                <Mail size={11} /> {sendingEmailKey === `${b.id}-settlement` ? '...' : 'Email'}
+                              </button>
+                            </>
                           )}
                         </div>
                       </div>
@@ -3760,6 +3850,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onChange={(e) => setNewBk({ ...newBk, phone: e.target.value })}
                     />
                   </div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Email Klien (untuk kirim otomatis PDF Invoice)</label>
+                  <input
+                    type="email"
+                    className="form-input"
+                    placeholder="klien@email.com (opsional)"
+                    value={newBk.clientEmail}
+                    onChange={(e) => setNewBk({ ...newBk, clientEmail: e.target.value })}
+                  />
                 </div>
                 <div className="form-grid">
                   <div className="form-group">

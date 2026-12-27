@@ -55,8 +55,8 @@ export function generateInvoicePdfBlob(
   const isPaid = isDp
     ? Boolean(b.dpLunas || b.dpPosted)
     : Boolean(b.settlementLunas || b.settlementPosted);
-  const stageLabel = isDp ? '50% Deposit (DP)' : '50% Final Payment';
-  const stageShort = isDp ? '50% Deposit' : '50% Final Payment';
+  const stageLabel = isDp ? '50% Down Payment (DP)' : '50% Final Payment';
+  const stageShort = isDp ? '50% Down Payment' : '50% Final Payment';
   const invNo = `INV-${isDp ? 'DP' : 'LS'}-${bookingCode}`;
   const paymentDateEn = formatEnglishDate(isDp ? b.dpPaidDate : b.settlementPaidDate);
   const bookedDateEn = formatEnglishDate(b.bookingDate);
@@ -180,8 +180,8 @@ export function generateInvoicePdfBlob(
     doc.setTextColor(27, 77, 50);
     const dpText =
       b.dpLunas || b.dpPosted || b.dpPaidDate
-        ? `50% Deposit (${formatIDR(dpAmount)}) received · ${dpDateEn}`
-        : '50% Deposit not yet recorded.';
+        ? `50% Down Payment (${formatIDR(dpAmount)}) received · ${dpDateEn}`
+        : '50% Down Payment not yet recorded.';
     doc.text(dpText, left + 4, y + 5.5);
     y += 8.5;
   }
@@ -218,9 +218,9 @@ export function generateInvoicePdfBlob(
   y += 5;
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(51, 51, 51);
-  doc.text('• Slot is secured upon receipt of a 50% deposit.', left + 1, y);
+  doc.text('• Slot is secured upon receipt of a 50% down payment (DP).', left + 1, y);
   y += 5;
-  doc.text('• Cancellations result in forfeiture of the deposit (non-refundable).', left + 1, y);
+  doc.text('• Cancellations result in forfeiture of the down payment (non-refundable).', left + 1, y);
   y += 5;
   doc.text('• Final payment is due no later than H-1 at 17:00 WIB.', left + 1, y);
 
@@ -301,4 +301,59 @@ export async function sendInvoicePdfToWhatsApp(
     const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
     window.open(waUrl, '_blank', 'noopener,noreferrer');
   }
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const buffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+export async function sendInvoicePdfToEmail(
+  b: BookingItem,
+  bookingCode: string,
+  stage: 'dp' | 'settlement'
+): Promise<{ ok: boolean; error?: string; to?: string }> {
+  const to = (b.clientEmail || '').trim();
+  if (!to) {
+    return {
+      ok: false,
+      error: 'Email klien belum diisi. Silakan isi di menu Edit Booking terlebih dahulu.',
+    };
+  }
+
+  const { blob, filename, invNo, message } = generateInvoicePdfBlob(b, bookingCode, stage);
+  const pdfBase64 = await blobToBase64(blob);
+
+  const stageShort = stage === 'dp' ? '50% Down Payment' : '50% Final Payment';
+  const subject = `Invoice ${invNo} — ${stageShort} | Makeupartist.byagnayu`;
+
+  const resp = await fetch('/api/send-invoice-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      to,
+      subject,
+      text: message,
+      filename,
+      pdfBase64,
+    }),
+  });
+
+  const data = (await resp.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    to?: string;
+  };
+
+  if (!resp.ok || !data.ok) {
+    return { ok: false, error: data.error || 'Gagal mengirim email invoice.' };
+  }
+
+  return { ok: true, to: data.to || to };
 }

@@ -22,6 +22,7 @@ export interface BookingItem {
   id: string;
   clientName: string;
   phone: string;
+  clientEmail?: string;
   bookingDate?: string;
   createdAt?: number;
   bookingSeq?: number;
