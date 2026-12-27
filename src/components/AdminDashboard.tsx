@@ -18,6 +18,7 @@ import {
   Eye,
   User,
   Printer,
+  Paperclip,
 } from 'lucide-react';
 import {
   BRAND_TIERS,
@@ -209,14 +210,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const [newExp, setNewExp] = useState({
     date: '2026-12-24',
+    type: 'expense' as 'expense' | 'income',
     category: 'Restock Kosmetik' as ExpenseItem['category'],
     description: '',
     amount: 0,
+    receiptImage: '',
   });
 
   const [syncToInventory, setSyncToInventory] = useState(true);
   const [syncInvId, setSyncInvId] = useState('');
   const [syncInvQty, setSyncInvQty] = useState(1);
+  const [syncToBooking, setSyncToBooking] = useState(true);
+  const [syncBookingId, setSyncBookingId] = useState('');
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
 
   const [newBk, setNewBk] = useState({
     clientName: '',
@@ -276,6 +282,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             : 'DP Booking',
         description: `${b.clientName} — ${b.service}`,
         amount: b.dpPaid,
+        receiptImage: undefined as string | undefined,
         expenseRef: undefined as ExpenseItem | undefined,
       }));
 
@@ -283,10 +290,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       id: e.id,
       sourceId: e.id,
       date: e.date,
-      type: 'expense' as const,
+      type: (e.type || 'expense') as 'income' | 'expense',
       category: e.category,
       description: e.description,
       amount: e.amount,
+      receiptImage: e.receiptImage,
       expenseRef: e as ExpenseItem | undefined,
     }));
 
@@ -559,6 +567,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setSyncToInventory(true);
                   setSyncInvId(inventory[0]?.id || '');
                   setSyncInvQty(1);
+                  setSyncToBooking(true);
+                  setSyncBookingId(bookings[0]?.id || '');
+                  setNewExp({
+                    date: new Date().toISOString().slice(0, 10),
+                    type: 'expense',
+                    category: 'Restock Kosmetik',
+                    description: '',
+                    amount: 0,
+                    receiptImage: '',
+                  });
                   setExpModalOpen(true);
                 }}
               >
@@ -1437,7 +1455,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <td>
                           <span className="badge badge-neutral">{row.category}</span>
                         </td>
-                        <td>{row.description}</td>
+                        <td>
+                          {row.description}
+                          {row.receiptImage && (
+                            <button
+                              type="button"
+                              className="badge badge-gold"
+                              style={{ marginLeft: 8, cursor: 'pointer' }}
+                              onClick={() => setReceiptPreview(row.receiptImage!)}
+                            >
+                              <Paperclip size={11} /> Bukti
+                            </button>
+                          )}
+                        </td>
                         <td
                           style={{
                             textAlign: 'right',
@@ -1478,9 +1508,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       setEditingExpId(exp.id);
                                       setNewExp({
                                         date: exp.date,
+                                        type: exp.type || 'expense',
                                         category: exp.category,
                                         description: exp.description,
                                         amount: exp.amount,
+                                        receiptImage: exp.receiptImage || '',
                                       });
                                       setExpModalOpen(true);
                                     }}
@@ -1573,9 +1605,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   setEditingExpId(exp.id);
                                   setNewExp({
                                     date: exp.date,
+                                    type: exp.type || 'expense',
                                     category: exp.category,
                                     description: exp.description,
                                     amount: exp.amount,
+                                    receiptImage: exp.receiptImage || '',
                                   });
                                   setExpModalOpen(true);
                                 }}
@@ -2212,7 +2246,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   if (editingExpId) {
                     onUpdateExpense(editingExpId, newExp);
                     setEditingExpId(null);
+                  } else if (newExp.type === 'income' && syncToBooking && syncBookingId) {
+                    const target = bookings.find((b) => b.id === syncBookingId);
+                    if (target) {
+                      const nextDp = target.dpPaid + newExp.amount;
+                      const nextStatus: BookingItem['status'] =
+                        nextDp >= target.totalPrice ? 'Lunas' : 'DP Diterima';
+                      onUpdateBooking(syncBookingId, {
+                        dpPaid: nextDp,
+                        status: nextStatus,
+                      });
+                    }
+                    onAddExpense({
+                      date: newExp.date,
+                      type: 'income',
+                      category: 'Pemasukan Lainnya',
+                      description:
+                        newExp.description ||
+                        `Transfer klien ${target?.clientName || ''}`,
+                      amount: newExp.amount,
+                      receiptImage: newExp.receiptImage || undefined,
+                    });
                   } else if (
+                    newExp.type === 'expense' &&
                     syncToInventory &&
                     syncInvId &&
                     (newExp.category === 'Restock Kosmetik' ||
@@ -2231,11 +2287,59 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       note: newExp.description || 'Entri Jurnal Keuangan',
                     });
                   } else {
-                    onAddExpense(newExp);
+                    onAddExpense({
+                      date: newExp.date,
+                      type: newExp.type,
+                      category:
+                        newExp.type === 'income'
+                          ? 'Pemasukan Lainnya'
+                          : newExp.category,
+                      description: newExp.description,
+                      amount: newExp.amount,
+                      receiptImage: newExp.receiptImage || undefined,
+                    });
                   }
                   setExpModalOpen(false);
                 }}
               >
+                {!editingExpId && (
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: 8,
+                      marginBottom: 16,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className={`filter-btn ${newExp.type === 'expense' ? 'active' : ''}`}
+                      onClick={() =>
+                        setNewExp({
+                          ...newExp,
+                          type: 'expense',
+                          category: 'Restock Kosmetik',
+                        })
+                      }
+                    >
+                      − Pengeluaran
+                    </button>
+                    <button
+                      type="button"
+                      className={`filter-btn ${newExp.type === 'income' ? 'active' : ''}`}
+                      onClick={() =>
+                        setNewExp({
+                          ...newExp,
+                          type: 'income',
+                          category: 'Pemasukan Lainnya',
+                        })
+                      }
+                    >
+                      + Pemasukan
+                    </button>
+                  </div>
+                )}
+
                 <div className="form-grid">
                   <div className="form-group">
                     <label className="form-label">Tanggal</label>
@@ -2259,16 +2363,88 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         })
                       }
                     >
-                      <option value="Restock Kosmetik">Restock Kosmetik</option>
-                      <option value="Studio & Peralatan">Studio & Peralatan</option>
-                      <option value="Transport & Akomodasi">Transport & Akomodasi</option>
-                      <option value="Marketing">Marketing</option>
-                      <option value="Lainnya">Lainnya</option>
+                      {newExp.type === 'income' ? (
+                        <>
+                          <option value="Pemasukan Lainnya">Transfer Klien / Pemasukan</option>
+                          <option value="Lainnya">Lainnya</option>
+                        </>
+                      ) : (
+                        <>
+                          <option value="Restock Kosmetik">Restock Kosmetik</option>
+                          <option value="Studio & Peralatan">Studio & Peralatan</option>
+                          <option value="Transport & Akomodasi">Transport & Akomodasi</option>
+                          <option value="Marketing">Marketing</option>
+                          <option value="Lainnya">Lainnya</option>
+                        </>
+                      )}
                     </select>
                   </div>
                 </div>
 
+                {!editingExpId && newExp.type === 'income' && bookings.length > 0 && (
+                  <div
+                    style={{
+                      background: 'var(--bg-ivory)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 'var(--radius-sm)',
+                      padding: 12,
+                      marginBottom: 16,
+                    }}
+                  >
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        marginBottom: syncToBooking ? 10 : 0,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={syncToBooking}
+                        onChange={(e) => setSyncToBooking(e.target.checked)}
+                      />
+                      Sinkronkan transfer ke pembayaran Booking
+                    </label>
+                    {syncToBooking && (
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label className="form-label">Pilih Klien Booking</label>
+                        <select
+                          className="form-select"
+                          value={syncBookingId}
+                          onChange={(e) => {
+                            const id = e.target.value;
+                            setSyncBookingId(id);
+                            const found = bookings.find((b) => b.id === id);
+                            if (found) {
+                              const sisa = Math.max(0, found.totalPrice - found.dpPaid);
+                              setNewExp((prev) => ({
+                                ...prev,
+                                description:
+                                  prev.description ||
+                                  `Transfer ${found.clientName} — ${found.service}`,
+                                amount: sisa > 0 ? sisa : found.totalPrice,
+                              }));
+                            }
+                          }}
+                        >
+                          {bookings.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.clientName} — {b.service} (sisa{' '}
+                              {formatIDR(Math.max(0, b.totalPrice - b.dpPaid))})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {!editingExpId &&
+                  newExp.type === 'expense' &&
                   (newExp.category === 'Restock Kosmetik' ||
                     newExp.category === 'Studio & Peralatan') && (
                     <div
@@ -2374,10 +2550,89 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     onChange={(e) => setNewExp({ ...newExp, amount: Number(e.target.value) })}
                   />
                 </div>
+                <div className="form-group">
+                  <label className="form-label">Lampiran Bukti / Foto (Upload atau Kamera)</label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="form-input"
+                      style={{ padding: '8px 10px', fontSize: '0.8rem', flex: 1, minWidth: 180 }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          const img = new Image();
+                          img.onload = () => {
+                            const scale = Math.min(1, 1000 / img.width);
+                            const canvas = document.createElement('canvas');
+                            canvas.width = Math.round(img.width * scale);
+                            canvas.height = Math.round(img.height * scale);
+                            const ctx = canvas.getContext('2d');
+                            if (ctx) {
+                              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                              setNewExp((prev) => ({
+                                ...prev,
+                                receiptImage: canvas.toDataURL('image/jpeg', 0.72),
+                              }));
+                            }
+                          };
+                          img.src = reader.result as string;
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                    {newExp.receiptImage && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <img
+                          src={newExp.receiptImage}
+                          alt="Bukti transaksi"
+                          style={{
+                            width: 44,
+                            height: 44,
+                            objectFit: 'cover',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-subtle)',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="badge badge-danger"
+                          onClick={() => setNewExp((prev) => ({ ...prev, receiptImage: '' }))}
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
                 <button type="submit" className="btn-primary" style={{ width: '100%' }}>
-                  Simpan Pengeluaran
+                  {editingExpId ? 'Simpan Perubahan Jurnal' : 'Simpan Entri Jurnal'}
                 </button>
               </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Receipt / Bukti Preview */}
+      {receiptPreview && (
+        <div className="modal-backdrop" onClick={() => setReceiptPreview(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460 }}>
+            <div className="modal-header">
+              <h3 className="modal-title">Lampiran Bukti</h3>
+              <button type="button" onClick={() => setReceiptPreview(null)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ textAlign: 'center' }}>
+              <img
+                src={receiptPreview}
+                alt="Lampiran bukti transaksi"
+                style={{ width: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 'var(--radius-sm)' }}
+              />
             </div>
           </div>
         </div>

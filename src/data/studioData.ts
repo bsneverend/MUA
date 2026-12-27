@@ -14,6 +14,7 @@ export interface ServicePackage {
   price: number;
   duration: string;
   featured?: boolean;
+  sampleImage?: string;
   features: string[];
 }
 
@@ -139,9 +140,17 @@ export interface InventoryItem {
 export interface ExpenseItem {
   id: string;
   date: string;
-  category: 'Restock Kosmetik' | 'Transport & Akomodasi' | 'Studio & Peralatan' | 'Marketing' | 'Lainnya';
+  type?: 'expense' | 'income';
+  category:
+    | 'Restock Kosmetik'
+    | 'Transport & Akomodasi'
+    | 'Studio & Peralatan'
+    | 'Marketing'
+    | 'Pemasukan Lainnya'
+    | 'Lainnya';
   description: string;
   amount: number;
+  receiptImage?: string;
 }
 
 export const formatIDR = (value: number): string =>
@@ -194,6 +203,7 @@ export const SERVICE_PACKAGES: ServicePackage[] = [
     price: 7500000,
     duration: '3.5 – 4 Jam · Akad & Resepsi',
     featured: true,
+    sampleImage: '/images/look-kebaya.jpg',
     features: [
       'Skin prep luxury (hydrating mask & lymphatic massage)',
       'Full complexion waterproof tahan hingga 14 jam',
@@ -208,6 +218,7 @@ export const SERVICE_PACKAGES: ServicePackage[] = [
     tag: 'Soft Glam',
     price: 2500000,
     duration: '2 – 2.5 Jam',
+    sampleImage: '/images/look-soft-glam.jpg',
     features: [
       'Skin prep menyesuaikan jenis kulit & pencahayaan kamera',
       'Pilihan look: Korean Dewy, Soft Glam, atau Classic Bold',
@@ -222,6 +233,7 @@ export const SERVICE_PACKAGES: ServicePackage[] = [
     tag: 'Fresh & Tahan Lama',
     price: 1200000,
     duration: '1.5 Jam',
+    sampleImage: '/images/look-graduation.jpg',
     features: [
       'Complexion ringan & foto-friendly (zero flashback)',
       'Bentuk alis presisi natural & blush merona sehat',

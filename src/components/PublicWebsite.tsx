@@ -262,6 +262,20 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 key={pkg.id}
                 className={`package-card ${pkg.featured ? 'featured' : ''}`}
               >
+                {pkg.sampleImage && (
+                  <img
+                    src={pkg.sampleImage}
+                    alt={pkg.name}
+                    style={{
+                      width: '100%',
+                      height: 220,
+                      objectFit: 'cover',
+                      borderRadius: 'var(--radius-sm)',
+                      marginBottom: 18,
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  />
+                )}
                 <div className="package-tag">{pkg.tag}</div>
                 <h3 className="package-name">{pkg.name}</h3>
                 <div className="package-price">{formatIDR(pkg.price)}</div>

@@ -178,6 +178,11 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
       .map(
         (pkg) => `
         <div class="card ${pkg.featured ? 'featured' : ''}">
+          ${
+            pkg.sampleImage
+              ? `<img src="${pkg.sampleImage}" alt="${pkg.name}" style="width:100%;height:170px;object-fit:cover;border-radius:8px;margin-bottom:12px;border:1px solid #e6ddd0;" />`
+              : ''
+          }
           <div class="tag">${pkg.tag}</div>
           <h2>${pkg.name}</h2>
           <div class="price">${formatIDR(pkg.price)}</div>
@@ -717,6 +722,19 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                     />
                   </div>
                 </div>
+
+                <ImageUploadField
+                  label="Foto Contoh Portofolio Paket (Tampil di Web & PDF)"
+                  value={pkg.sampleImage || '/images/look-kebaya.jpg'}
+                  onChange={(url) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      packages: prev.packages.map((p, i) =>
+                        i === idx ? { ...p, sampleImage: url } : p
+                      ),
+                    }))
+                  }
+                />
 
                 {/* Isi Layanan (Features) */}
                 <div className="form-group" style={{ marginBottom: 0 }}>
