@@ -121,7 +121,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [bookingSearch, setBookingSearch] = useState('');
   const [bookingSort, setBookingSort] = useState<'date-asc' | 'date-desc' | 'name' | 'price-desc' | 'status'>('date-asc');
-  const [bookingSubTab, setBookingSubTab] = useState<'list' | 'payment'>('list');
+  const [paymentItem, setPaymentItem] = useState<BookingItem | null>(null);
   const [invSearch, setInvSearch] = useState('');
   const [onlyRestock, setOnlyRestock] = useState(false);
 
@@ -628,129 +628,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             TAB: BOOKINGS
            ===================================================== */}
         {activeTab === 'bookings' && (
-          <>
-            <div
-              className="panel"
-              style={{
-                padding: '12px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                flexWrap: 'wrap',
-              }}
-            >
-              <div className="portfolio-filters">
-                <button
-                  type="button"
-                  className={`filter-btn ${bookingSubTab === 'list' ? 'active' : ''}`}
-                  onClick={() => setBookingSubTab('list')}
-                >
-                  Daftar Booking ({filteredBookings.length})
-                </button>
-                <button
-                  type="button"
-                  className={`filter-btn ${bookingSubTab === 'payment' ? 'active' : ''}`}
-                  onClick={() => setBookingSubTab('payment')}
-                >
-                  Payment ({bookings.length})
-                </button>
-              </div>
-            </div>
-
-            {bookingSubTab === 'payment' && (
-              <div className="panel">
-                <div className="panel-header">
-                  <h2 className="panel-title">Payment &amp; Posting to Accounting</h2>
-                </div>
-                <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  {filteredBookings.map((b) => {
-                    const dpAmount = Math.round(b.totalPrice * 0.5);
-                    const settlementAmount = b.totalPrice - dpAmount;
-                    return (
-                      <div
-                        key={b.id}
-                        style={{
-                          border: '1px solid var(--border-subtle)',
-                          borderRadius: 'var(--radius-md)',
-                          padding: 16,
-                          background: 'var(--bg-ivory)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 12,
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
-                          <div>
-                            <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>
-                              {b.clientName}
-                            </div>
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                              {b.service} · {b.eventDate}
-                            </div>
-                          </div>
-                          <strong style={{ fontSize: '0.94rem', color: 'var(--accent-gold-dark)' }}>
-                            Total: {formatIDR(b.totalPrice)}
-                          </strong>
-                        </div>
-
-                        <div
-                          className="alert-item"
-                          style={{ background: 'var(--bg-surface)', flexWrap: 'wrap', gap: 10 }}
-                        >
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
-                              DP 50%
-                            </div>
-                            <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>
-                              {formatIDR(dpAmount)}
-                            </div>
-                          </div>
-                          <span className={`badge ${b.dpPosted ? 'badge-ok' : 'badge-warn'}`}>
-                            {b.dpPosted ? 'Sudah' : 'Belum'}
-                          </span>
-                          <button
-                            type="button"
-                            className={b.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                            disabled={b.dpPosted}
-                            onClick={() => onPostPayment(b.id, 'dp')}
-                          >
-                            {b.dpPosted ? 'Posted ✓' : 'Posting to Accounting'}
-                          </button>
-                        </div>
-
-                        <div
-                          className="alert-item"
-                          style={{ background: 'var(--bg-surface)', flexWrap: 'wrap', gap: 10 }}
-                        >
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
-                              Pelunasan 50%
-                            </div>
-                            <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>
-                              {formatIDR(settlementAmount)}
-                            </div>
-                          </div>
-                          <span className={`badge ${b.settlementPosted ? 'badge-ok' : 'badge-warn'}`}>
-                            {b.settlementPosted ? 'Sudah' : 'Belum'}
-                          </span>
-                          <button
-                            type="button"
-                            className={b.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                            disabled={b.settlementPosted}
-                            onClick={() => onPostPayment(b.id, 'settlement')}
-                          >
-                            {b.settlementPosted ? 'Posted ✓' : 'Posting to Accounting'}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-          {bookingSubTab === 'list' && (
           <div className="panel">
             <div className="panel-header">
               <h2 className="panel-title">Daftar Booking ({filteredBookings.length})</h2>
@@ -793,10 +670,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <thead>
                   <tr>
                     <th>ID / Tanggal</th>
-                    <th>Klien & Kontak</th>
-                    <th>Paket & Catatan Look</th>
+                    <th>Klien &amp; Kontak</th>
+                    <th>Paket &amp; Catatan Look</th>
                     <th>Total / DP</th>
-                    <th>Status Pembayaran</th>
+                    <th>Status</th>
                     <th>Pengingat H-1</th>
                     <th style={{ width: 64, textAlign: 'right' }}>Aksi</th>
                   </tr>
@@ -870,6 +747,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </button>
                           {openMenuId === b.id && (
                             <div className="action-popover">
+                              <button
+                                type="button"
+                                className="action-popover-item"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  setPaymentItem(b);
+                                }}
+                              >
+                                <Wallet size={14} /> Payment (DP &amp; Pelunasan)
+                              </button>
                               <a
                                 href={buildGoogleCalendarUrl(b)}
                                 target="_blank"
@@ -930,7 +817,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Mobile / iPhone Booking Cards (Zero Horizontal Scroll) */}
             <div className="mobile-bk-list">
-              {filteredBookings.map((b) => (
+              {filteredBookings.map((b) => {
+                const dpAmount = Math.round(b.totalPrice * 0.5);
+                const settlementAmount = b.totalPrice - dpAmount;
+                return (
                 <div key={b.id} className="bk-card">
                   <div className="bk-card-top">
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -958,6 +848,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                       {openMenuId === b.id && (
                         <div className="action-popover">
+                          <a
+                            href={buildGoogleCalendarUrl(b)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="action-popover-item"
+                            onClick={() => setOpenMenuId(null)}
+                          >
+                            <Calendar size={14} /> Tambah ke Google Calendar
+                          </a>
                           <button
                             type="button"
                             className="action-popover-item"
@@ -1018,6 +917,49 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
+                  <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: '0.78rem' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <span style={{ color: 'var(--text-muted)', marginRight: 6 }}>DP 50%:</span>
+                        <strong>{formatIDR(dpAmount)}</strong>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        <span className={`badge ${b.dpPosted ? 'badge-ok' : 'badge-warn'}`}>
+                          {b.dpPosted ? 'Sudah' : 'Belum'}
+                        </span>
+                        <button
+                          type="button"
+                          className={b.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                          style={{ padding: '4px 9px', fontSize: '0.72rem' }}
+                          disabled={b.dpPosted}
+                          onClick={() => onPostPayment(b.id, 'dp')}
+                        >
+                          {b.dpPosted ? 'Posted ✓' : 'Posting'}
+                        </button>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: '0.78rem' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <span style={{ color: 'var(--text-muted)', marginRight: 6 }}>Pelunasan 50%:</span>
+                        <strong>{formatIDR(settlementAmount)}</strong>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        <span className={`badge ${b.settlementPosted ? 'badge-ok' : 'badge-warn'}`}>
+                          {b.settlementPosted ? 'Sudah' : 'Belum'}
+                        </span>
+                        <button
+                          type="button"
+                          className={b.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                          style={{ padding: '4px 9px', fontSize: '0.72rem' }}
+                          disabled={b.settlementPosted}
+                          onClick={() => onPostPayment(b.id, 'settlement')}
+                        >
+                          {b.settlementPosted ? 'Posted ✓' : 'Posting'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="bk-card-controls">
                     <select
                       className="form-select"
@@ -1040,43 +982,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
-          )}
-
-          {bookingSubTab === 'list' && (
-            <div className="panel">
-              <div className="panel-header">
-                <h2 className="panel-title">Pengingat H-1</h2>
-              </div>
-              <div className="panel-body">
-                <div className="alert-list">
-                  {filteredBookings.map((b) => (
-                    <div key={b.id} className="alert-item" style={{ flexWrap: 'wrap', gap: 8 }}>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>
-                          {b.clientName}
-                        </div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          {b.eventDate} · {b.eventTime} WIB · {b.phone}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className={`badge ${b.reminderSent ? 'badge-ok' : 'badge-neutral'}`}
-                        style={{ padding: '7px 12px' }}
-                        onClick={() => onToggleReminder(b.id)}
-                      >
-                        {b.reminderSent ? 'H-1 Terkirim' : 'Tandai Terkirim'}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-          </>
         )}
 
         {/* =====================================================
@@ -2921,6 +2830,88 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         </div>
       )}
+
+      {/* Modal: Per-Booking Payment (DP 50% & Pelunasan 50%) */}
+      {paymentItem && (() => {
+        const dpAmount = Math.round(paymentItem.totalPrice * 0.5);
+        const settlementAmount = paymentItem.totalPrice - dpAmount;
+        return (
+          <div className="modal-overlay" onClick={() => setPaymentItem(null)}>
+            <div className="modal-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header">
+                <h3>Payment — {paymentItem.clientName}</h3>
+                <button
+                  type="button"
+                  className="modal-close"
+                  onClick={() => setPaymentItem(null)}
+                  aria-label="Tutup modal payment"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                  {paymentItem.service} · {paymentItem.eventDate} · Total:{' '}
+                  <strong style={{ color: 'var(--accent-gold-dark)' }}>
+                    {formatIDR(paymentItem.totalPrice)}
+                  </strong>
+                </div>
+
+                <div className="alert-item" style={{ background: 'var(--bg-ivory)', flexWrap: 'wrap', gap: 10 }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
+                      DP 50%
+                    </div>
+                    <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>
+                      {formatIDR(dpAmount)}
+                    </div>
+                  </div>
+                  <span className={`badge ${paymentItem.dpPosted ? 'badge-ok' : 'badge-warn'}`}>
+                    {paymentItem.dpPosted ? 'Sudah' : 'Belum'}
+                  </span>
+                  <button
+                    type="button"
+                    className={paymentItem.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                    disabled={paymentItem.dpPosted}
+                    onClick={() => {
+                      onPostPayment(paymentItem.id, 'dp');
+                      setPaymentItem({ ...paymentItem, dpPosted: true, dpPaid: Math.max(paymentItem.dpPaid, dpAmount) });
+                    }}
+                  >
+                    {paymentItem.dpPosted ? 'Posted ✓' : 'Posting to Accounting'}
+                  </button>
+                </div>
+
+                <div className="alert-item" style={{ background: 'var(--bg-ivory)', flexWrap: 'wrap', gap: 10 }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
+                      Pelunasan 50%
+                    </div>
+                    <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>
+                      {formatIDR(settlementAmount)}
+                    </div>
+                  </div>
+                  <span className={`badge ${paymentItem.settlementPosted ? 'badge-ok' : 'badge-warn'}`}>
+                    {paymentItem.settlementPosted ? 'Sudah' : 'Belum'}
+                  </span>
+                  <button
+                    type="button"
+                    className={paymentItem.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
+                    disabled={paymentItem.settlementPosted}
+                    onClick={() => {
+                      onPostPayment(paymentItem.id, 'settlement');
+                      setPaymentItem({ ...paymentItem, settlementPosted: true, dpPaid: paymentItem.totalPrice });
+                    }}
+                  >
+                    {paymentItem.settlementPosted ? 'Posted ✓' : 'Posting to Accounting'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Fixed Mobile PWA Bottom Icon Navigation */}
       <nav className="mobile-bottom-nav" aria-label="Navigasi bawah mobile">
         <button
