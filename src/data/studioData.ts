@@ -347,7 +347,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   footerAddress: 'Jl. Kemang Raya No. 28, Jakarta Selatan',
   footerHours: 'By Appointment Only · 05.00 – 21.00 WIB',
   footerInstagram: '@makeupartist.byagnayu',
-  footerEmail: 'hello@makeupartistbyagnayu.id',
+  footerEmail: 'makeupartistbyagungayu@gmail.com',
   footerCopyright: '© 2026 Makeupartist.byagnayu. Seluruh hak cipta dilindungi.',
   portfolio: PORTFOLIO_LOOKS,
   packages: SERVICE_PACKAGES,
