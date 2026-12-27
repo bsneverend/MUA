@@ -482,11 +482,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     ${
       !isDp
         ? `<div class="dp-sync-box">
-      <div class="label">Catatan Pembayaran DP 50%</div>
+      <div class="label">Riwayat DP</div>
       ${
         b.dpPosted || b.dpPaidDate
-          ? `Klien telah melakukan pembayaran <strong>DP 50%</strong> sebesar <strong>${formatIDR(dpAmount)}</strong> pada tanggal <strong>${formatIndonesianDate(b.dpPaidDate)}</strong>${b.dpPaidTime ? ` pukul <strong>${b.dpPaidTime.replace(':', '.')} WIB</strong>` : ''}.`
-          : 'Pembayaran DP 50% belum tercatat pada sistem.'
+          ? `DP 50% (<strong>${formatIDR(dpAmount)}</strong>) diterima · <strong>${formatIndonesianDate(b.dpPaidDate)}</strong>${b.dpPaidTime ? ` · <strong>${b.dpPaidTime.replace(':', '.')} WIB</strong>` : ''}`
+          : 'DP 50% belum tercatat.'
       }
     </div>`
         : ''
@@ -500,11 +500,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     </div>
 
     <div class="note-box">
-      <div class="label">Note / Syarat &amp; Ketentuan</div>
+      <div class="label">Ketentuan</div>
       <ul>
-        <li>Untuk mengamankan (book) slot wajib melakukan pembayaran <strong>DP 50%</strong> terlebih dahulu.</li>
-        <li>Jika terjadi pembatalan (<strong>cancel</strong>), <strong>DP hangus / tidak dapat di-refund</strong>.</li>
-        <li><strong>Pelunasan wajib dilakukan H-1 sebelum acara maksimal pukul 17.00 WIB.</strong></li>
+        <li>Slot dikunci setelah <strong>DP 50%</strong> diterima.</li>
+        <li>Pembatalan mengakibatkan <strong>DP hangus</strong> (non-refundable).</li>
+        <li>Pelunasan paling lambat <strong>H-1 pukul 17.00 WIB</strong>.</li>
       </ul>
     </div>
 
