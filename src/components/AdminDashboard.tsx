@@ -34,6 +34,7 @@ import {
   type RestockEntry,
 } from '../data/studioData';
 import { CmsEditor } from './CmsEditor';
+import { StudioCalendar } from './StudioCalendar';
 
 interface AdminDashboardProps {
   bookings: BookingItem[];
@@ -572,6 +573,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="kpi-hint">Est. biaya {formatIDR(estRestockCost)}</div>
               </div>
             </div>
+
+            <StudioCalendar
+              bookings={bookings}
+              buildGoogleCalendarUrl={buildGoogleCalendarUrl}
+            />
 
             <div className="overview-grid">
               <div className="panel">
