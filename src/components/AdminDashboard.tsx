@@ -28,11 +28,13 @@ import {
   sendInvoicePdfToWhatsApp,
 } from '../utils/invoicePdf';
 import {
+  DEFAULT_ADMIN_LABELS,
   BRAND_TIERS,
   PRODUCT_TYPES,
   WORLD_COUNTRIES,
   MONTHLY_STATS,
   formatIDR,
+  type AdminLabels,
   type BookingItem,
   type InventoryItem,
   type ExpenseItem,
@@ -133,6 +135,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onDeleteExpense,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [labelModalOpen, setLabelModalOpen] = useState(false);
+  const [labelEditTab, setLabelEditTab] = useState<AdminTab>('overview');
+  const [draftLabels, setDraftLabels] = useState<AdminLabels>(DEFAULT_ADMIN_LABELS);
+
+  const labels = useMemo<AdminLabels>(() => {
+    const custom = siteContent.adminLabels;
+    return {
+      overview: { ...DEFAULT_ADMIN_LABELS.overview, ...(custom?.overview || {}) },
+      bookings: { ...DEFAULT_ADMIN_LABELS.bookings, ...(custom?.bookings || {}) },
+      inventory: { ...DEFAULT_ADMIN_LABELS.inventory, ...(custom?.inventory || {}) },
+      finance: { ...DEFAULT_ADMIN_LABELS.finance, ...(custom?.finance || {}) },
+      cms: { ...DEFAULT_ADMIN_LABELS.cms, ...(custom?.cms || {}) },
+      profile: { ...DEFAULT_ADMIN_LABELS.profile, ...(custom?.profile || {}) },
+    };
+  }, [siteContent.adminLabels]);
+
+  const openEditLabelsModal = (tab: AdminTab) => {
+    setLabelEditTab(tab);
+    setDraftLabels(labels);
+    setLabelModalOpen(true);
+  };
   const [bookingSearch, setBookingSearch] = useState('');
   const [bookingSort, setBookingSort] = useState<'date-asc' | 'date-desc' | 'book-asc' | 'book-desc' | 'name' | 'price-desc' | 'status'>('date-asc');
   const [paymentItem, setPaymentItem] = useState<BookingItem | null>(null);
@@ -807,7 +830,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <span className="sidebar-link-left">
               <LayoutDashboard size={17} />
-              Ringkasan
+              {labels.overview.navLabel}
             </span>
           </button>
 
@@ -818,7 +841,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <span className="sidebar-link-left">
               <Calendar size={17} />
-              Jadwal & Klien
+              {labels.bookings.navLabel}
             </span>
           </button>
 
@@ -829,7 +852,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <span className="sidebar-link-left">
               <Package size={17} />
-              Inventory & Kit
+              {labels.inventory.navLabel}
             </span>
             {restockItems.length > 0 && (
               <span className="sidebar-count">{restockItems.length}</span>
@@ -843,7 +866,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <span className="sidebar-link-left">
               <Wallet size={17} />
-              Keuangan
+              {labels.finance.navLabel}
             </span>
           </button>
 
@@ -854,7 +877,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <span className="sidebar-link-left">
               <FileEdit size={17} />
-              Edit
+              {labels.cms.navLabel}
             </span>
           </button>
 
@@ -865,7 +888,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <span className="sidebar-link-left">
               <User size={17} />
-              Profile
+              {labels.profile.navLabel}
             </span>
           </button>
         </nav>
@@ -906,30 +929,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* Topbar */}
         <div className="admin-topbar">
           <div>
-            <h1 className="admin-page-title">
-              {activeTab === 'overview' && 'Ringkasan Studio'}
-              {activeTab === 'bookings' && 'Jadwal Booking & Klien'}
-              {activeTab === 'inventory' && 'Inventory Alat & Produk'}
-              {activeTab === 'finance' && 'Laporan Keuangan'}
-              {activeTab === 'cms' && 'Content Management'}
-              {activeTab === 'profile' && 'Profile Akun'}
-            </h1>
-            <p className="admin-page-sub">
-              {activeTab === 'overview' &&
-                'Pantau performa bisnis, jadwal H-1, dan status restock kit luxury Anda.'}
-              {activeTab === 'bookings' &&
-                'Kelola reservasi, status DP/pelunasan, pengingat H-1, dan catatan makeup klien.'}
-              {activeTab === 'inventory' &&
-                'Kontrol stok produk pro-kit, harga satuan, nilai aset, dan pengingat restock otomatis.'}
-              {activeTab === 'finance' &&
-                'Rekap pemasukan booking, pengeluaran restock, dan laba bersih bulanan.'}
-              {activeTab === 'cms' &&
-                'Ubah foto, header, hero, narasi, paket harga, dan footer website secara langsung.'}
-              {activeTab === 'profile' &&
-                'Informasi akun admin yang sedang masuk dan pengaturan sesi.'}
-            </p>
+            <h1 className="admin-page-title">{labels[activeTab].pageTitle}</h1>
+            <p className="admin-page-sub">{labels[activeTab].pageSubtitle}</p>
           </div>
           <div className="toolbar">
+            <button
+              type="button"
+              className="btn-outline btn-sm"
+              title={`Edit nama & narasi menu ${labels[activeTab].navLabel}`}
+              onClick={() => openEditLabelsModal(activeTab)}
+            >
+              <Pencil size={14} />
+              Edit Tampilan
+            </button>
             {activeTab === 'finance' && (
               <button
                 type="button"
@@ -4055,6 +4067,154 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         );
       })()}
 
+      {/* Modal: Edit Tampilan Menu (Ringkasan s/d Profile) */}
+      {labelModalOpen && (
+        <div className="modal-backdrop" onClick={() => setLabelModalOpen(false)}>
+          <div className="modal-card" style={{ maxWidth: 540 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">Edit Tampilan &amp; Kata Menu</h3>
+              <button
+                type="button"
+                onClick={() => setLabelModalOpen(false)}
+                aria-label="Tutup edit tampilan"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                  marginBottom: 16,
+                }}
+              >
+                {(
+                  [
+                    ['overview', 'Ringkasan'],
+                    ['bookings', 'Booking'],
+                    ['inventory', 'Inventory'],
+                    ['finance', 'Keuangan'],
+                    ['cms', 'Edit'],
+                    ['profile', 'Profile'],
+                  ] as const
+                ).map(([tabKey, fallbackTitle]) => (
+                  <button
+                    key={tabKey}
+                    type="button"
+                    className={`filter-btn ${labelEditTab === tabKey ? 'active' : ''}`}
+                    style={{ padding: '5px 10px', fontSize: '0.74rem' }}
+                    onClick={() => setLabelEditTab(tabKey)}
+                  >
+                    {draftLabels[tabKey].mobileLabel || fallbackTitle}
+                  </button>
+                ))}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onSaveSiteContent({
+                    ...siteContent,
+                    adminLabels: draftLabels,
+                  });
+                  setLabelModalOpen(false);
+                }}
+              >
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Nama Menu (Sidebar Desktop)</label>
+                    <input
+                      className="form-input"
+                      required
+                      value={draftLabels[labelEditTab].navLabel}
+                      onChange={(e) =>
+                        setDraftLabels({
+                          ...draftLabels,
+                          [labelEditTab]: {
+                            ...draftLabels[labelEditTab],
+                            navLabel: e.target.value,
+                          },
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Nama Tab (Menu Bawah HP)</label>
+                    <input
+                      className="form-input"
+                      required
+                      value={draftLabels[labelEditTab].mobileLabel}
+                      onChange={(e) =>
+                        setDraftLabels({
+                          ...draftLabels,
+                          [labelEditTab]: {
+                            ...draftLabels[labelEditTab],
+                            mobileLabel: e.target.value,
+                          },
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Judul Halaman</label>
+                  <input
+                    className="form-input"
+                    required
+                    value={draftLabels[labelEditTab].pageTitle}
+                    onChange={(e) =>
+                      setDraftLabels({
+                        ...draftLabels,
+                        [labelEditTab]: {
+                          ...draftLabels[labelEditTab],
+                          pageTitle: e.target.value,
+                        },
+                      })
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Subjudul / Deskripsi Halaman</label>
+                  <textarea
+                    className="form-textarea"
+                    rows={2}
+                    value={draftLabels[labelEditTab].pageSubtitle}
+                    onChange={(e) =>
+                      setDraftLabels({
+                        ...draftLabels,
+                        [labelEditTab]: {
+                          ...draftLabels[labelEditTab],
+                          pageSubtitle: e.target.value,
+                        },
+                      })
+                    }
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn-outline btn-sm"
+                    onClick={() =>
+                      setDraftLabels({
+                        ...draftLabels,
+                        [labelEditTab]: DEFAULT_ADMIN_LABELS[labelEditTab],
+                      })
+                    }
+                  >
+                    Reset Menu Ini
+                  </button>
+                  <button type="submit" className="btn-primary btn-sm">
+                    Simpan Tampilan
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Fixed Mobile PWA Bottom Icon Navigation */}
       <nav className="mobile-bottom-nav" aria-label="Navigasi bawah mobile">
         <button
@@ -4063,7 +4223,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           onClick={() => setActiveTab('overview')}
         >
           <LayoutDashboard size={19} />
-          <span>Ringkasan</span>
+          <span>{labels.overview.mobileLabel}</span>
         </button>
         <button
           type="button"
@@ -4071,7 +4231,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           onClick={() => setActiveTab('bookings')}
         >
           <Calendar size={19} />
-          <span>Booking</span>
+          <span>{labels.bookings.mobileLabel}</span>
         </button>
         <button
           type="button"
@@ -4082,7 +4242,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {restockItems.length > 0 && (
             <span className="mobile-tab-badge">{restockItems.length}</span>
           )}
-          <span>Inventory</span>
+          <span>{labels.inventory.mobileLabel}</span>
         </button>
         <button
           type="button"
@@ -4090,7 +4250,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           onClick={() => setActiveTab('finance')}
         >
           <Wallet size={19} />
-          <span>Keuangan</span>
+          <span>{labels.finance.mobileLabel}</span>
         </button>
         <button
           type="button"
@@ -4098,7 +4258,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           onClick={() => setActiveTab('cms')}
         >
           <FileEdit size={18} />
-          <span>Edit</span>
+          <span>{labels.cms.mobileLabel}</span>
         </button>
         <button
           type="button"
@@ -4106,7 +4266,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           onClick={() => setActiveTab('profile')}
         >
           <User size={18} />
-          <span>Profile</span>
+          <span>{labels.profile.mobileLabel}</span>
         </button>
       </nav>
     </div>

@@ -263,6 +263,61 @@ export interface TestimonialItem {
   event: string;
 }
 
+export interface AdminSectionLabel {
+  navLabel: string;
+  mobileLabel: string;
+  pageTitle: string;
+  pageSubtitle: string;
+}
+
+export interface AdminLabels {
+  overview: AdminSectionLabel;
+  bookings: AdminSectionLabel;
+  inventory: AdminSectionLabel;
+  finance: AdminSectionLabel;
+  cms: AdminSectionLabel;
+  profile: AdminSectionLabel;
+}
+
+export const DEFAULT_ADMIN_LABELS: AdminLabels = {
+  overview: {
+    navLabel: 'Ringkasan',
+    mobileLabel: 'Ringkasan',
+    pageTitle: 'Ringkasan Studio',
+    pageSubtitle: 'Pantau performa bisnis, jadwal H-1, dan status restock kit luxury Anda.',
+  },
+  bookings: {
+    navLabel: 'Jadwal & Klien',
+    mobileLabel: 'Booking',
+    pageTitle: 'Jadwal Booking & Klien',
+    pageSubtitle: 'Kelola reservasi, status DP/pelunasan, pengingat H-1, dan catatan makeup klien.',
+  },
+  inventory: {
+    navLabel: 'Inventory & Kit',
+    mobileLabel: 'Inventory',
+    pageTitle: 'Inventory Alat & Produk',
+    pageSubtitle: 'Kontrol stok produk pro-kit, harga satuan, nilai aset, dan pengingat restock otomatis.',
+  },
+  finance: {
+    navLabel: 'Keuangan',
+    mobileLabel: 'Keuangan',
+    pageTitle: 'Laporan Keuangan',
+    pageSubtitle: 'Rekap pemasukan booking, pengeluaran restock, dan laba bersih bulanan.',
+  },
+  cms: {
+    navLabel: 'Edit',
+    mobileLabel: 'Edit',
+    pageTitle: 'Content Management',
+    pageSubtitle: 'Ubah foto, header, hero, narasi, paket harga, dan footer website secara langsung.',
+  },
+  profile: {
+    navLabel: 'Profile',
+    mobileLabel: 'Profile',
+    pageTitle: 'Profile Akun',
+    pageSubtitle: 'Informasi akun admin yang sedang masuk dan pengaturan sesi.',
+  },
+};
+
 export interface SiteContent {
   brandName: string;
   brandSub: string;
@@ -293,6 +348,7 @@ export interface SiteContent {
   portfolio: PortfolioLook[];
   packages: ServicePackage[];
   testimonials: TestimonialItem[];
+  adminLabels?: AdminLabels;
 }
 
 export const TESTIMONIALS: TestimonialItem[] = [
