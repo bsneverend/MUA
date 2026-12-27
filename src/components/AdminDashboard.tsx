@@ -666,14 +666,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
             <div className="desktop-only-table">
-              <table className="data-table" style={{ width: '100%', tableLayout: 'fixed' }}>
+              <table className="data-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
-                    <th style={{ width: '21%' }}>Klien &amp; Jadwal</th>
-                    <th style={{ width: '19%' }}>Paket &amp; Look</th>
-                    <th style={{ width: '36%' }}>Payment (DP &amp; Pelunasan)</th>
-                    <th style={{ width: '18%' }}>Status &amp; H-1</th>
-                    <th style={{ width: '6%', textAlign: 'right' }}>Aksi</th>
+                    <th style={{ width: '19%', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>Klien &amp; Jadwal</th>
+                    <th style={{ width: '16%', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>Paket &amp; Look</th>
+                    <th style={{ width: '41%', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>Payment</th>
+                    <th style={{ width: '16%', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>Status &amp; H-1</th>
+                    <th style={{ width: '8%', textAlign: 'center', padding: '12px 8px' }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -682,44 +682,66 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     const settlementAmount = b.totalPrice - dpAmount;
                     return (
                     <tr key={b.id}>
-                      <td style={{ wordBreak: 'break-word' }}>
-                        <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{b.clientName}</div>
-                        <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                      <td style={{ wordBreak: 'break-word', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>
+                        <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>{b.clientName}</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>
                           {b.eventDate} · {b.eventTime} WIB
                         </div>
-                        <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                           {b.phone}
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)' }}>
                           {b.location}
                         </div>
                       </td>
-                      <td style={{ wordBreak: 'break-word' }}>
-                        <div style={{ fontWeight: 500, fontSize: '0.82rem' }}>{b.service}</div>
+                      <td style={{ wordBreak: 'break-word', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>
+                        <div style={{ fontWeight: 500, fontSize: '0.81rem' }}>{b.service}</div>
                         {b.lookNotes && (
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                          <div style={{ fontSize: '0.71rem', color: 'var(--text-secondary)', marginTop: 2 }}>
                             {b.lookNotes}
                           </div>
                         )}
                       </td>
-                      <td>
-                        <div style={{ fontWeight: 600, fontSize: '0.84rem', marginBottom: 6 }}>
+                      <td style={{ borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>
+                        <div style={{ fontWeight: 600, fontSize: '0.82rem', marginBottom: 6 }}>
                           Total: {formatIDR(b.totalPrice)}
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', fontSize: '0.74rem' }}>
-                            <span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'nowrap', fontSize: '0.72rem' }}>
+                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               <span style={{ color: 'var(--text-muted)' }}>DP 50%:</span>{' '}
                               <strong>{formatIDR(dpAmount)}</strong>
                             </span>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                              <span className={`badge ${b.dpPosted ? 'badge-ok' : 'badge-warn'}`} style={{ fontSize: '0.68rem', padding: '2px 7px' }}>
-                                {b.dpPosted ? 'Sudah' : 'Belum'}
-                              </span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                              <select
+                                className="form-select"
+                                aria-label={`Status DP ${b.clientName}`}
+                                value={b.dpPosted ? 'lunas' : 'belum'}
+                                onChange={(e) => {
+                                  if (e.target.value === 'lunas' && !b.dpPosted) {
+                                    onPostPayment(b.id, 'dp');
+                                  }
+                                }}
+                                style={{
+                                  padding: '2px 18px 2px 6px',
+                                  fontSize: '0.68rem',
+                                  width: 'auto',
+                                  minWidth: 0,
+                                  height: 24,
+                                  borderRadius: 6,
+                                  fontWeight: 600,
+                                  background: b.dpPosted ? '#E6F4EC' : '#F8F1E1',
+                                  color: b.dpPosted ? '#1F6B45' : '#8A6728',
+                                  border: `1px solid ${b.dpPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                                }}
+                              >
+                                <option value="belum">Belum</option>
+                                <option value="lunas">Lunas</option>
+                              </select>
                               <button
                                 type="button"
                                 className={b.dpPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                                style={{ padding: '3px 8px', fontSize: '0.7rem' }}
+                                style={{ padding: '3px 7px', fontSize: '0.66rem', height: 24, whiteSpace: 'nowrap' }}
                                 disabled={b.dpPosted}
                                 onClick={() => onPostPayment(b.id, 'dp')}
                               >
@@ -727,19 +749,41 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               </button>
                             </span>
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', fontSize: '0.74rem' }}>
-                            <span>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'nowrap', fontSize: '0.72rem' }}>
+                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               <span style={{ color: 'var(--text-muted)' }}>Pelunasan 50%:</span>{' '}
                               <strong>{formatIDR(settlementAmount)}</strong>
                             </span>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                              <span className={`badge ${b.settlementPosted ? 'badge-ok' : 'badge-warn'}`} style={{ fontSize: '0.68rem', padding: '2px 7px' }}>
-                                {b.settlementPosted ? 'Sudah' : 'Belum'}
-                              </span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                              <select
+                                className="form-select"
+                                aria-label={`Status Pelunasan ${b.clientName}`}
+                                value={b.settlementPosted ? 'lunas' : 'belum'}
+                                onChange={(e) => {
+                                  if (e.target.value === 'lunas' && !b.settlementPosted) {
+                                    onPostPayment(b.id, 'settlement');
+                                  }
+                                }}
+                                style={{
+                                  padding: '2px 18px 2px 6px',
+                                  fontSize: '0.68rem',
+                                  width: 'auto',
+                                  minWidth: 0,
+                                  height: 24,
+                                  borderRadius: 6,
+                                  fontWeight: 600,
+                                  background: b.settlementPosted ? '#E6F4EC' : '#F8F1E1',
+                                  color: b.settlementPosted ? '#1F6B45' : '#8A6728',
+                                  border: `1px solid ${b.settlementPosted ? '#BFE0CC' : '#E6D4AE'}`,
+                                }}
+                              >
+                                <option value="belum">Belum</option>
+                                <option value="lunas">Lunas</option>
+                              </select>
                               <button
                                 type="button"
                                 className={b.settlementPosted ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}
-                                style={{ padding: '3px 8px', fontSize: '0.7rem' }}
+                                style={{ padding: '3px 7px', fontSize: '0.66rem', height: 24, whiteSpace: 'nowrap' }}
                                 disabled={b.settlementPosted}
                                 onClick={() => onPostPayment(b.id, 'settlement')}
                               >
@@ -749,11 +793,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td style={{ borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
                           <select
                             className="form-select"
-                            style={{ padding: '5px 8px', fontSize: '0.75rem', width: '100%' }}
+                            style={{ padding: '5px 8px', fontSize: '0.74rem', width: '100%' }}
                             value={b.status}
                             onChange={(e) =>
                               onUpdateBookingStatus(
@@ -768,14 +812,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <button
                             type="button"
                             className={`badge ${b.reminderSent ? 'badge-ok' : 'badge-neutral'}`}
-                            style={{ fontSize: '0.7rem', padding: '4px 8px', whiteSpace: 'nowrap' }}
+                            style={{ fontSize: '0.69rem', padding: '4px 8px', whiteSpace: 'nowrap' }}
                             onClick={() => onToggleReminder(b.id)}
                           >
                             {b.reminderSent ? 'H-1 Terkirim' : 'Kirim H-1'}
                           </button>
                         </div>
                       </td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td style={{ textAlign: 'center', padding: '12px 8px' }}>
                         <div className="action-menu-wrap">
                           <button
                             type="button"
