@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Check, Plus, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
-import type { SiteContent, PortfolioLook } from '../data/studioData';
+import { Check, Plus, Printer, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
+import { formatIDR, type SiteContent, type PortfolioLook } from '../data/studioData';
 
 interface CmsEditorProps {
   content: SiteContent;
@@ -499,33 +499,43 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
 
       {/* PACKAGES */}
       {section === 'packages' && (
-        <div className="panel">
-          <div className="panel-header">
-            <h2 className="panel-title">Paket Layanan & Harga ({draft.packages.length})</h2>
-            <button
-              type="button"
-              className="btn-outline btn-sm"
-              onClick={() =>
-                setDraft((prev) => ({
-                  ...prev,
-                  packages: [
-                    ...prev.packages,
-                    {
-                      id: `pkg-${Date.now()}`,
-                      name: 'Paket Baru',
-                      tag: 'Terbaru',
-                      price: 1500000,
-                      duration: '2 Jam',
-                      features: ['Skin prep & konsultasi look'],
-                    },
-                  ],
-                }))
-              }
-            >
-              <Plus size={14} /> Tambah Paket
-            </button>
-          </div>
-          <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <>
+          <div className="panel pricelist-editor-screen">
+            <div className="panel-header">
+              <h2 className="panel-title">Paket Layanan & Harga ({draft.packages.length})</h2>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn-gold btn-sm"
+                  onClick={() => window.print()}
+                >
+                  <Printer size={14} /> Cetak Pricelist PDF
+                </button>
+                <button
+                  type="button"
+                  className="btn-outline btn-sm"
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      packages: [
+                        ...prev.packages,
+                        {
+                          id: `pkg-${Date.now()}`,
+                          name: 'Paket Baru',
+                          tag: 'Terbaru',
+                          price: 1500000,
+                          duration: '2 Jam',
+                          features: ['Skin prep & konsultasi look'],
+                        },
+                      ],
+                    }))
+                  }
+                >
+                  <Plus size={14} /> Tambah Paket
+                </button>
+              </div>
+            </div>
+            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {draft.packages.map((pkg, idx) => (
               <div
                 key={pkg.id}
@@ -691,8 +701,67 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                 </div>
               </div>
             ))}
+            </div>
           </div>
-        </div>
+
+          {/* Client-Ready Luxury Pricelist Brochure (Print / PDF Only) */}
+          <div className="pricelist-print-only">
+            <div className="pl-header">
+              <div className="pl-eyebrow">Official Rate Card · Investment & Services</div>
+              <h1 className="pl-brand">{draft.brandName}</h1>
+              <div className="pl-sub">{draft.brandSub}</div>
+              <div className="pl-divider" />
+              <p className="pl-intro">
+                Sentuhan tata rias editorial yang menonjolkan karakter asli kulit Anda—dirancang
+                dengan kurasi produk luxury kelas dunia untuk momen teristimewa.
+              </p>
+            </div>
+
+            <div className="pl-grid">
+              {draft.packages.map((pkg) => (
+                <div
+                  key={pkg.id}
+                  className={`pl-card ${pkg.featured ? 'pl-card-featured' : ''}`}
+                >
+                  <div className="pl-card-tag">{pkg.tag}</div>
+                  <h2 className="pl-card-name">{pkg.name}</h2>
+                  <div className="pl-card-price">{formatIDR(pkg.price)}</div>
+                  <div className="pl-card-duration">{pkg.duration}</div>
+                  <div className="pl-card-divider" />
+                  <ul className="pl-features">
+                    {pkg.features.filter(Boolean).map((feat, fi) => (
+                      <li key={fi}>
+                        <span className="pl-check">✓</span>
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+
+            <div className="pl-note">
+              <strong>Catatan Reservasi:</strong> Tanggal acara dikunci setelah pembayaran DP
+              sebesar 50%. Jadwal &amp; kebutuhan home service luar kota dapat dikonsultasikan
+              langsung melalui kontak di bawah.
+            </div>
+
+            <div className="pl-footer">
+              <div>
+                <strong>Studio:</strong> {draft.footerAddress}
+              </div>
+              <div>
+                <strong>Jam:</strong> {draft.footerHours}
+              </div>
+              <div>
+                <strong>Instagram:</strong> {draft.footerInstagram}
+              </div>
+              <div>
+                <strong>Email:</strong> {draft.footerEmail}
+              </div>
+            </div>
+          </div>
+        </>
       )}
 
       {/* FOOTER & KONTAK */}

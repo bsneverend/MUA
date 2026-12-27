@@ -1504,18 +1504,26 @@ img {
   }
 }
 
+/* Luxury Client-Ready Pricelist Brochure (Hidden on screen, shown on Print/PDF) */
+.pricelist-print-only {
+  display: none;
+}
+
 /* Clean Print / PDF Export */
 @media print {
   .admin-sidebar,
   .mobile-admin-topbar,
   .mobile-bottom-nav,
+  .admin-topbar,
   .toolbar,
   .action-menu-wrap,
   .portfolio-filters,
   .search-box,
   .btn-primary,
   .btn-outline,
-  .btn-gold {
+  .btn-gold,
+  .pricelist-editor-screen,
+  .panel:has(.filter-btn) {
     display: none !important;
   }
   .admin-shell {
@@ -1533,5 +1541,142 @@ img {
   }
   body {
     background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .pricelist-print-only {
+    display: block !important;
+    padding: 36px 32px;
+    background: #faf7f2;
+    color: #1f1b18;
+    min-height: 100vh;
+  }
+  .pl-header {
+    text-align: center;
+    margin-bottom: 30px;
+  }
+  .pl-eyebrow {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #b08d57;
+    margin-bottom: 8px;
+  }
+  .pl-brand {
+    font-family: var(--font-serif);
+    font-size: 2.6rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #1f1b18;
+    line-height: 1.1;
+  }
+  .pl-sub {
+    font-size: 0.72rem;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: #685d52;
+    margin-top: 6px;
+  }
+  .pl-divider {
+    width: 64px;
+    height: 1px;
+    background: #b08d57;
+    margin: 18px auto;
+  }
+  .pl-intro {
+    max-width: 520px;
+    margin: 0 auto;
+    font-size: 0.88rem;
+    color: #685d52;
+    line-height: 1.6;
+  }
+  .pl-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+    margin-bottom: 24px;
+  }
+  .pl-card {
+    background: #ffffff;
+    border: 1px solid #d5c8b7;
+    border-radius: 10px;
+    padding: 22px 20px;
+    break-inside: avoid;
+  }
+  .pl-card-featured {
+    border: 1.5px solid #b08d57;
+    background: #fbf7f0;
+  }
+  .pl-card-tag {
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #b08d57;
+    margin-bottom: 6px;
+  }
+  .pl-card-name {
+    font-family: var(--font-serif);
+    font-size: 1.55rem;
+    font-weight: 600;
+    color: #1f1b18;
+    margin-bottom: 4px;
+  }
+  .pl-card-price {
+    font-family: var(--font-serif);
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: #8e6e3e;
+  }
+  .pl-card-duration {
+    font-size: 0.76rem;
+    color: #988c7e;
+    margin-top: 2px;
+  }
+  .pl-card-divider {
+    height: 1px;
+    background: #e6ddd0;
+    margin: 14px 0;
+  }
+  .pl-features {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 0.8rem;
+    color: #463e37;
+  }
+  .pl-features li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    line-height: 1.45;
+  }
+  .pl-check {
+    color: #b08d57;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .pl-note {
+    background: #f3eadc;
+    border-left: 3px solid #b08d57;
+    padding: 12px 16px;
+    font-size: 0.76rem;
+    color: #463e37;
+    border-radius: 4px;
+    margin-bottom: 24px;
+    break-inside: avoid;
+  }
+  .pl-footer {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px 18px;
+    padding-top: 16px;
+    border-top: 1px solid #d5c8b7;
+    font-size: 0.74rem;
+    color: #685d52;
   }
 }
