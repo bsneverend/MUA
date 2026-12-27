@@ -116,7 +116,7 @@ export function App() {
     localStorage.setItem(STORAGE_KEYS.expenses, JSON.stringify(expenses));
   }, [expenses]);
 
-  // Real-time Firestore sync (gracefully falls back to local state if rules deny access)
+  // Real-time Firestore sync: public siteContent always; private collections after auth resolves
   useEffect(() => {
     const unsubContent = onSnapshot(
       doc(db, 'siteContent', 'main'),
@@ -125,8 +125,14 @@ export function App() {
           setSiteContent({ ...DEFAULT_SITE_CONTENT, ...(snap.data() as Partial<SiteContent>) });
         }
       },
-      () => {}
+      (err) => console.warn('siteContent sync error:', err.message)
     );
+
+    if (!user) {
+      return () => {
+        unsubContent();
+      };
+    }
 
     const unsubBookings = onSnapshot(
       collection(db, 'bookings'),
@@ -136,7 +142,7 @@ export function App() {
           setBookings(items.sort((a, b) => b.id.localeCompare(a.id)));
         }
       },
-      () => {}
+      (err) => console.warn('bookings sync error:', err.message)
     );
 
     const unsubInventory = onSnapshot(
@@ -147,7 +153,7 @@ export function App() {
           setInventory(items.sort((a, b) => a.id.localeCompare(b.id)));
         }
       },
-      () => {}
+      (err) => console.warn('inventory sync error:', err.message)
     );
 
     const unsubExpenses = onSnapshot(
@@ -158,7 +164,7 @@ export function App() {
           setExpenses(items.sort((a, b) => b.date.localeCompare(a.date)));
         }
       },
-      () => {}
+      (err) => console.warn('expenses sync error:', err.message)
     );
 
     return () => {
@@ -167,7 +173,7 @@ export function App() {
       unsubInventory();
       unsubExpenses();
     };
-  }, []);
+  }, [user]);
 
   const handleGoogleSignIn = async () => {
     setAuthError(null);
