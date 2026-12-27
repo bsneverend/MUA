@@ -357,9 +357,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       font-weight: 700;
       letter-spacing: 0.05em;
       text-transform: uppercase;
-      background: ${isPaid ? '#1A1A1A' : '#EFEFEF'};
-      color: ${isPaid ? '#FFFFFF' : '#444444'};
-      border: 1px solid ${isPaid ? '#1A1A1A' : '#CCCCCC'};
+      background: ${isPaid ? '#EAF4EE' : '#F5EFE6'};
+      color: ${isPaid ? '#245A3A' : '#7A5C36'};
+      border: 1px solid ${isPaid ? '#BFD8C8' : '#E0D3BE'};
     }
     .dp-sync-row td {
       padding: 7px 12px;
@@ -1159,9 +1159,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     height: 23,
                                     borderRadius: 6,
                                     fontWeight: 600,
-                                    background: b.dpLunas || b.dpPosted ? '#1A1A1A' : '#EFEFEF',
-                                    color: b.dpLunas || b.dpPosted ? '#FFFFFF' : '#444444',
-                                    border: `1px solid ${b.dpLunas || b.dpPosted ? '#1A1A1A' : '#CCCCCC'}`,
+                                    background: b.dpLunas || b.dpPosted ? '#EAF4EE' : '#F5EFE6',
+                                    color: b.dpLunas || b.dpPosted ? '#245A3A' : '#7A5C36',
+                                    border: `1px solid ${b.dpLunas || b.dpPosted ? '#BFD8C8' : '#E0D3BE'}`,
                                   }}
                                 >
                                   <option value="belum">Belum</option>
@@ -1245,9 +1245,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     height: 23,
                                     borderRadius: 6,
                                     fontWeight: 600,
-                                    background: b.settlementLunas || b.settlementPosted ? '#1A1A1A' : '#EFEFEF',
-                                    color: b.settlementLunas || b.settlementPosted ? '#FFFFFF' : '#444444',
-                                    border: `1px solid ${b.settlementLunas || b.settlementPosted ? '#1A1A1A' : '#CCCCCC'}`,
+                                    background: b.settlementLunas || b.settlementPosted ? '#EAF4EE' : '#F5EFE6',
+                                    color: b.settlementLunas || b.settlementPosted ? '#245A3A' : '#7A5C36',
+                                    border: `1px solid ${b.settlementLunas || b.settlementPosted ? '#BFD8C8' : '#E0D3BE'}`,
                                   }}
                                 >
                                   <option value="belum">Belum</option>
@@ -1540,9 +1540,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               height: 26,
                               borderRadius: 6,
                               fontWeight: 600,
-                              background: b.dpLunas || b.dpPosted ? '#1A1A1A' : '#EFEFEF',
-                              color: b.dpLunas || b.dpPosted ? '#FFFFFF' : '#444444',
-                              border: `1px solid ${b.dpLunas || b.dpPosted ? '#1A1A1A' : '#CCCCCC'}`,
+                              background: b.dpLunas || b.dpPosted ? '#EAF4EE' : '#F5EFE6',
+                              color: b.dpLunas || b.dpPosted ? '#245A3A' : '#7A5C36',
+                              border: `1px solid ${b.dpLunas || b.dpPosted ? '#BFD8C8' : '#E0D3BE'}`,
                             }}
                           >
                             <option value="belum">Belum</option>
@@ -1615,9 +1615,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               height: 26,
                               borderRadius: 6,
                               fontWeight: 600,
-                              background: b.settlementLunas || b.settlementPosted ? '#1A1A1A' : '#EFEFEF',
-                              color: b.settlementLunas || b.settlementPosted ? '#FFFFFF' : '#444444',
-                              border: `1px solid ${b.settlementLunas || b.settlementPosted ? '#1A1A1A' : '#CCCCCC'}`,
+                              background: b.settlementLunas || b.settlementPosted ? '#EAF4EE' : '#F5EFE6',
+                              color: b.settlementLunas || b.settlementPosted ? '#245A3A' : '#7A5C36',
+                              border: `1px solid ${b.settlementLunas || b.settlementPosted ? '#BFD8C8' : '#E0D3BE'}`,
                             }}
                           >
                             <option value="belum">Belum</option>

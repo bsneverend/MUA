@@ -16,12 +16,12 @@
   --accent-gold-dark: #111111;
   --accent-gold-light: #ebebeb;
 
-  --status-ok: #1f1f1f;
-  --status-ok-bg: #ebebeb;
-  --status-warn: #4f4f4f;
-  --status-warn-bg: #f0f0f0;
-  --status-danger: #111111;
-  --status-danger-bg: #dedede;
+  --status-ok: #2f6b47;
+  --status-ok-bg: #eaf4ee;
+  --status-warn: #8c6a3f;
+  --status-warn-bg: #f5efe6;
+  --status-danger: #9e3d3d;
+  --status-danger-bg: #faecec;
 
   --font-serif: 'Cormorant Garamond', Georgia, serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -140,7 +140,7 @@ img {
   justify-content: center;
   gap: 8px;
   padding: 13px 26px;
-  background-color: var(--accent-gold);
+  background-color: #2f6b47;
   color: #ffffff;
   font-size: 0.78rem;
   font-weight: 500;
@@ -151,7 +151,7 @@ img {
 }
 
 .btn-gold:hover {
-  background-color: var(--accent-gold-dark);
+  background-color: #235236;
   transform: translateY(-1px);
 }
 
@@ -217,8 +217,8 @@ img {
 }
 
 .badge-gold {
-  background: var(--accent-gold-light);
-  color: var(--accent-gold-dark);
+  background: #f5efe6;
+  color: #7a5c36;
 }
 
 /* =========================================================
