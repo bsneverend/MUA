@@ -5,11 +5,8 @@ import {
   Package,
   Wallet,
   ArrowLeft,
-  AlertTriangle,
   Plus,
   Search,
-  Bell,
-  CheckCircle2,
   X,
   TrendingUp,
   FileEdit,
@@ -110,7 +107,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onAddBooking,
   onUpdateBooking,
   onDeleteBooking,
-  onAdjustStock,
   onAddInventory,
   onUpdateInventory,
   onRecordRestock,
@@ -320,18 +316,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (item.stock <= item.minStock)
       return <span className="badge badge-warn">Segera Restock</span>;
     return <span className="badge badge-ok">Stok Aman</span>;
-  };
-
-  const getStatusBadge = (status: BookingItem['status']) => {
-    switch (status) {
-      case 'Lunas':
-      case 'Selesai':
-        return 'badge badge-ok';
-      case 'DP Diterima':
-        return 'badge badge-gold';
-      default:
-        return 'badge badge-warn';
-    }
   };
 
   const maxMonthlyVal = Math.max(...MONTHLY_STATS.map((m) => m.income), 1);
@@ -545,10 +529,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
            ===================================================== */}
         {activeTab === 'overview' && (
           <>
-            <div className="kpi-grid">
+            <div className="kpi-grid-3">
               <div className="kpi-card">
                 <div className="kpi-label">
-                  <span>Nilai Booking Aktif</span>
+                  <span>Nilai Booking</span>
                   <TrendingUp size={15} color="#b08d57" />
                 </div>
                 <div className="kpi-value">{formatIDR(totalRevenue)}</div>
@@ -557,7 +541,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <div className="kpi-card">
                 <div className="kpi-label">
-                  <span>Kas / DP Diterima</span>
+                  <span>Nilai Kas Diterima</span>
                   <Wallet size={15} color="#b08d57" />
                 </div>
                 <div className="kpi-value">{formatIDR(totalDpCollected)}</div>
@@ -568,22 +552,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <div className="kpi-card">
                 <div className="kpi-label">
-                  <span>Nilai Aset Pro-Kit</span>
+                  <span>Nilai Inventory</span>
                   <Package size={15} color="#b08d57" />
                 </div>
                 <div className="kpi-value">{formatIDR(totalKitValue)}</div>
                 <div className="kpi-hint">{inventory.length} SKU produk & kuas</div>
-              </div>
-
-              <div className="kpi-card">
-                <div className="kpi-label">
-                  <span>Perlu Restock</span>
-                  <AlertTriangle size={15} color="#9e3d3d" />
-                </div>
-                <div className="kpi-value" style={{ color: 'var(--status-danger)' }}>
-                  {restockItems.length} Item
-                </div>
-                <div className="kpi-hint">Est. biaya {formatIDR(estRestockCost)}</div>
               </div>
             </div>
 
@@ -591,156 +564,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               bookings={bookings}
               buildGoogleCalendarUrl={buildGoogleCalendarUrl}
             />
-
-            <div className="overview-grid">
-              <div className="panel">
-                <div className="panel-header">
-                  <h2 className="panel-title">Jadwal Terdekat & Pengingat H-1</h2>
-                  <button
-                    type="button"
-                    className="btn-outline btn-sm"
-                    onClick={() => setActiveTab('bookings')}
-                  >
-                    Lihat Semua
-                  </button>
-                </div>
-                <div className="desktop-only-table">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Tanggal</th>
-                        <th>Klien & Layanan</th>
-                        <th>Status</th>
-                        <th>H-1</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {bookings.slice(0, 4).map((b) => (
-                        <tr key={b.id}>
-                          <td>
-                            <div style={{ fontWeight: 600 }}>{b.eventDate}</div>
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                              {b.eventTime} WIB
-                            </div>
-                          </td>
-                          <td>
-                            <div style={{ fontWeight: 500 }}>{b.clientName}</div>
-                            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                              {b.service} · {b.location}
-                            </div>
-                          </td>
-                          <td>
-                            <span className={getStatusBadge(b.status)}>{b.status}</span>
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className={`badge ${b.reminderSent ? 'badge-ok' : 'badge-neutral'}`}
-                              onClick={() => onToggleReminder(b.id)}
-                            >
-                              {b.reminderSent ? (
-                                <>
-                                  <CheckCircle2 size={12} /> Terkirim
-                                </>
-                              ) : (
-                                <>
-                                  <Bell size={12} /> Kirim
-                                </>
-                              )}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Mobile Overview Upcoming Booking Cards */}
-                <div className="mobile-ov-list">
-                  {bookings.slice(0, 4).map((b) => (
-                    <div key={b.id} className="alert-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                            {b.eventDate} · {b.eventTime} WIB
-                          </div>
-                          <div style={{ fontWeight: 600, fontSize: '0.94rem', color: 'var(--text-primary)' }}>
-                            {b.clientName}
-                          </div>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                            {b.service} · {b.location}
-                          </div>
-                        </div>
-                        <span className={getStatusBadge(b.status)}>{b.status}</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                        <button
-                          type="button"
-                          className={`badge ${b.reminderSent ? 'badge-ok' : 'badge-neutral'}`}
-                          onClick={() => onToggleReminder(b.id)}
-                        >
-                          {b.reminderSent ? (
-                            <>
-                              <CheckCircle2 size={12} /> H-1 Terkirim
-                            </>
-                          ) : (
-                            <>
-                              <Bell size={12} /> Kirim Pengingat H-1
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="panel">
-                <div className="panel-header">
-                  <h2 className="panel-title">Peringatan Restock</h2>
-                  <button
-                    type="button"
-                    className="btn-outline btn-sm"
-                    onClick={() => {
-                      setOnlyRestock(true);
-                      setActiveTab('inventory');
-                    }}
-                  >
-                    Kelola Stok
-                  </button>
-                </div>
-                <div className="panel-body">
-                  {restockItems.length === 0 ? (
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
-                      Seluruh stok alat dan produk makeup dalam kondisi aman.
-                    </p>
-                  ) : (
-                    <div className="alert-list">
-                      {restockItems.slice(0, 5).map((item) => (
-                        <div key={item.id} className="alert-item">
-                          <div>
-                            <div style={{ fontWeight: 600, fontSize: '0.84rem' }}>
-                              {item.brand} {item.name}
-                            </div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                              Sisa {item.stock} / Min {item.minStock} {item.unit} ·{' '}
-                              {formatIDR(item.unitPrice)}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            className="btn-gold btn-sm"
-                            onClick={() => onAdjustStock(item.id, 1)}
-                          >
-                            +1
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
           </>
         )}
 
