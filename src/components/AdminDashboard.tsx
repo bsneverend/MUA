@@ -619,9 +619,41 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     () => bookings.reduce((sum, b) => sum + b.dpPaid, 0),
     [bookings]
   );
-  const totalExpenses = useMemo(
-    () => expenses.reduce((sum, e) => sum + e.amount, 0),
+  const totalIncome = useMemo(
+    () =>
+      expenses
+        .filter((e) => e.type === 'income')
+        .reduce((sum, e) => sum + e.amount, 0),
     [expenses]
+  );
+  const incomeCount = useMemo(
+    () => expenses.filter((e) => e.type === 'income').length,
+    [expenses]
+  );
+  const totalExpenses = useMemo(
+    () =>
+      expenses
+        .filter((e) => (e.type || 'expense') !== 'income')
+        .reduce((sum, e) => sum + e.amount, 0),
+    [expenses]
+  );
+  const expenseCount = useMemo(
+    () => expenses.filter((e) => (e.type || 'expense') !== 'income').length,
+    [expenses]
+  );
+  const receivables = useMemo(
+    () =>
+      bookings
+        .map((b) => ({
+          booking: b,
+          remaining: Math.max(0, b.totalPrice - b.dpPaid),
+        }))
+        .filter((item) => item.remaining > 0),
+    [bookings]
+  );
+  const totalReceivables = useMemo(
+    () => receivables.reduce((sum, item) => sum + item.remaining, 0),
+    [receivables]
   );
   const totalKitValue = useMemo(
     () => inventory.reduce((sum, i) => sum + i.stock * i.unitPrice, 0),
@@ -1989,18 +2021,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
            ===================================================== */}
         {activeTab === 'finance' && (
           <>
-            <div className="kpi-grid-3">
+            <div className="kpi-grid-4">
               <div className="kpi-card">
-                <div className="kpi-label">Pemasukan Masuk (Live)</div>
-                <div className="kpi-value">{formatIDR(totalDpCollected)}</div>
+                <div className="kpi-label">Pemasukan (Jurnal)</div>
+                <div className="kpi-value" style={{ color: 'var(--status-ok)' }}>
+                  {formatIDR(totalIncome)}
+                </div>
                 <div className="kpi-hint">
-                  Dari total booking {formatIDR(totalRevenue)} ({bookings.length} jadwal)
+                  {incomeCount} transaksi masuk · Booking {formatIDR(totalRevenue)}
                 </div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">Pengeluaran Tercatat</div>
-                <div className="kpi-value">{formatIDR(totalExpenses)}</div>
-                <div className="kpi-hint">{expenses.length} transaksi & restock</div>
+                <div className="kpi-label">Pengeluaran (Jurnal)</div>
+                <div className="kpi-value" style={{ color: 'var(--status-danger)' }}>
+                  {formatIDR(totalExpenses)}
+                </div>
+                <div className="kpi-hint">{expenseCount} transaksi keluar &amp; restock</div>
               </div>
               <div className="kpi-card">
                 <div className="kpi-label">Laba Bersih (Kas)</div>
@@ -2008,16 +2044,156 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className="kpi-value"
                   style={{
                     color:
-                      totalDpCollected - totalExpenses >= 0
+                      totalIncome - totalExpenses >= 0
                         ? 'var(--status-ok)'
                         : 'var(--status-danger)',
                   }}
                 >
-                  {formatIDR(totalDpCollected - totalExpenses)}
+                  {formatIDR(totalIncome - totalExpenses)}
+                </div>
+                <div className="kpi-hint">Pemasukan − Pengeluaran</div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-label">Piutang Klien</div>
+                <div
+                  className="kpi-value"
+                  style={{
+                    color:
+                      totalReceivables > 0
+                        ? 'var(--accent-gold-dark)'
+                        : 'var(--status-ok)',
+                  }}
+                >
+                  {formatIDR(totalReceivables)}
                 </div>
                 <div className="kpi-hint">
-                  Sisa piutang booking {formatIDR(Math.max(0, totalRevenue - totalDpCollected))}
+                  Sisa dari {receivables.length} booking belum lunas
                 </div>
+              </div>
+            </div>
+
+            {/* Daftar Piutang Klien */}
+            <div className="panel">
+              <div className="panel-header">
+                <h2 className="panel-title">Piutang Klien ({receivables.length})</h2>
+                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--accent-gold-dark)' }}>
+                  Total Sisa: {formatIDR(totalReceivables)}
+                </span>
+              </div>
+              <div className="desktop-only-table">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>No. Booking &amp; Klien</th>
+                      <th>Paket &amp; Acara</th>
+                      <th style={{ textAlign: 'right' }}>Total Booking</th>
+                      <th style={{ textAlign: 'right' }}>Diterima</th>
+                      <th style={{ textAlign: 'right' }}>Sisa Piutang</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {receivables.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          style={{
+                            textAlign: 'center',
+                            padding: '24px 16px',
+                            color: 'var(--text-muted)',
+                            fontSize: '0.85rem',
+                          }}
+                        >
+                          Tidak ada piutang. Semua booking sudah lunas.
+                        </td>
+                      </tr>
+                    ) : (
+                      receivables.map(({ booking: b, remaining }) => (
+                        <tr key={b.id}>
+                          <td>
+                            <div style={{ fontSize: '0.69rem', fontWeight: 700, color: 'var(--accent-gold-dark)' }}>
+                              {formatBookingCode(b)}
+                            </div>
+                            <div style={{ fontWeight: 600 }}>{b.clientName}</div>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: 500 }}>{b.service}</div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                              Acara: {b.eventDate}
+                            </div>
+                          </td>
+                          <td style={{ textAlign: 'right' }}>{formatIDR(b.totalPrice)}</td>
+                          <td style={{ textAlign: 'right', color: 'var(--status-ok)' }}>
+                            {formatIDR(b.dpPaid)}
+                          </td>
+                          <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--accent-gold-dark)' }}>
+                            {formatIDR(remaining)}
+                          </td>
+                          <td>
+                            <span className={`badge ${b.dpPaid > 0 ? 'badge-gold' : 'badge-warn'}`}>
+                              {b.dpPaid > 0 ? 'Menunggu Pelunasan' : 'Belum DP'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="mobile-inv-list">
+                {receivables.length === 0 ? (
+                  <div
+                    style={{
+                      textAlign: 'center',
+                      padding: '20px 14px',
+                      color: 'var(--text-muted)',
+                      fontSize: '0.82rem',
+                      background: 'var(--bg-ivory)',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    Tidak ada piutang. Semua booking sudah lunas.
+                  </div>
+                ) : (
+                  receivables.map(({ booking: b, remaining }) => (
+                    <div key={b.id} className="inv-card">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--accent-gold-dark)' }}>
+                            {formatBookingCode(b)}
+                          </div>
+                          <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>{b.clientName}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                            {b.service} · {b.eventDate}
+                          </div>
+                        </div>
+                        <span className={`badge ${b.dpPaid > 0 ? 'badge-gold' : 'badge-warn'}`}>
+                          {b.dpPaid > 0 ? 'Sisa Pelunasan' : 'Belum DP'}
+                        </span>
+                      </div>
+                      <div className="inv-card-bottom">
+                        <div>
+                          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block' }}>
+                            Diterima / Total
+                          </span>
+                          <strong style={{ fontSize: '0.82rem' }}>
+                            {formatIDR(b.dpPaid)} / {formatIDR(b.totalPrice)}
+                          </strong>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block' }}>
+                            Sisa Piutang
+                          </span>
+                          <strong style={{ fontSize: '0.92rem', color: 'var(--accent-gold-dark)' }}>
+                            {formatIDR(remaining)}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
 

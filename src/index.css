@@ -1267,6 +1267,19 @@ img {
   margin-bottom: 26px;
 }
 
+.kpi-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 26px;
+}
+
+@media (max-width: 1180px) {
+  .kpi-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 .alert-item > div {
   min-width: 0;
   flex: 1;
@@ -1406,6 +1419,7 @@ img {
   .portfolio-grid,
   .kpi-grid,
   .kpi-grid-3,
+  .kpi-grid-4,
   .form-grid,
   .footer-grid {
     grid-template-columns: 1fr;
