@@ -985,7 +985,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             onClick={handlePrintClick}
           >
             <Printer size={14} />
-            {exportingPdf ? 'Membuat PDF...' : 'Cetak PDF Pilihan'}
+            {exportingPdf ? 'Membuat PDF...' : 'Cetak'}
           </button>
         </div>
 

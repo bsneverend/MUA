@@ -28,7 +28,6 @@ import {
 import {
   downloadFinanceReportPdf,
   formatPeriodLabel,
-  getPeriodModeTitle,
   getWeekKeyFromDate,
   type FinancePeriodMode,
   type FinanceReportSelection,
@@ -1191,19 +1190,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <Pencil size={14} />
               Edit Tampilan
             </button>
-            {activeTab === 'finance' && (
-              <button
-                type="button"
-                className="btn-outline btn-sm"
-                disabled={exportingFinancePdf}
-                onClick={() => handleExportFinancePdf()}
-              >
-                <Printer size={15} />
-                {exportingFinancePdf
-                  ? 'Membuat PDF...'
-                  : `Cetak PDF ${getPeriodModeTitle(financePeriod)}`}
-              </button>
-            )}
             {activeTab === 'bookings' && (
               <button
                 type="button"
