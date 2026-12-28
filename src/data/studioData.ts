@@ -163,6 +163,8 @@ export interface ExpenseItem {
   amount: number;
   receiptImage?: string;
   bookingId?: string;
+  debitAccountCode?: string;
+  creditAccountCode?: string;
 }
 
 export const formatIDR = (value: number): string =>

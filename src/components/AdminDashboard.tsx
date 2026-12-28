@@ -33,10 +33,12 @@ import {
   type FinanceReportSelection,
 } from '../utils/financeReportPdf';
 import {
+  INDONESIAN_COA,
   buildClientLedger,
   buildGeneralJournal,
   buildGeneralLedger,
   buildTrialBalance,
+  getAccount,
 } from '../utils/accounting';
 import { downloadInventoryReportPdf } from '../utils/inventoryPdf';
 import {
@@ -630,6 +632,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     description: '',
     amount: 0,
     receiptImage: '',
+    debitAccountCode: '5-101',
+    creditAccountCode: '1-102',
   });
 
   const [syncToInventory, setSyncToInventory] = useState(true);
@@ -1270,33 +1274,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   Tambah Item Kit
                 </button>
               </>
-            )}
-            {activeTab === 'finance' && (
-              <button
-                type="button"
-                className="btn-primary btn-sm"
-                onClick={() => {
-                  setEditingExpId(null);
-                  setSyncToInventory(true);
-                  setSyncInvId(inventory[0]?.id || '__NEW__');
-                  setSyncInvQty(1);
-                  setNewJournalInv({ brand: '', name: '', unit: 'pcs' });
-                  setSyncToBooking(true);
-                  setSyncBookingId(bookings[0]?.id || '');
-                  setNewExp({
-                    date: new Date().toISOString().slice(0, 10),
-                    type: 'expense',
-                    category: 'Restock Kosmetik',
-                    description: '',
-                    amount: 0,
-                    receiptImage: '',
-                  });
-                  setExpModalOpen(true);
-                }}
-              >
-                <Plus size={15} />
-                Entri Jurnal
-              </button>
             )}
           </div>
         </div>
@@ -2591,6 +2568,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 description: exp.description,
                 amount: exp.amount,
                 receiptImage: exp.receiptImage || '',
+                debitAccountCode:
+                  exp.debitAccountCode ||
+                  (exp.type === 'income' ? '1-102' : '5-101'),
+                creditAccountCode:
+                  exp.creditAccountCode ||
+                  (exp.type === 'income' ? '4-101' : '1-102'),
+              });
+              setExpModalOpen(true);
+            }}
+            onOpenJournalModal={() => {
+              setEditingExpId(null);
+              setSyncToInventory(true);
+              setSyncInvId(inventory[0]?.id || '__NEW__');
+              setSyncInvQty(1);
+              setNewJournalInv({ brand: '', name: '', unit: 'pcs' });
+              setSyncToBooking(true);
+              setSyncBookingId(bookings[0]?.id || '');
+              setNewExp({
+                date: getTodayIso(),
+                type: 'expense',
+                category: 'Restock Kosmetik',
+                description: '',
+                amount: 0,
+                receiptImage: '',
+                debitAccountCode: '5-101',
+                creditAccountCode: '1-102',
               });
               setExpModalOpen(true);
             }}
@@ -3286,10 +3289,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (newExp.debitAccountCode === newExp.creditAccountCode) {
+                    alert('Akun Debit dan Akun Kredit tidak boleh sama agar jurnal seimbang.');
+                    return;
+                  }
+                  const derivedType: 'income' | 'expense' =
+                    newExp.creditAccountCode.startsWith('4-') ||
+                    newExp.creditAccountCode === '2-101' ||
+                    newExp.creditAccountCode === '3-101'
+                      ? 'income'
+                      : newExp.type;
+                  const accountCodes = {
+                    debitAccountCode: newExp.debitAccountCode,
+                    creditAccountCode: newExp.creditAccountCode,
+                  };
                   if (editingExpId) {
-                    onUpdateExpense(editingExpId, newExp);
+                    onUpdateExpense(editingExpId, {
+                      ...newExp,
+                      type: derivedType,
+                      ...accountCodes,
+                    });
                     setEditingExpId(null);
-                  } else if (newExp.type === 'income' && syncToBooking && syncBookingId) {
+                  } else if (derivedType === 'income' && syncToBooking && syncBookingId && newExp.type === 'income') {
                     const target = bookings.find((b) => b.id === syncBookingId);
                     if (target) {
                       const nextDp = target.dpPaid + newExp.amount;
@@ -3310,6 +3331,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       amount: newExp.amount,
                       receiptImage: newExp.receiptImage || undefined,
                       bookingId: syncBookingId,
+                      ...accountCodes,
                     });
                   } else if (
                     newExp.type === 'expense' &&
@@ -3378,14 +3400,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   } else {
                     onAddExpense({
                       date: newExp.date,
-                      type: newExp.type,
+                      type: derivedType,
                       category:
-                        newExp.type === 'income'
+                        derivedType === 'income'
                           ? 'Pemasukan Lainnya'
                           : newExp.category,
                       description: newExp.description,
                       amount: newExp.amount,
                       receiptImage: newExp.receiptImage || undefined,
+                      ...accountCodes,
                     });
                   }
                   setExpModalOpen(false);
@@ -3397,7 +3420,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       display: 'grid',
                       gridTemplateColumns: '1fr 1fr',
                       gap: 8,
-                      marginBottom: 16,
+                      marginBottom: 14,
                     }}
                   >
                     <button
@@ -3408,10 +3431,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           ...newExp,
                           type: 'expense',
                           category: 'Restock Kosmetik',
+                          debitAccountCode: '5-101',
+                          creditAccountCode: '1-102',
                         })
                       }
                     >
-                      − Pengeluaran
+                      − Beban / Keluar
                     </button>
                     <button
                       type="button"
@@ -3421,13 +3446,106 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           ...newExp,
                           type: 'income',
                           category: 'Pemasukan Lainnya',
+                          debitAccountCode: '1-102',
+                          creditAccountCode: '4-101',
                         })
                       }
                     >
-                      + Pemasukan
+                      + Pendapatan / Masuk
                     </button>
                   </div>
                 )}
+
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Akun Debit (D)</label>
+                    <select
+                      className="form-select"
+                      value={newExp.debitAccountCode}
+                      onChange={(e) =>
+                        setNewExp({ ...newExp, debitAccountCode: e.target.value })
+                      }
+                    >
+                      {(['Aset', 'Liabilitas', 'Ekuitas', 'Pendapatan', 'Beban'] as const).map(
+                        (grp) => (
+                          <optgroup key={grp} label={grp}>
+                            {INDONESIAN_COA.filter((a) => a.group === grp).map((acc) => (
+                              <option key={acc.code} value={acc.code}>
+                                {acc.code} · {acc.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )
+                      )}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Akun Kredit (K)</label>
+                    <select
+                      className="form-select"
+                      value={newExp.creditAccountCode}
+                      onChange={(e) =>
+                        setNewExp({ ...newExp, creditAccountCode: e.target.value })
+                      }
+                    >
+                      {(['Aset', 'Liabilitas', 'Ekuitas', 'Pendapatan', 'Beban'] as const).map(
+                        (grp) => (
+                          <optgroup key={grp} label={grp}>
+                            {INDONESIAN_COA.filter((a) => a.group === grp).map((acc) => (
+                              <option key={acc.code} value={acc.code}>
+                                {acc.code} · {acc.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )
+                      )}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Live Balanced Journal Preview */}
+                <div
+                  style={{
+                    background:
+                      newExp.debitAccountCode === newExp.creditAccountCode
+                        ? '#f9f2f2'
+                        : '#f2f7f4',
+                    border:
+                      newExp.debitAccountCode === newExp.creditAccountCode
+                        ? '1px solid #d9b8b8'
+                        : '1px solid #c5e0cf',
+                    borderRadius: 'var(--radius-sm)',
+                    padding: '10px 12px',
+                    marginBottom: 14,
+                    fontSize: '0.76rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <strong style={{ color: newExp.debitAccountCode === newExp.creditAccountCode ? '#8c2f2f' : '#245a3a' }}>
+                      {newExp.debitAccountCode === newExp.creditAccountCode
+                        ? '⚠ Akun Debit & Kredit tidak boleh sama'
+                        : '✓ Jurnal Seimbang (otomatis masuk Buku Besar Umum)'}
+                    </strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <span>
+                      <strong>D</strong> {newExp.debitAccountCode} ·{' '}
+                      {getAccount(newExp.debitAccountCode).name}
+                    </span>
+                    <strong style={{ color: '#2f6b47', whiteSpace: 'nowrap' }}>
+                      {formatIDR(newExp.amount || 0)}
+                    </strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, paddingLeft: 12, marginTop: 2 }}>
+                    <span>
+                      <strong>K</strong> {newExp.creditAccountCode} ·{' '}
+                      {getAccount(newExp.creditAccountCode).name}
+                    </span>
+                    <strong style={{ whiteSpace: 'nowrap' }}>
+                      {formatIDR(newExp.amount || 0)}
+                    </strong>
+                  </div>
+                </div>
 
                 <div className="form-grid">
                   <div className="form-group">
@@ -3441,7 +3559,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Kategori Akun</label>
+                    <label className="form-label">Kategori Ringkas</label>
                     <select
                       className="form-select"
                       value={newExp.category}
@@ -3454,14 +3572,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     >
                       {newExp.type === 'income' ? (
                         <>
-                          <option value="Pemasukan Lainnya">Transfer Klien / Pemasukan</option>
+                          <option value="Pemasukan Lainnya">Transfer Klien / Pendapatan</option>
                           <option value="Lainnya">Lainnya</option>
                         </>
                       ) : (
                         <>
                           <option value="Restock Kosmetik">Restock Kosmetik</option>
-                          <option value="Studio & Peralatan">Studio & Peralatan</option>
-                          <option value="Transport & Akomodasi">Transport & Akomodasi</option>
+                          <option value="Studio & Peralatan">Studio &amp; Peralatan</option>
+                          <option value="Transport & Akomodasi">Transport &amp; Akomodasi</option>
                           <option value="Marketing">Marketing</option>
                           <option value="Lainnya">Lainnya</option>
                         </>

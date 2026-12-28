@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { MoreVertical, Paperclip, Pencil, Printer, Trash2 } from 'lucide-react';
+import { MoreVertical, Paperclip, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import {
   formatIDR,
   type AdminSectionLabel,
@@ -84,6 +84,7 @@ interface FinanceTabProps {
   onEditExpense: (exp: ExpenseItem) => void;
   onDeleteExpense: (id: string) => void;
   onPreviewReceipt: (img: string) => void;
+  onOpenJournalModal?: () => void;
   exportingPdf?: boolean;
   onExportCustomPdf?: (selection: FinanceReportSelection) => void;
 }
@@ -118,11 +119,11 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   onEditExpense,
   onDeleteExpense,
   onPreviewReceipt,
+  onOpenJournalModal,
   exportingPdf,
   onExportCustomPdf,
 }) => {
   const [chartType, setChartType] = useState<FinanceChartType>('donut');
-  const [journalView, setJournalView] = useState<'umum' | 'buku-besar'>('umum');
   const [selectedAccountCode, setSelectedAccountCode] = useState<string>('all');
 
   // Bottom Print Selector State
@@ -316,38 +317,30 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         seriesPoints={seriesPoints}
       />
 
-      {/* 4. ENTRI JURNAL: JURNAL UMUM & BUKU BESAR UMUM (Standar SAK EMKM) */}
+      {/* 4A. JURNAL UMUM (Standalone Panel + tombol Entri Jurnal di sini) */}
       <div className="panel">
         <div className="panel-header">
           <div>
             <h2 className="panel-title">
-              Entri Jurnal &amp; Buku Besar
+              Jurnal Umum ({generalJournal.length})
             </h2>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-              Bagan akun standar akuntansi Indonesia (SAK EMKM) · {activePeriodLabel}
+              Pencatatan berpasangan (Debit &amp; Kredit) standar akuntansi Indonesia · Otomatis terposting ke Buku Besar Umum
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <div className="portfolio-filters">
-              <button
-                type="button"
-                className={`filter-btn ${journalView === 'umum' ? 'active' : ''}`}
-                onClick={() => setJournalView('umum')}
-              >
-                Jurnal Umum
-              </button>
-              <button
-                type="button"
-                className={`filter-btn ${journalView === 'buku-besar' ? 'active' : ''}`}
-                onClick={() => setJournalView('buku-besar')}
-              >
-                Buku Besar Umum
-              </button>
-            </div>
-          </div>
+          {onOpenJournalModal && (
+            <button
+              type="button"
+              className="btn-primary btn-sm"
+              onClick={onOpenJournalModal}
+            >
+              <Plus size={15} />
+              Entri Jurnal
+            </button>
+          )}
         </div>
 
-        {/* Sub-toolbar */}
+        {/* Sub-toolbar filter */}
         <div
           style={{
             display: 'flex',
@@ -355,7 +348,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             alignItems: 'center',
             gap: 10,
             flexWrap: 'wrap',
-            padding: '12px 20px',
+            padding: '10px 20px',
             borderBottom: '1px solid var(--border-subtle)',
             background: '#fafafa',
           }}
@@ -378,27 +371,12 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               </button>
             ))}
           </div>
-
-          {journalView === 'buku-besar' && (
-            <select
-              className="form-select"
-              style={{ width: 'auto', minWidth: 210, padding: '6px 10px', fontSize: '0.8rem' }}
-              value={selectedAccountCode}
-              onChange={(e) => setSelectedAccountCode(e.target.value)}
-            >
-              <option value="all">Semua Akun ({generalLedger.length})</option>
-              {generalLedger.map((g) => (
-                <option key={g.account.code} value={g.account.code}>
-                  {g.account.code} · {g.account.name}
-                </option>
-              ))}
-            </select>
-          )}
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            {activePeriodLabel}
+          </span>
         </div>
 
-        {/* VIEW: JURNAL UMUM */}
-        {journalView === 'umum' && (
-          <>
+        <>
             <div className="desktop-only-table">
               <table className="data-table">
                 <thead>
@@ -656,11 +634,33 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               </div>
             </div>
           </>
-        )}
+      </div>
 
-        {/* VIEW: BUKU BESAR UMUM */}
-        {journalView === 'buku-besar' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 16 }}>
+      {/* 4B. BUKU BESAR UMUM (Panel Terpisah, Otomatis Terposting dari Jurnal Umum) */}
+      <div className="panel">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Buku Besar Umum ({generalLedger.length} Akun)</h2>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+              Otomatis terposting dari setiap entri di Jurnal Umum · {activePeriodLabel}
+            </p>
+          </div>
+          <select
+            className="form-select"
+            style={{ width: 'auto', minWidth: 220, padding: '6px 10px', fontSize: '0.8rem' }}
+            value={selectedAccountCode}
+            onChange={(e) => setSelectedAccountCode(e.target.value)}
+          >
+            <option value="all">Semua Akun ({generalLedger.length})</option>
+            {generalLedger.map((g) => (
+              <option key={g.account.code} value={g.account.code}>
+                {g.account.code} · {g.account.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 16 }}>
             {visibleLedgerAccounts.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '20px 12px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
                 Belum ada mutasi akun pada periode {activePeriodLabel}.
@@ -741,7 +741,6 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               ))
             )}
           </div>
-        )}
       </div>
 
       {/* 5. Rekap per Periode */}

@@ -16,28 +16,45 @@ export interface AccountDef {
  */
 export const INDONESIAN_COA: AccountDef[] = [
   // ASET (1-xxxx)
-  { code: '1-101', name: 'Kas & Bank Mandiri', group: 'Aset', normalBalance: 'debit' },
-  { code: '1-102', name: 'Piutang Usaha (Klien)', group: 'Aset', normalBalance: 'debit' },
-  { code: '1-103', name: 'Persediaan Kosmetik & Pro-Kit', group: 'Aset', normalBalance: 'debit' },
-  { code: '1-201', name: 'Peralatan & Perlengkapan Studio', group: 'Aset', normalBalance: 'debit' },
+  { code: '1-101', name: 'Kas Tunai Studio', group: 'Aset', normalBalance: 'debit' },
+  { code: '1-102', name: 'Bank Mandiri (Rekening Usaha)', group: 'Aset', normalBalance: 'debit' },
+  { code: '1-103', name: 'Piutang Usaha (Klien)', group: 'Aset', normalBalance: 'debit' },
+  { code: '1-104', name: 'Persediaan Kosmetik & Pro-Kit', group: 'Aset', normalBalance: 'debit' },
+  { code: '1-105', name: 'Perlengkapan Studio (Habis Pakai)', group: 'Aset', normalBalance: 'debit' },
+  { code: '1-106', name: 'Sewa Dibayar Dimuka', group: 'Aset', normalBalance: 'debit' },
+  { code: '1-201', name: 'Peralatan Makeup & Studio', group: 'Aset', normalBalance: 'debit' },
+  { code: '1-202', name: 'Akumulasi Penyusutan Peralatan', group: 'Aset', normalBalance: 'credit' },
+  { code: '1-203', name: 'Kendaraan / Operasional', group: 'Aset', normalBalance: 'debit' },
 
   // LIABILITAS (2-xxxx)
   { code: '2-101', name: 'Pendapatan Diterima Dimuka (DP Klien)', group: 'Liabilitas', normalBalance: 'credit' },
-  { code: '2-102', name: 'Utang Usaha', group: 'Liabilitas', normalBalance: 'credit' },
+  { code: '2-102', name: 'Utang Usaha (Supplier)', group: 'Liabilitas', normalBalance: 'credit' },
+  { code: '2-103', name: 'Utang Gaji / Fee Asisten', group: 'Liabilitas', normalBalance: 'credit' },
+  { code: '2-104', name: 'Utang Pajak', group: 'Liabilitas', normalBalance: 'credit' },
+  { code: '2-201', name: 'Utang Bank / Pinjaman Jangka Panjang', group: 'Liabilitas', normalBalance: 'credit' },
 
   // EKUITAS (3-xxxx)
   { code: '3-101', name: 'Modal Pemilik', group: 'Ekuitas', normalBalance: 'credit' },
+  { code: '3-102', name: 'Prive Pemilik (Penarikan Pribadi)', group: 'Ekuitas', normalBalance: 'debit' },
+  { code: '3-103', name: 'Laba Ditahan', group: 'Ekuitas', normalBalance: 'credit' },
 
   // PENDAPATAN (4-xxxx)
-  { code: '4-101', name: 'Pendapatan Jasa Makeup', group: 'Pendapatan', normalBalance: 'credit' },
-  { code: '4-102', name: 'Pendapatan Lain-lain', group: 'Pendapatan', normalBalance: 'credit' },
+  { code: '4-101', name: 'Pendapatan Jasa Bridal Makeup', group: 'Pendapatan', normalBalance: 'credit' },
+  { code: '4-102', name: 'Pendapatan Jasa Editorial / Event / Party', group: 'Pendapatan', normalBalance: 'credit' },
+  { code: '4-103', name: 'Pendapatan Jasa Home Service & Transport', group: 'Pendapatan', normalBalance: 'credit' },
+  { code: '4-104', name: 'Pendapatan Lain-lain', group: 'Pendapatan', normalBalance: 'credit' },
 
   // BEBAN (5-xxxx)
-  { code: '5-101', name: 'Beban Restock Kosmetik & Perlengkapan', group: 'Beban', normalBalance: 'debit' },
-  { code: '5-102', name: 'Beban Peralatan & Studio', group: 'Beban', normalBalance: 'debit' },
+  { code: '5-101', name: 'Beban Restock Kosmetik & Produk', group: 'Beban', normalBalance: 'debit' },
+  { code: '5-102', name: 'Beban Peralatan & Perawatan Alat', group: 'Beban', normalBalance: 'debit' },
   { code: '5-103', name: 'Beban Transportasi & Akomodasi', group: 'Beban', normalBalance: 'debit' },
-  { code: '5-104', name: 'Beban Pemasaran & Promosi', group: 'Beban', normalBalance: 'debit' },
-  { code: '5-105', name: 'Beban Operasional Lain-lain', group: 'Beban', normalBalance: 'debit' },
+  { code: '5-104', name: 'Beban Pemasaran, Iklan & Endorsement', group: 'Beban', normalBalance: 'debit' },
+  { code: '5-105', name: 'Beban Sewa Studio', group: 'Beban', normalBalance: 'debit' },
+  { code: '5-106', name: 'Beban Listrik, Air & Internet', group: 'Beban', normalBalance: 'debit' },
+  { code: '5-107', name: 'Beban Gaji / Fee Asisten MUA', group: 'Beban', normalBalance: 'debit' },
+  { code: '5-108', name: 'Beban Administrasi Bank', group: 'Beban', normalBalance: 'debit' },
+  { code: '5-109', name: 'Beban Penyusutan Peralatan', group: 'Beban', normalBalance: 'debit' },
+  { code: '5-110', name: 'Beban Operasional Lain-lain', group: 'Beban', normalBalance: 'debit' },
 ];
 
 export const COA_MAP = new Map<string, AccountDef>(
@@ -128,7 +145,19 @@ export function mapEntryToAccounts(entry: SimpleLedgerSource): {
   debitCode: string;
   creditCode: string;
 } {
-  const cashCode = '1-101'; // Kas & Bank Mandiri
+  if (
+    entry.expenseRef?.debitAccountCode &&
+    entry.expenseRef?.creditAccountCode &&
+    COA_MAP.has(entry.expenseRef.debitAccountCode) &&
+    COA_MAP.has(entry.expenseRef.creditAccountCode)
+  ) {
+    return {
+      debitCode: entry.expenseRef.debitAccountCode,
+      creditCode: entry.expenseRef.creditAccountCode,
+    };
+  }
+
+  const bankCode = '1-102'; // Bank Mandiri (Rekening Usaha)
   const descLower = (entry.description || '').toLowerCase();
 
   if (entry.type === 'income') {
@@ -139,27 +168,26 @@ export function mapEntryToAccounts(entry: SimpleLedgerSource): {
       descLower.includes('transfer klien');
 
     if (descLower.includes('dp 50%') && !descLower.includes('pelunasan')) {
-      // DP klien diakui sebagai Pendapatan Diterima Dimuka (2-101)
-      return { debitCode: cashCode, creditCode: '2-101' };
+      return { debitCode: bankCode, creditCode: '2-101' };
     }
     return {
-      debitCode: cashCode,
-      creditCode: isBookingIncome ? '4-101' : '4-102',
+      debitCode: bankCode,
+      creditCode: isBookingIncome ? '4-101' : '4-104',
     };
   }
 
-  // Pengeluaran / Beban
+  // Pengeluaran / Beban (mapping default untuk transaksi lama)
   switch (entry.category) {
     case 'Restock Kosmetik':
-      return { debitCode: '5-101', creditCode: cashCode };
+      return { debitCode: '5-101', creditCode: bankCode };
     case 'Studio & Peralatan':
-      return { debitCode: '5-102', creditCode: cashCode };
+      return { debitCode: '5-102', creditCode: bankCode };
     case 'Transport & Akomodasi':
-      return { debitCode: '5-103', creditCode: cashCode };
+      return { debitCode: '5-103', creditCode: bankCode };
     case 'Marketing':
-      return { debitCode: '5-104', creditCode: cashCode };
+      return { debitCode: '5-104', creditCode: bankCode };
     default:
-      return { debitCode: '5-105', creditCode: cashCode };
+      return { debitCode: '5-110', creditCode: bankCode };
   }
 }
 
