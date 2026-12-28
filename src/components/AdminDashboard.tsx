@@ -35,8 +35,10 @@ import {
 import {
   INDONESIAN_COA,
   buildClientLedger,
+  buildFinancialStatements,
   buildGeneralJournal,
   buildGeneralLedger,
+  buildTaxFiscalReport,
   buildTrialBalance,
   getAccount,
 } from '../utils/accounting';
@@ -196,6 +198,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [selectedPeriodKey, setSelectedPeriodKey] = useState<string>(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [customStartDate, setCustomStartDate] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  });
+  const [customEndDate, setCustomEndDate] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate()
+    ).padStart(2, '0')}`;
   });
   const [exportingFinancePdf, setExportingFinancePdf] = useState(false);
   const [exportingInvPdf, setExportingInvPdf] = useState(false);
@@ -824,6 +836,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const getEntryPeriodKey = (dateStr: string, mode: FinancePeriodMode) => {
     if (mode === 'all') return 'all';
+    if (mode === 'custom') return `${customStartDate}_${customEndDate}`;
     if (mode === 'week') return getWeekKeyFromDate(dateStr);
     if (mode === 'month') return dateStr ? dateStr.slice(0, 7) : 'tanpa-tanggal';
     return dateStr ? dateStr.slice(0, 4) : 'tanpa-tanggal';
@@ -833,6 +846,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setFinancePeriod(nextMode);
     const today = getTodayIso();
     if (nextMode === 'all') setSelectedPeriodKey('all');
+    else if (nextMode === 'custom') setSelectedPeriodKey(`${customStartDate}_${customEndDate}`);
     else if (nextMode === 'week') setSelectedPeriodKey(getWeekKeyFromDate(today));
     else if (nextMode === 'month') setSelectedPeriodKey(today.slice(0, 7));
     else setSelectedPeriodKey(today.slice(0, 4));
@@ -841,6 +855,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const availablePeriodOptions = useMemo(() => {
     if (financePeriod === 'all') {
       return [{ key: 'all', label: 'Semua Periode' }];
+    }
+    if (financePeriod === 'custom') {
+      return [
+        {
+          key: `${customStartDate}_${customEndDate}`,
+          label: formatPeriodLabel('custom', '', customStartDate, customEndDate),
+        },
+      ];
     }
     const keys = new Set<string>();
     const today = getTodayIso();
@@ -854,25 +876,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         key,
         label: formatPeriodLabel(financePeriod, key),
       }));
-  }, [ledgerEntries, financePeriod]);
+  }, [ledgerEntries, financePeriod, customStartDate, customEndDate]);
 
   const activePeriodKey = useMemo(() => {
     if (financePeriod === 'all') return 'all';
+    if (financePeriod === 'custom') return `${customStartDate}_${customEndDate}`;
     const exists = availablePeriodOptions.some((o) => o.key === selectedPeriodKey);
     return exists ? selectedPeriodKey : availablePeriodOptions[0]?.key || 'all';
-  }, [financePeriod, selectedPeriodKey, availablePeriodOptions]);
+  }, [financePeriod, selectedPeriodKey, availablePeriodOptions, customStartDate, customEndDate]);
 
   const activePeriodLabel = useMemo(
-    () => formatPeriodLabel(financePeriod, activePeriodKey),
-    [financePeriod, activePeriodKey]
+    () => formatPeriodLabel(financePeriod, activePeriodKey, customStartDate, customEndDate),
+    [financePeriod, activePeriodKey, customStartDate, customEndDate]
   );
 
   const periodEntries = useMemo(() => {
     if (financePeriod === 'all' || activePeriodKey === 'all') return ledgerEntries;
+    if (financePeriod === 'custom') {
+      const start = customStartDate <= customEndDate ? customStartDate : customEndDate;
+      const end = customStartDate <= customEndDate ? customEndDate : customStartDate;
+      return ledgerEntries.filter((row) => {
+        if (!row.date) return false;
+        if (start && row.date < start) return false;
+        if (end && row.date > end) return false;
+        return true;
+      });
+    }
     return ledgerEntries.filter(
       (row) => getEntryPeriodKey(row.date, financePeriod) === activePeriodKey
     );
-  }, [ledgerEntries, financePeriod, activePeriodKey]);
+  }, [ledgerEntries, financePeriod, activePeriodKey, customStartDate, customEndDate]);
 
   const periodIncome = useMemo(
     () =>
@@ -938,14 +971,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Period breakdown helper (Week / Month / Year)
   const periodSummaries = useMemo(() => {
+    const groupMode: FinancePeriodMode =
+      financePeriod === 'custom' ? 'month' : financePeriod;
+    const sourceRows = financePeriod === 'custom' ? periodEntries : ledgerEntries;
     const groups: Record<
       string,
       { key: string; label: string; income: number; expense: number; count: number }
     > = {};
 
-    for (const row of ledgerEntries) {
-      const key = getEntryPeriodKey(row.date, financePeriod);
-      const label = formatPeriodLabel(financePeriod, key);
+    for (const row of sourceRows) {
+      const key = getEntryPeriodKey(row.date, groupMode);
+      const label = formatPeriodLabel(groupMode, key);
       if (!groups[key]) {
         groups[key] = { key, label, income: 0, expense: 0, count: 0 };
       }
@@ -955,15 +991,70 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     return Object.values(groups).sort((a, b) => b.key.localeCompare(a.key));
-  }, [ledgerEntries, financePeriod]);
+  }, [ledgerEntries, periodEntries, financePeriod]);
 
   const handleExportFinancePdf = async (selection?: FinanceReportSelection) => {
     setExportingFinancePdf(true);
     try {
-      const periodJournal = buildGeneralJournal(periodEntries);
+      const hasCustomOverride = Boolean(
+        selection?.customStartDate && selection?.customEndDate
+      );
+      const expMode: FinancePeriodMode = hasCustomOverride ? 'custom' : financePeriod;
+      const cStart = selection?.customStartDate || customStartDate;
+      const cEnd = selection?.customEndDate || customEndDate;
+      const rangeStart = cStart <= cEnd ? cStart : cEnd;
+      const rangeEnd = cStart <= cEnd ? cEnd : cStart;
+
+      const exportEntries = hasCustomOverride
+        ? ledgerEntries.filter((row) => {
+            if (!row.date) return false;
+            return row.date >= rangeStart && row.date <= rangeEnd;
+          })
+        : periodEntries;
+
+      const expIncome = exportEntries
+        .filter((r) => r.type === 'income')
+        .reduce((s, r) => s + r.amount, 0);
+      const expExpense = exportEntries
+        .filter((r) => r.type === 'expense')
+        .reduce((s, r) => s + r.amount, 0);
+
+      const catMap: Record<string, number> = {};
+      for (const row of exportEntries) {
+        if (row.type === 'expense') {
+          catMap[row.category] = (catMap[row.category] || 0) + row.amount;
+        }
+      }
+      const expByCat = Object.entries(catMap)
+        .sort((a, b) => b[1] - a[1])
+        .map(([category, amount]) => ({
+          category,
+          amount,
+          pct: expExpense > 0 ? Math.round((amount / expExpense) * 100) : 0,
+        }));
+
+      const expPeriodKey = hasCustomOverride
+        ? `${rangeStart}_${rangeEnd}`
+        : activePeriodKey;
+      const expPeriodLabel = hasCustomOverride
+        ? formatPeriodLabel('custom', expPeriodKey, rangeStart, rangeEnd)
+        : activePeriodLabel;
+
+      const periodJournal = buildGeneralJournal(exportEntries);
       const periodLedgerAccounts = buildGeneralLedger(periodJournal);
       const trialBalance = buildTrialBalance(periodLedgerAccounts, totalReceivables);
       const clientLedger = buildClientLedger(bookings, formatBookingCode);
+      const statements = buildFinancialStatements(
+        periodJournal,
+        periodLedgerAccounts,
+        clientLedger.totalReceivables,
+        totalKitValue
+      );
+      const taxReport = buildTaxFiscalReport(
+        exportEntries,
+        bookings,
+        formatBookingCode
+      );
       const seriesPoints = [...periodSummaries]
         .sort((a, b) => a.key.localeCompare(b.key))
         .map((p) => ({
@@ -973,18 +1064,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }));
 
       await downloadFinanceReportPdf({
-        mode: financePeriod,
-        periodKey: activePeriodKey,
-        periodLabel: activePeriodLabel,
-        income: periodIncome,
-        expense: periodExpense,
+        mode: expMode,
+        periodKey: expPeriodKey,
+        periodLabel: expPeriodLabel,
+        income: expIncome,
+        expense: expExpense,
         receivablesTotal: totalReceivables,
         receivables: receivables.map(({ booking, remaining }) => ({
           booking,
           bookingCode: formatBookingCode(booking),
           remaining,
         })),
-        entries: periodEntries.map((row) => ({
+        entries: exportEntries.map((row) => ({
           id: row.id,
           date: row.date,
           type: row.type,
@@ -992,10 +1083,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           description: row.description,
           amount: row.amount,
         })),
-        expenseByCategory: periodExpenseByCategory,
+        expenseByCategory: expByCat,
         seriesPoints,
+        generalLedger: periodLedgerAccounts,
         trialBalance,
         clientLedger,
+        statements,
+        taxReport,
         selection,
         studio: {
           brandName: siteContent.brandName,
@@ -2539,6 +2633,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             activePeriodKey={activePeriodKey}
             activePeriodLabel={activePeriodLabel}
             onSelectPeriodKey={setSelectedPeriodKey}
+            customStartDate={customStartDate}
+            customEndDate={customEndDate}
+            onChangeCustomStartDate={setCustomStartDate}
+            onChangeCustomEndDate={setCustomEndDate}
             periodIncome={periodIncome}
             periodIncomeCount={periodIncomeCount}
             periodExpense={periodExpense}

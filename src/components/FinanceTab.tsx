@@ -61,6 +61,10 @@ interface FinanceTabProps {
   activePeriodKey: string;
   activePeriodLabel: string;
   onSelectPeriodKey: (key: string) => void;
+  customStartDate: string;
+  customEndDate: string;
+  onChangeCustomStartDate: (val: string) => void;
+  onChangeCustomEndDate: (val: string) => void;
   periodIncome: number;
   periodIncomeCount: number;
   periodExpense: number;
@@ -98,6 +102,10 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   activePeriodKey,
   activePeriodLabel,
   onSelectPeriodKey,
+  customStartDate,
+  customEndDate,
+  onChangeCustomStartDate,
+  onChangeCustomEndDate,
   periodIncome,
   periodIncomeCount,
   periodExpense,
@@ -105,7 +113,6 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   periodNet,
   periodMargin,
   totalRevenue,
-  periodExpenseByCategory,
   ledgerFilter,
   onChangeLedgerFilter,
   filteredLedger,
@@ -129,11 +136,19 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   >('jurnal-umum');
   const [selectedAccountCode, setSelectedAccountCode] = useState<string>('all');
 
-  // Bottom Print Selector State
-  const [printFinancialReport, setPrintFinancialReport] = useState(true);
-  const [printTrialBalance, setPrintTrialBalance] = useState(true);
-  const [printClientLedger, setPrintClientLedger] = useState(true);
+  // Bottom Print Selector State (3 Menu Groups + Custom Print Range + Chart)
+  const [printNeraca, setPrintNeraca] = useState(true);
+  const [printLabaRugi, setPrintLabaRugi] = useState(true);
+  const [printArusKas, setPrintArusKas] = useState(true);
+  const [printBukuBesarUmum, setPrintBukuBesarUmum] = useState(false);
+  const [printBukuBesarKlien, setPrintBukuBesarKlien] = useState(true);
+  const [printNeracaSaldo, setPrintNeracaSaldo] = useState(true);
+  const [printPajakFiskal, setPrintPajakFiskal] = useState(false);
+  const [printFakturPajak, setPrintFakturPajak] = useState(false);
   const [printChartType, setPrintChartType] = useState<FinanceChartType>('donut');
+  const [useCustomPrintDates, setUseCustomPrintDates] = useState(false);
+  const [printStartDate, setPrintStartDate] = useState(customStartDate);
+  const [printEndDate, setPrintEndDate] = useState(customEndDate);
 
   const generalJournal = useMemo(
     () => buildGeneralJournal(filteredLedger),
@@ -188,7 +203,14 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   );
 
   const canPrint =
-    printFinancialReport || printTrialBalance || printClientLedger;
+    printNeraca ||
+    printLabaRugi ||
+    printArusKas ||
+    printBukuBesarUmum ||
+    printBukuBesarKlien ||
+    printNeracaSaldo ||
+    printPajakFiskal ||
+    printFakturPajak;
 
   const handlePrintClick = () => {
     if (!canPrint) {
@@ -196,16 +218,24 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
       return;
     }
     onExportCustomPdf?.({
-      includeFinancialReport: printFinancialReport,
-      includeTrialBalance: printTrialBalance,
-      includeClientLedger: printClientLedger,
+      neracaKeuangan: printNeraca,
+      labaRugi: printLabaRugi,
+      arusKas: printArusKas,
+      bukuBesarUmum: printBukuBesarUmum,
+      bukuBesarKlien: printBukuBesarKlien,
+      neracaSaldo: printNeracaSaldo,
+      laporanPajakFiskal: printPajakFiskal,
+      dataFakturPajak: printFakturPajak,
       chartType: printChartType,
+      ...(useCustomPrintDates && printStartDate && printEndDate
+        ? { customStartDate: printStartDate, customEndDate: printEndDate }
+        : {}),
     });
   };
 
   return (
     <>
-      {/* 1. Filter Periode */}
+      {/* 1. Filter Periode & Custom Tanggal */}
       <div className="finance-period-bar">
         <div className="portfolio-filters">
           {(
@@ -213,6 +243,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               ['week', 'Mingguan'],
               ['month', 'Bulanan'],
               ['year', 'Tahunan'],
+              ['custom', 'Custom Tanggal'],
               ['all', 'Semua'],
             ] as const
           ).map(([val, label]) => (
@@ -228,7 +259,25 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         </div>
 
         <div className="finance-period-controls">
-          {financePeriod !== 'all' && (
+          {financePeriod === 'custom' ? (
+            <div className="custom-date-range">
+              <input
+                type="date"
+                className="form-input custom-date-input"
+                aria-label="Dari tanggal"
+                value={customStartDate}
+                onChange={(e) => onChangeCustomStartDate(e.target.value)}
+              />
+              <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>s/d</span>
+              <input
+                type="date"
+                className="form-input custom-date-input"
+                aria-label="Sampai tanggal"
+                value={customEndDate}
+                onChange={(e) => onChangeCustomEndDate(e.target.value)}
+              />
+            </div>
+          ) : financePeriod !== 'all' ? (
             <select
               className="form-select finance-period-select"
               aria-label="Pilih periode laporan keuangan"
@@ -241,84 +290,73 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 </option>
               ))}
             </select>
-          )}
-          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+          ) : null}
+          <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
             {periodEntriesCount} transaksi
           </span>
         </div>
       </div>
 
-      {/* 2. REKAPITULASI (Atas) */}
-      <div style={{ marginBottom: 10 }}>
-        <div
-          style={{
-            fontSize: '0.72rem',
-            fontWeight: 700,
-            letterSpacing: '0.12em',
-            textTransform: 'uppercase',
-            color: 'var(--text-muted)',
-            marginBottom: 8,
-          }}
-        >
-          Rekapitulasi Keuangan · {activePeriodLabel}
-        </div>
-        <div className="kpi-grid-4">
-          <div className="kpi-card">
-            <div className="kpi-label">{labels.card1Label}</div>
-            <div className="kpi-value" style={{ color: '#2f6b47' }}>
+      {/* 2. REKAPITULASI (Kiri) + GRAFIK KECIL & FITURNYA (Kanan) */}
+      <div className="finance-hero-grid">
+        <div className="finance-rekap-grid">
+          <div className="rekap-card">
+            <div className="rekap-label">{labels.card1Label}</div>
+            <div className="rekap-value" style={{ color: '#2f6b47' }}>
               {formatIDR(periodIncome)}
             </div>
-            <div className="kpi-hint">
+            <div className="rekap-sub">
               {periodIncomeCount} masuk · Kontrak {formatIDR(totalRevenue)}
             </div>
           </div>
-          <div className="kpi-card">
-            <div className="kpi-label">{labels.card2Label}</div>
-            <div className="kpi-value" style={{ color: '#111111' }}>
+
+          <div className="rekap-card">
+            <div className="rekap-label">{labels.card2Label}</div>
+            <div className="rekap-value" style={{ color: '#111111' }}>
               {formatIDR(periodExpense)}
             </div>
-            <div className="kpi-hint">
+            <div className="rekap-sub">
               {periodExpenseCount} keluar &amp; restock
             </div>
           </div>
-          <div className="kpi-card">
-            <div className="kpi-label">{labels.card3Label}</div>
+
+          <div className="rekap-card">
+            <div className="rekap-label">{labels.card3Label}</div>
             <div
-              className="kpi-value"
+              className="rekap-value"
               style={{ color: periodNet >= 0 ? '#2f6b47' : '#8c2f2f' }}
             >
               {formatIDR(periodNet)}
             </div>
-            <div className="kpi-hint">
+            <div className="rekap-sub">
               {periodIncome > 0 ? `Margin laba ${periodMargin}%` : 'Pendapatan − Beban'}
             </div>
           </div>
-          <div className="kpi-card">
-            <div className="kpi-label">{labels.card4Label}</div>
+
+          <div className="rekap-card">
+            <div className="rekap-label">{labels.card4Label}</div>
             <div
-              className="kpi-value"
+              className="rekap-value"
               style={{ color: totalReceivables > 0 ? '#7a5c36' : '#2f6b47' }}
             >
               {formatIDR(totalReceivables)}
             </div>
-            <div className="kpi-hint">
+            <div className="rekap-sub">
               {receivables.length} booking belum lunas
             </div>
           </div>
         </div>
-      </div>
 
-      {/* 3. GRAFIK (Pilih Lingkaran / Batang / Garis / Sembunyikan) */}
-      <FinanceChartPanel
-        chartType={chartType}
-        onChangeChartType={setChartType}
-        income={periodIncome}
-        expense={periodExpense}
-        receivablesTotal={totalReceivables}
-        periodLabel={activePeriodLabel}
-        expenseByCategory={periodExpenseByCategory}
-        seriesPoints={seriesPoints}
-      />
+        <FinanceChartPanel
+          compact
+          chartType={chartType}
+          onChangeChartType={setChartType}
+          income={periodIncome}
+          expense={periodExpense}
+          periodLabel={activePeriodLabel}
+          seriesPoints={seriesPoints}
+        />
+      </div>
 
       {/* 4. PANEL AKUNTANSI TERINTEGRASI (Jurnal Umum | Buku Besar Umum | Buku Besar Klien) */}
       <div className="panel">
@@ -983,13 +1021,13 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         </div>
       )}
 
-      {/* 7. PILIHAN CETAK PDF (Di bawah) */}
+      {/* 7. PILIHAN CETAK LAPORAN AKUNTANSI (3 Menu: Statement | Buku Besar | Pajak & Fiskal) */}
       <div className="panel">
         <div className="panel-header">
           <div>
             <h2 className="panel-title">Cetak Laporan Akuntansi (PDF)</h2>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-              Pilih jenis laporan &amp; model grafik yang ingin dicantumkan untuk periode <strong>{activePeriodLabel}</strong>
+              Pilih menu laporan, rentang tanggal, &amp; model grafik yang ingin dicetak
             </p>
           </div>
           <button
@@ -1004,48 +1042,160 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         </div>
 
         <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="print-options-grid">
-            <label className="print-option-card">
+          {/* Custom Date Range for Print */}
+          <div className="print-date-bar">
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
               <input
                 type="checkbox"
-                checked={printFinancialReport}
-                onChange={(e) => setPrintFinancialReport(e.target.checked)}
+                checked={useCustomPrintDates}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setUseCustomPrintDates(checked);
+                  if (checked) {
+                    setPrintStartDate((prev) => prev || customStartDate);
+                    setPrintEndDate((prev) => prev || customEndDate);
+                  }
+                }}
+                style={{ accentColor: '#111111' }}
               />
-              <div>
-                <strong>Laporan Keuangan</strong>
-                <span>Rekapitulasi, Laba/Rugi &amp; ringkasan jurnal transaksi</span>
-              </div>
+              Gunakan rentang tanggal custom khusus cetak
             </label>
 
-            <label className="print-option-card">
-              <input
-                type="checkbox"
-                checked={printTrialBalance}
-                onChange={(e) => setPrintTrialBalance(e.target.checked)}
-              />
-              <div>
-                <strong>Neraca Saldo</strong>
-                <span>
-                  {trialBalance.rows.length} akun SAK EMKM ·{' '}
-                  {trialBalance.isBalanced ? 'Seimbang' : 'Selisih'} (
-                  {formatIDR(trialBalance.totalDebit)})
-                </span>
+            {useCustomPrintDates ? (
+              <div className="custom-date-range">
+                <input
+                  type="date"
+                  className="form-input custom-date-input"
+                  aria-label="Dari tanggal cetak"
+                  value={printStartDate}
+                  onChange={(e) => setPrintStartDate(e.target.value)}
+                />
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>s/d</span>
+                <input
+                  type="date"
+                  className="form-input custom-date-input"
+                  aria-label="Sampai tanggal cetak"
+                  value={printEndDate}
+                  onChange={(e) => setPrintEndDate(e.target.value)}
+                />
               </div>
-            </label>
-
-            <label className="print-option-card">
-              <input
-                type="checkbox"
-                checked={printClientLedger}
-                onChange={(e) => setPrintClientLedger(e.target.checked)}
-              />
-              <div>
-                <strong>Buku Besar Klien</strong>
-                <span>Data kontrak, DP/terbayar &amp; sisa piutang usaha per klien</span>
-              </div>
-            </label>
+            ) : (
+              <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                Periode aktif: <strong>{activePeriodLabel}</strong>
+              </span>
+            )}
           </div>
 
+          {/* 3 Structured Report Menus */}
+          <div className="print-menu-grid">
+            {/* Menu 1: Laporan Statement */}
+            <div className="print-menu-group">
+              <div className="print-menu-heading">Laporan Statement</div>
+              <label className="print-check-item">
+                <input
+                  type="checkbox"
+                  checked={printNeraca}
+                  onChange={(e) => setPrintNeraca(e.target.checked)}
+                />
+                <div>
+                  <strong>Neraca Keuangan</strong>
+                  <span>Aset, Liabilitas &amp; Ekuitas (Posisi Keuangan)</span>
+                </div>
+              </label>
+              <label className="print-check-item">
+                <input
+                  type="checkbox"
+                  checked={printLabaRugi}
+                  onChange={(e) => setPrintLabaRugi(e.target.checked)}
+                />
+                <div>
+                  <strong>Laba dan Rugi</strong>
+                  <span>Pendapatan, Beban Operasional &amp; Laba Bersih</span>
+                </div>
+              </label>
+              <label className="print-check-item">
+                <input
+                  type="checkbox"
+                  checked={printArusKas}
+                  onChange={(e) => setPrintArusKas(e.target.checked)}
+                />
+                <div>
+                  <strong>Laporan Alur Kas</strong>
+                  <span>Arus Kas Operasi, Investasi, Pendanaan &amp; Saldo Kas/Bank</span>
+                </div>
+              </label>
+            </div>
+
+            {/* Menu 2: Buku Besar */}
+            <div className="print-menu-group">
+              <div className="print-menu-heading">Buku Besar</div>
+              <label className="print-check-item">
+                <input
+                  type="checkbox"
+                  checked={printBukuBesarUmum}
+                  onChange={(e) => setPrintBukuBesarUmum(e.target.checked)}
+                />
+                <div>
+                  <strong>Buku Besar Umum</strong>
+                  <span>Mutasi &amp; saldo berjalan ({generalLedger.length} akun aktif)</span>
+                </div>
+              </label>
+              <label className="print-check-item">
+                <input
+                  type="checkbox"
+                  checked={printBukuBesarKlien}
+                  onChange={(e) => setPrintBukuBesarKlien(e.target.checked)}
+                />
+                <div>
+                  <strong>Buku Besar Klien</strong>
+                  <span>Kontrak, DP/terbayar &amp; piutang ({clientLedger.rows.length} klien)</span>
+                </div>
+              </label>
+              <label className="print-check-item">
+                <input
+                  type="checkbox"
+                  checked={printNeracaSaldo}
+                  onChange={(e) => setPrintNeracaSaldo(e.target.checked)}
+                />
+                <div>
+                  <strong>Neraca Saldo</strong>
+                  <span>
+                    {trialBalance.rows.length} akun ·{' '}
+                    {trialBalance.isBalanced ? 'Seimbang' : 'Selisih'}
+                  </span>
+                </div>
+              </label>
+            </div>
+
+            {/* Menu 3: Pajak & Fiskal */}
+            <div className="print-menu-group">
+              <div className="print-menu-heading">Pajak &amp; Fiskal</div>
+              <label className="print-check-item">
+                <input
+                  type="checkbox"
+                  checked={printPajakFiskal}
+                  onChange={(e) => setPrintPajakFiskal(e.target.checked)}
+                />
+                <div>
+                  <strong>Laporan Pajak &amp; Fiskal</strong>
+                  <span>Omzet Bruto &amp; Estimasi PPh Final UMKM 0,5% (PP 55/2022)</span>
+                </div>
+              </label>
+              <label className="print-check-item">
+                <input
+                  type="checkbox"
+                  checked={printFakturPajak}
+                  onChange={(e) => setPrintFakturPajak(e.target.checked)}
+                />
+                <div>
+                  <strong>Data Faktur Pajak</strong>
+                  <span>Rekap No. Faktur, DPP &amp; PPh per transaksi masuk</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          {/* Chart Selection for PDF */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, borderTop: '1px solid var(--border-subtle)', paddingTop: 14 }}>
             <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
               Cantumkan Grafik di PDF:

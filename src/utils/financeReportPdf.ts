@@ -7,11 +7,14 @@ import {
 } from '../data/studioData';
 import type {
   ClientLedgerRow,
+  FinancialStatementsData,
+  GeneralLedgerAccount,
+  TaxFiscalReportData,
   TrialBalanceRow,
 } from './accounting';
 import type { ChartSeriesPoint, FinanceChartType } from '../components/FinanceChartPanel';
 
-export type FinancePeriodMode = 'week' | 'month' | 'year' | 'all';
+export type FinancePeriodMode = 'week' | 'month' | 'year' | 'custom' | 'all';
 
 export interface FinanceLedgerRow {
   id: string;
@@ -23,10 +26,21 @@ export interface FinanceLedgerRow {
 }
 
 export interface FinanceReportSelection {
-  includeFinancialReport: boolean;
-  includeTrialBalance: boolean;
-  includeClientLedger: boolean;
+  // 1. Menu Laporan Statement
+  neracaKeuangan: boolean;
+  labaRugi: boolean;
+  arusKas: boolean;
+  // 2. Menu Buku Besar
+  bukuBesarUmum: boolean;
+  bukuBesarKlien: boolean;
+  neracaSaldo: boolean;
+  // 3. Menu Pajak & Fiskal
+  laporanPajakFiskal: boolean;
+  dataFakturPajak: boolean;
+  // Grafik & opsi custom tanggal cetak
   chartType: FinanceChartType;
+  customStartDate?: string;
+  customEndDate?: string;
 }
 
 export interface FinanceReportPayload {
@@ -40,6 +54,7 @@ export interface FinanceReportPayload {
   entries: FinanceLedgerRow[];
   expenseByCategory: Array<{ category: string; amount: number; pct: number }>;
   seriesPoints?: ChartSeriesPoint[];
+  generalLedger?: GeneralLedgerAccount[];
   trialBalance?: {
     rows: TrialBalanceRow[];
     totalDebit: number;
@@ -52,6 +67,8 @@ export interface FinanceReportPayload {
     totalPaid: number;
     totalReceivables: number;
   };
+  statements?: FinancialStatementsData;
+  taxReport?: TaxFiscalReportData;
   selection?: FinanceReportSelection;
   studio: {
     brandName: string;
@@ -92,6 +109,16 @@ const ID_MONTHS_SHORT = [
   'Des',
 ];
 
+export function formatIndonesianShortDate(iso?: string): string {
+  if (!iso) return '-';
+  const parts = iso.split('-');
+  if (parts.length !== 3) return iso;
+  const m = parseInt(parts[1], 10);
+  const d = parseInt(parts[2], 10);
+  if (Number.isNaN(m) || Number.isNaN(d) || m < 1 || m > 12) return iso;
+  return `${String(d).padStart(2, '0')} ${ID_MONTHS_SHORT[m - 1]} ${parts[0]}`;
+}
+
 export function getWeekKeyFromDate(dateStr: string): string {
   const dt = new Date(`${dateStr}T00:00:00`);
   if (Number.isNaN(dt.getTime())) return 'tanpa-tanggal';
@@ -101,7 +128,17 @@ export function getWeekKeyFromDate(dateStr: string): string {
   return `${dt.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
 }
 
-export function formatPeriodLabel(mode: FinancePeriodMode, key: string): string {
+export function formatPeriodLabel(
+  mode: FinancePeriodMode,
+  key: string,
+  customStart?: string,
+  customEnd?: string
+): string {
+  if (mode === 'custom') {
+    const s = formatIndonesianShortDate(customStart);
+    const e = formatIndonesianShortDate(customEnd);
+    return `${s} – ${e}`;
+  }
   if (mode === 'all' || key === 'all') return 'Semua Periode';
   if (mode === 'year') return `Tahun ${key}`;
   if (mode === 'month') {
@@ -131,6 +168,7 @@ export function getPeriodModeTitle(mode: FinancePeriodMode): string {
   if (mode === 'week') return 'Mingguan';
   if (mode === 'month') return 'Bulanan';
   if (mode === 'year') return 'Tahunan';
+  if (mode === 'custom') return 'Periode Khusus';
   return 'Keseluruhan';
 }
 
@@ -216,7 +254,6 @@ function renderBarCanvasDataUrl(series: ChartSeriesPoint[]): string | null {
     const innerW = w - padX * 2;
     const innerH = h - padTop - padBottom;
 
-    // Baseline
     ctx.strokeStyle = '#d4d4d4';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -271,7 +308,6 @@ function renderLineCanvasDataUrl(series: ChartSeriesPoint[]): string | null {
     const innerW = w - padX * 2;
     const innerH = h - padTop - padBottom;
 
-    // Gridlines
     [0, 0.5, 1].forEach((t) => {
       const gy = padTop + innerH * (1 - t);
       ctx.strokeStyle = '#e5e5e5';
@@ -286,7 +322,6 @@ function renderLineCanvasDataUrl(series: ChartSeriesPoint[]): string | null {
       pts.length === 1 ? w / 2 : padX + (i / (pts.length - 1)) * innerW;
     const getY = (val: number) => padTop + innerH - (val / maxVal) * innerH;
 
-    // Income line
     if (pts.length > 1) {
       ctx.strokeStyle = '#2f6b47';
       ctx.lineWidth = 3.5;
@@ -346,9 +381,14 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
   };
 
   const sel: FinanceReportSelection = payload.selection || {
-    includeFinancialReport: true,
-    includeTrialBalance: false,
-    includeClientLedger: fmt.showReceivables,
+    neracaKeuangan: true,
+    labaRugi: true,
+    arusKas: true,
+    bukuBesarUmum: false,
+    bukuBesarKlien: fmt.showReceivables,
+    neracaSaldo: true,
+    laporanPajakFiskal: false,
+    dataFakturPajak: false,
     chartType: fmt.showChart ? 'donut' : 'none',
   };
 
@@ -359,300 +399,378 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
   const marginPct = payload.income > 0 ? Math.round((net / payload.income) * 100) : 0;
 
   let y = 16;
+  let sectionRendered = false;
 
   const drawLetterhead = (rightTitle: string) => {
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
+    doc.setFontSize(13.5);
     doc.setTextColor(17, 17, 17);
     doc.text(payload.studio.brandName || 'Makeupartist.byagnayu', marginX, y);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
+    doc.setFontSize(8.2);
     doc.setTextColor(95, 95, 95);
     const contactLine = [payload.studio.email, payload.studio.phone]
       .filter(Boolean)
       .join(' · ');
-    if (contactLine) doc.text(contactLine, marginX, y + 5);
-    if (payload.studio.address) doc.text(payload.studio.address, marginX, y + 9.5);
+    if (contactLine) doc.text(contactLine, marginX, y + 4.8);
+    if (payload.studio.address) doc.text(payload.studio.address, marginX, y + 9);
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11.5);
+    doc.setFontSize(11);
     doc.setTextColor(17, 17, 17);
     doc.text(rightTitle, pageW - marginX, y, { align: 'right' });
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
+    doc.setFontSize(8.2);
     doc.setTextColor(80, 80, 80);
-    doc.text(`Periode: ${payload.periodLabel}`, pageW - marginX, y + 5, { align: 'right' });
+    doc.text(`Periode: ${payload.periodLabel}`, pageW - marginX, y + 4.8, { align: 'right' });
 
     const printedDate = new Date().toLocaleDateString('id-ID', {
       day: '2-digit',
       month: 'long',
       year: 'numeric',
     });
-    doc.text(`Dicetak: ${printedDate}`, pageW - marginX, y + 9.5, { align: 'right' });
+    doc.text(`Dicetak: ${printedDate}`, pageW - marginX, y + 9, { align: 'right' });
 
-    y += 14;
+    y += 13;
     doc.setDrawColor(17, 17, 17);
     doc.setLineWidth(0.5);
     doc.line(marginX, y, pageW - marginX, y);
     y += 7;
   };
 
-  const titlePrefix = (fmt.reportTitlePrefix || 'LAPORAN KEUANGAN').trim().toUpperCase();
-  const mainTitle =
-    sel.includeFinancialReport
-      ? `${titlePrefix} ${modeTitle.toUpperCase()}`
-      : sel.includeTrialBalance && !sel.includeClientLedger
-      ? `NERACA SALDO ${modeTitle.toUpperCase()}`
-      : sel.includeClientLedger && !sel.includeTrialBalance
-      ? `BUKU BESAR KLIEN`
-      : `LAPORAN AKUNTANSI ${modeTitle.toUpperCase()}`;
-
-  drawLetterhead(mainTitle);
-
-  let sectionRendered = false;
-
-  // =========================================================================
-  // 1. LAPORAN KEUANGAN (LABA RUGI & REKAPITULASI)
-  // =========================================================================
-  if (sel.includeFinancialReport) {
+  const startSection = (title: string, minHeight = 46) => {
+    if (sectionRendered) {
+      if (y + minHeight > pageH - 20) {
+        doc.addPage();
+        y = 16;
+        drawLetterhead(title);
+      } else {
+        y += 4;
+      }
+    }
     sectionRendered = true;
+  };
 
-    // 4 Summary Boxes
-    const boxGap = 3;
-    const boxW = (contentW - boxGap * 3) / 4;
-    const boxH = 17;
-    const summaryBoxes = [
-      { label: 'TOTAL PENDAPATAN', value: formatIDR(payload.income), color: [47, 107, 71] as [number, number, number] },
-      { label: 'TOTAL BEBAN / KELUAR', value: formatIDR(payload.expense), color: [34, 34, 34] as [number, number, number] },
-      { label: 'LABA / RUGI BERSIH', value: formatIDR(net), color: net >= 0 ? ([47, 107, 71] as [number, number, number]) : ([140, 47, 47] as [number, number, number]) },
-      { label: 'PIUTANG KLIEN', value: formatIDR(payload.receivablesTotal), color: [122, 92, 54] as [number, number, number] },
-    ];
-
-    summaryBoxes.forEach((box, idx) => {
-      const bx = marginX + idx * (boxW + boxGap);
-      doc.setFillColor(247, 247, 247);
-      doc.setDrawColor(220, 220, 220);
-      doc.setLineWidth(0.25);
-      doc.roundedRect(bx, y, boxW, boxH, 1.5, 1.5, 'FD');
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(6.5);
-      doc.setTextColor(115, 115, 115);
-      doc.text(box.label, bx + 3, y + 5.5);
-
-      doc.setFontSize(9.2);
-      doc.setTextColor(box.color[0], box.color[1], box.color[2]);
-      doc.text(box.value, bx + 3, y + 12.2);
-    });
-
-    y += boxH + 7;
-
-    // Optional Chart Block (Lingkaran / Batang / Garis)
-    if (sel.chartType !== 'none') {
-      const series =
-        payload.seriesPoints && payload.seriesPoints.length > 0
-          ? payload.seriesPoints
-          : [{ label: payload.periodLabel.slice(0, 10), income: payload.income, expense: payload.expense }];
-
-      const chartH = sel.chartType === 'donut' ? 48 : 52;
-      doc.setDrawColor(226, 226, 226);
-      doc.setLineWidth(0.25);
-      doc.roundedRect(marginX, y, contentW, chartH, 1.5, 1.5, 'S');
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.5);
-      doc.setTextColor(17, 17, 17);
-      const chartTitle =
-        sel.chartType === 'donut'
-          ? 'GRAFIK LINGKARAN — POSISI KEUANGAN'
-          : sel.chartType === 'bar'
-          ? 'GRAFIK BATANG — PERBANDINGAN ARUS KAS'
-          : 'GRAFIK GARIS — TREN ARUS KAS';
-      doc.text(chartTitle, marginX + 4, y + 6);
-
-      if (sel.chartType === 'donut') {
-        const imgUrl = renderDonutCanvasDataUrl(payload.income, payload.expense);
-        if (imgUrl) doc.addImage(imgUrl, 'PNG', marginX + 6, y + 9, 36, 36);
-      } else if (sel.chartType === 'bar') {
-        const imgUrl = renderBarCanvasDataUrl(series);
-        if (imgUrl) doc.addImage(imgUrl, 'PNG', marginX + 4, y + 9, 68, 38);
-      } else if (sel.chartType === 'line') {
-        const imgUrl = renderLineCanvasDataUrl(series);
-        if (imgUrl) doc.addImage(imgUrl, 'PNG', marginX + 4, y + 9, 68, 38);
-      }
-
-      const lx = sel.chartType === 'donut' ? marginX + 48 : marginX + 78;
-      let ly = y + 14;
-
-      doc.setFontSize(8.2);
-      doc.setFillColor(47, 107, 71);
-      doc.rect(lx, ly - 2.6, 2.6, 2.6, 'F');
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(34, 34, 34);
-      doc.text(`Pendapatan (${incomePct}%)`, lx + 4.2, ly);
-      doc.setTextColor(47, 107, 71);
-      doc.text(formatIDR(payload.income), pageW - marginX - 5, ly, { align: 'right' });
-
-      ly += 6.5;
-      doc.setFillColor(34, 34, 34);
-      doc.rect(lx, ly - 2.6, 2.6, 2.6, 'F');
-      doc.setTextColor(34, 34, 34);
-      doc.text(`Beban (${expensePct}%)`, lx + 4.2, ly);
-      doc.text(formatIDR(payload.expense), pageW - marginX - 5, ly, { align: 'right' });
-
-      ly += 4.5;
-      doc.setDrawColor(220, 220, 220);
-      doc.line(lx, ly, pageW - marginX - 5, ly);
-      ly += 5;
-
-      doc.setTextColor(17, 17, 17);
-      doc.text(`Laba Bersih (${marginPct}%)`, lx, ly);
-      doc.setTextColor(net >= 0 ? 47 : 140, net >= 0 ? 107 : 47, net >= 0 ? 71 : 47);
-      doc.text(formatIDR(net), pageW - marginX - 5, ly, { align: 'right' });
-
-      if (fmt.showCategoryBreakdown) {
-        ly += 6.5;
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.2);
-        doc.setTextColor(100, 100, 100);
-        const maxTextW = pageW - marginX - 6 - lx;
-        if (payload.expenseByCategory.length > 0) {
-          const topCats = payload.expenseByCategory
-            .slice(0, 3)
-            .map((c) => `${c.category}: ${c.pct}%`)
-            .join(' · ');
-          doc.text(doc.splitTextToSize(`Beban terbesar: ${topCats}`, maxTextW), lx, ly);
-        } else {
-          doc.text('Belum ada beban pada periode ini.', lx, ly);
-        }
-      }
-
-      y += chartH + 7;
-    }
-
-    // History Jurnal Table
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.2);
-    doc.setTextColor(17, 17, 17);
-    doc.text(`RINGKASAN JURNAL TRANSAKSI (${payload.entries.length})`, marginX, y);
-    y += 4;
-
-    const colDate = marginX;
-    const colRef = marginX + 22;
-    const colDesc = marginX + 46;
-    const colDebit = pageW - marginX - 33;
-    const colCredit = pageW - marginX - 2;
-
-    const drawHeader = () => {
-      doc.setFillColor(242, 242, 242);
-      doc.rect(marginX, y, contentW, 7, 'F');
-      doc.setDrawColor(200, 200, 200);
-      doc.line(marginX, y + 7, pageW - marginX, y + 7);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.2);
-      doc.setTextColor(60, 60, 60);
-      doc.text('TANGGAL', colDate + 1.5, y + 4.7);
-      doc.text('REF / ID', colRef, y + 4.7);
-      doc.text('KETERANGAN & KATEGORI', colDesc, y + 4.7);
-      doc.text('MASUK (DEBIT)', colDebit, y + 4.7, { align: 'right' });
-      doc.text('KELUAR (KREDIT)', colCredit, y + 4.7, { align: 'right' });
-      y += 7;
-    };
-
-    drawHeader();
-
-    if (payload.entries.length === 0) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(120, 120, 120);
-      doc.text('Tidak ada transaksi pada periode ini.', marginX + 3, y + 6.5);
-      y += 11;
-    } else {
-      doc.setFontSize(7.4);
-      payload.entries.forEach((row) => {
-        const desc = `${row.description} [${row.category}]`;
-        const wrapped = doc.splitTextToSize(desc, 68);
-        const rowH = Math.max(6.4, wrapped.length * 3.5 + 2.6);
-        if (y + rowH > pageH - 26) {
-          doc.addPage();
-          y = 16;
-          drawHeader();
-        }
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(60, 60, 60);
-        doc.text(row.date || '-', colDate + 1.5, y + 4.2);
-        doc.text(row.id.slice(0, 12), colRef, y + 4.2);
-        doc.setTextColor(17, 17, 17);
-        doc.text(wrapped, colDesc, y + 4.2);
-        if (row.type === 'income') {
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(47, 107, 71);
-          doc.text(formatIDR(row.amount), colDebit, y + 4.2, { align: 'right' });
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(160, 160, 160);
-          doc.text('-', colCredit, y + 4.2, { align: 'right' });
-        } else {
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(160, 160, 160);
-          doc.text('-', colDebit, y + 4.2, { align: 'right' });
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(34, 34, 34);
-          doc.text(formatIDR(row.amount), colCredit, y + 4.2, { align: 'right' });
-        }
-        doc.setDrawColor(235, 235, 235);
-        doc.line(marginX, y + rowH, pageW - marginX, y + rowH);
-        y += rowH;
-      });
-    }
-
-    if (y + 18 > pageH - 18) {
+  const ensureSpace = (needed: number) => {
+    if (y + needed > pageH - 18) {
       doc.addPage();
       y = 16;
     }
-    doc.setFillColor(247, 247, 247);
-    doc.rect(marginX, y, contentW, 7.2, 'F');
-    doc.setDrawColor(17, 17, 17);
-    doc.line(marginX, y, pageW - marginX, y);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.8);
-    doc.setTextColor(17, 17, 17);
-    doc.text('TOTAL PERIODE', colDate + 1.5, y + 4.9);
-    doc.setTextColor(47, 107, 71);
-    doc.text(formatIDR(payload.income), colDebit, y + 4.9, { align: 'right' });
-    doc.setTextColor(34, 34, 34);
-    doc.text(formatIDR(payload.expense), colCredit, y + 4.9, { align: 'right' });
-    y += 7.2;
+  };
 
-    doc.setFillColor(net >= 0 ? 234 : 247, net >= 0 ? 244 : 235, net >= 0 ? 238 : 235);
-    doc.rect(marginX, y, contentW, 7.2, 'F');
+  const drawSubHeading = (label: string, color: [number, number, number] = [17, 17, 17]) => {
+    ensureSpace(14);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(color[0], color[1], color[2]);
+    doc.text(label, marginX, y);
+    y += 4;
+  };
+
+  const drawKeyValueRow = (
+    left: string,
+    right: string,
+    opts?: { bold?: boolean; indent?: number; bg?: [number, number, number]; color?: [number, number, number]; topBorder?: boolean }
+  ) => {
+    ensureSpace(8);
+    const rowH = 6.8;
+    if (opts?.bg) {
+      doc.setFillColor(opts.bg[0], opts.bg[1], opts.bg[2]);
+      doc.rect(marginX, y, contentW, rowH, 'F');
+    }
+    if (opts?.topBorder) {
+      doc.setDrawColor(17, 17, 17);
+      doc.setLineWidth(0.3);
+      doc.line(marginX, y, pageW - marginX, y);
+    }
+    doc.setFont('helvetica', opts?.bold ? 'bold' : 'normal');
+    doc.setFontSize(opts?.bold ? 8 : 7.8);
+    doc.setTextColor(opts?.color ? opts.color[0] : 25, opts?.color ? opts.color[1] : 25, opts?.color ? opts.color[2] : 25);
+    doc.text(left, marginX + 2 + (opts?.indent || 0), y + 4.6);
+    doc.text(right, pageW - marginX - 2, y + 4.6, { align: 'right' });
+    doc.setDrawColor(235, 235, 235);
+    doc.setLineWidth(0.15);
+    doc.line(marginX, y + rowH, pageW - marginX, y + rowH);
+    y += rowH;
+  };
+
+  const titlePrefix = (fmt.reportTitlePrefix || 'LAPORAN KEUANGAN').trim().toUpperCase();
+  drawLetterhead(`${titlePrefix} — ${modeTitle.toUpperCase()}`);
+
+  // Optional Chart Block at top when enabled
+  if (sel.chartType !== 'none') {
+    const series =
+      payload.seriesPoints && payload.seriesPoints.length > 0
+        ? payload.seriesPoints
+        : [{ label: payload.periodLabel.slice(0, 10), income: payload.income, expense: payload.expense }];
+
+    const chartH = sel.chartType === 'donut' ? 46 : 50;
+    doc.setDrawColor(224, 224, 224);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(marginX, y, contentW, chartH, 1.5, 1.5, 'S');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.2);
     doc.setTextColor(17, 17, 17);
-    doc.text('LABA / RUGI BERSIH', colDate + 1.5, y + 4.9);
+    const chartTitle =
+      sel.chartType === 'donut'
+        ? 'GRAFIK LINGKARAN — POSISI ARUS KAS'
+        : sel.chartType === 'bar'
+        ? 'GRAFIK BATANG — PERBANDINGAN ARUS KAS'
+        : 'GRAFIK GARIS — TREN ARUS KAS';
+    doc.text(chartTitle, marginX + 4, y + 5.8);
+
+    if (sel.chartType === 'donut') {
+      const imgUrl = renderDonutCanvasDataUrl(payload.income, payload.expense);
+      if (imgUrl) doc.addImage(imgUrl, 'PNG', marginX + 6, y + 8.5, 34, 34);
+    } else if (sel.chartType === 'bar') {
+      const imgUrl = renderBarCanvasDataUrl(series);
+      if (imgUrl) doc.addImage(imgUrl, 'PNG', marginX + 4, y + 8.5, 68, 37);
+    } else if (sel.chartType === 'line') {
+      const imgUrl = renderLineCanvasDataUrl(series);
+      if (imgUrl) doc.addImage(imgUrl, 'PNG', marginX + 4, y + 8.5, 68, 37);
+    }
+
+    const lx = sel.chartType === 'donut' ? marginX + 46 : marginX + 78;
+    let ly = y + 13.5;
+
+    doc.setFontSize(8);
+    doc.setFillColor(47, 107, 71);
+    doc.rect(lx, ly - 2.4, 2.5, 2.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(34, 34, 34);
+    doc.text(`Pendapatan (${incomePct}%)`, lx + 4, ly);
+    doc.setTextColor(47, 107, 71);
+    doc.text(formatIDR(payload.income), pageW - marginX - 5, ly, { align: 'right' });
+
+    ly += 6.2;
+    doc.setFillColor(34, 34, 34);
+    doc.rect(lx, ly - 2.4, 2.5, 2.5, 'F');
+    doc.setTextColor(34, 34, 34);
+    doc.text(`Beban (${expensePct}%)`, lx + 4, ly);
+    doc.text(formatIDR(payload.expense), pageW - marginX - 5, ly, { align: 'right' });
+
+    ly += 4.2;
+    doc.setDrawColor(220, 220, 220);
+    doc.line(lx, ly, pageW - marginX - 5, ly);
+    ly += 5;
+
+    doc.setTextColor(17, 17, 17);
+    doc.text(`Laba Bersih (${marginPct}%)`, lx, ly);
     doc.setTextColor(net >= 0 ? 47 : 140, net >= 0 ? 107 : 47, net >= 0 ? 71 : 47);
-    doc.text(formatIDR(net), colCredit, y + 4.9, { align: 'right' });
-    y += 14;
+    doc.text(formatIDR(net), pageW - marginX - 5, ly, { align: 'right' });
+
+    if (fmt.showCategoryBreakdown && payload.expenseByCategory.length > 0) {
+      ly += 6.2;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.2);
+      doc.setTextColor(100, 100, 100);
+      const topCats = payload.expenseByCategory
+        .slice(0, 3)
+        .map((c) => `${c.category}: ${c.pct}%`)
+        .join(' · ');
+      doc.text(doc.splitTextToSize(`Beban terbesar: ${topCats}`, pageW - marginX - 6 - lx), lx, ly);
+    }
+
+    y += chartH + 7;
   }
 
   // =========================================================================
-  // 2. NERACA SALDO (TRIAL BALANCE)
+  // MENU 1: LAPORAN STATEMENT
   // =========================================================================
-  if (sel.includeTrialBalance && payload.trialBalance) {
-    if (sectionRendered && y + 50 > pageH - 22) {
-      doc.addPage();
-      y = 16;
-      drawLetterhead(`NERACA SALDO ${modeTitle.toUpperCase()}`);
-    } else if (sectionRendered) {
-      y += 4;
-    }
-    sectionRendered = true;
 
-    const tb = payload.trialBalance;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(17, 17, 17);
-    doc.text(`NERACA SALDO (${tb.isBalanced ? 'SEIMBANG' : 'SELISIH'})`, marginX, y);
+  // 1A. LABA DAN RUGI
+  if (sel.labaRugi && payload.statements) {
+    startSection('LAPORAN LABA DAN RUGI');
+    const is = payload.statements.incomeStatement;
+    drawSubHeading('LAPORAN LABA DAN RUGI (SAK EMKM)');
+
+    drawKeyValueRow('PENDAPATAN USAHA', '', { bold: true, bg: [242, 242, 242] });
+    if (is.revenues.length === 0) {
+      drawKeyValueRow('Belum ada pendapatan tercatat pada periode ini', formatIDR(0), { indent: 4, color: [120, 120, 120] });
+    } else {
+      is.revenues.forEach((r) =>
+        drawKeyValueRow(`${r.code} · ${r.name}`, formatIDR(r.amount), { indent: 4, color: [47, 107, 71] })
+      );
+    }
+    drawKeyValueRow('Total Pendapatan', formatIDR(is.totalRevenue), { bold: true, bg: [247, 247, 247], color: [47, 107, 71], topBorder: true });
+
+    drawKeyValueRow('BEBAN OPERASIONAL', '', { bold: true, bg: [242, 242, 242] });
+    if (is.expenses.length === 0) {
+      drawKeyValueRow('Belum ada beban tercatat pada periode ini', formatIDR(0), { indent: 4, color: [120, 120, 120] });
+    } else {
+      is.expenses.forEach((e) =>
+        drawKeyValueRow(`${e.code} · ${e.name}`, formatIDR(e.amount), { indent: 4 })
+      );
+    }
+    drawKeyValueRow('Total Beban Operasional', formatIDR(is.totalExpenses), { bold: true, bg: [247, 247, 247], topBorder: true });
+
+    drawKeyValueRow(
+      `LABA / (RUGI) BERSIH (Margin ${is.profitMargin}%)`,
+      formatIDR(is.netProfit),
+      {
+        bold: true,
+        bg: is.netProfit >= 0 ? [234, 244, 238] : [249, 236, 236],
+        color: is.netProfit >= 0 ? [47, 107, 71] : [140, 47, 47],
+        topBorder: true,
+      }
+    );
+    y += 7;
+  }
+
+  // 1B. NERACA KEUANGAN (LAPORAN POSISI KEUANGAN)
+  if (sel.neracaKeuangan && payload.statements) {
+    startSection('NERACA KEUANGAN');
+    const bs = payload.statements.balanceSheet;
+    drawSubHeading('NERACA KEUANGAN / LAPORAN POSISI KEUANGAN');
+
+    drawKeyValueRow('ASET LANCAR', '', { bold: true, bg: [242, 242, 242] });
+    if (bs.currentAssets.length === 0) {
+      drawKeyValueRow('Belum ada saldo aset lancar', formatIDR(0), { indent: 4, color: [120, 120, 120] });
+    } else {
+      bs.currentAssets.forEach((a) =>
+        drawKeyValueRow(`${a.code} · ${a.name}`, formatIDR(a.amount), { indent: 4 })
+      );
+    }
+
+    if (bs.fixedAssets.length > 0) {
+      drawKeyValueRow('ASET TETAP', '', { bold: true, bg: [242, 242, 242] });
+      bs.fixedAssets.forEach((a) =>
+        drawKeyValueRow(`${a.code} · ${a.name}`, formatIDR(a.amount), { indent: 4 })
+      );
+    }
+    drawKeyValueRow('TOTAL ASET', formatIDR(bs.totalAssets), { bold: true, bg: [247, 247, 247], color: [17, 17, 17], topBorder: true });
+
+    drawKeyValueRow('LIABILITAS (KEWAJIBAN)', '', { bold: true, bg: [242, 242, 242] });
+    if (bs.liabilities.length === 0) {
+      drawKeyValueRow('Tidak ada liabilitas tercatat', formatIDR(0), { indent: 4, color: [120, 120, 120] });
+    } else {
+      bs.liabilities.forEach((l) =>
+        drawKeyValueRow(`${l.code} · ${l.name}`, formatIDR(l.amount), { indent: 4 })
+      );
+    }
+    drawKeyValueRow('Total Liabilitas', formatIDR(bs.totalLiabilities), { bold: true, bg: [247, 247, 247] });
+
+    drawKeyValueRow('EKUITAS', '', { bold: true, bg: [242, 242, 242] });
+    bs.equity.forEach((eq) =>
+      drawKeyValueRow(`${eq.code} · ${eq.name}`, formatIDR(eq.amount), { indent: 4 })
+    );
+    drawKeyValueRow('Total Ekuitas', formatIDR(bs.totalEquity), { bold: true, bg: [247, 247, 247] });
+
+    drawKeyValueRow('TOTAL LIABILITAS & EKUITAS', formatIDR(bs.totalLiabilitiesAndEquity), {
+      bold: true,
+      bg: [234, 244, 238],
+      color: [47, 107, 71],
+      topBorder: true,
+    });
+    y += 7;
+  }
+
+  // 1C. LAPORAN ALUR KAS
+  if (sel.arusKas && payload.statements) {
+    startSection('LAPORAN ALUR KAS');
+    const cf = payload.statements.cashFlow;
+    drawSubHeading('LAPORAN ALUR KAS (ARUS KAS)');
+
+    drawKeyValueRow('ARUS KAS DARI AKTIVITAS OPERASI', '', { bold: true, bg: [242, 242, 242] });
+    drawKeyValueRow('Penerimaan kas dari klien & pendapatan usaha', formatIDR(cf.operatingInflows), { indent: 4, color: [47, 107, 71] });
+    drawKeyValueRow('Pengeluaran kas untuk beban & restock operasional', `(${formatIDR(cf.operatingOutflows)})`, { indent: 4 });
+    drawKeyValueRow('Arus Kas Bersih Aktivitas Operasi', formatIDR(cf.netOperating), { bold: true, bg: [247, 247, 247] });
+
+    drawKeyValueRow('ARUS KAS DARI AKTIVITAS INVESTASI', '', { bold: true, bg: [242, 242, 242] });
+    drawKeyValueRow('Pembelian / mutasi peralatan & aset tetap', formatIDR(cf.investingNet), { indent: 4 });
+
+    drawKeyValueRow('ARUS KAS DARI AKTIVITAS PENDANAAN', '', { bold: true, bg: [242, 242, 242] });
+    drawKeyValueRow('Setoran modal, prive pemilik & pinjaman', formatIDR(cf.financingNet), { indent: 4 });
+
+    drawKeyValueRow('KENAIKAN / (PENURUNAN) KAS BERSIH', formatIDR(cf.netCashChange), {
+      bold: true,
+      bg: cf.netCashChange >= 0 ? [234, 244, 238] : [249, 236, 236],
+      color: cf.netCashChange >= 0 ? [47, 107, 71] : [140, 47, 47],
+      topBorder: true,
+    });
+    drawKeyValueRow('Posisi Akhir: 1-101 Kas Tunai Studio', formatIDR(cf.cashTunaiBalance), { indent: 4 });
+    drawKeyValueRow('Posisi Akhir: 1-102 Bank Mandiri (Rekening Usaha)', formatIDR(cf.bankMandiriBalance), { indent: 4 });
+    drawKeyValueRow('TOTAL POSISI KAS & BANK', formatIDR(cf.totalCashAndBank), { bold: true, bg: [247, 247, 247], topBorder: true });
+    y += 7;
+  }
+
+  // =========================================================================
+  // MENU 2: BUKU BESAR
+  // =========================================================================
+
+  // 2A. BUKU BESAR UMUM
+  if (sel.bukuBesarUmum && payload.generalLedger) {
+    startSection('BUKU BESAR UMUM');
+    drawSubHeading(`BUKU BESAR UMUM (${payload.generalLedger.length} Akun Aktif)`);
+
+    if (payload.generalLedger.length === 0) {
+      drawKeyValueRow('Belum ada mutasi akun pada periode ini.', '-', { color: [120, 120, 120] });
+    } else {
+      const cDate = marginX + 1.5;
+      const cRef = marginX + 22;
+      const cDesc = marginX + 43;
+      const cDb = pageW - marginX - 54;
+      const cCr = pageW - marginX - 28;
+      const cBal = pageW - marginX - 2;
+
+      payload.generalLedger.forEach((accBlock) => {
+        ensureSpace(22);
+        doc.setFillColor(242, 242, 242);
+        doc.rect(marginX, y, contentW, 6.8, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.8);
+        doc.setTextColor(17, 17, 17);
+        doc.text(`${accBlock.account.code} · ${accBlock.account.name} (${accBlock.account.group})`, cDate, y + 4.6);
+        doc.setTextColor(47, 107, 71);
+        doc.text(`Saldo: ${formatIDR(accBlock.endingBalance)}`, cBal, y + 4.6, { align: 'right' });
+        y += 6.8;
+
+        doc.setFontSize(6.8);
+        doc.setTextColor(95, 95, 95);
+        doc.text('TGL', cDate, y + 4);
+        doc.text('REF', cRef, y + 4);
+        doc.text('KETERANGAN', cDesc, y + 4);
+        doc.text('DEBIT', cDb, y + 4, { align: 'right' });
+        doc.text('KREDIT', cCr, y + 4, { align: 'right' });
+        doc.text('SALDO', cBal, y + 4, { align: 'right' });
+        doc.setDrawColor(210, 210, 210);
+        doc.line(marginX, y + 5.5, pageW - marginX, y + 5.5);
+        y += 5.5;
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.2);
+        accBlock.rows.forEach((r) => {
+          ensureSpace(7);
+          doc.setTextColor(60, 60, 60);
+          doc.text(r.date || '-', cDate, y + 4.2);
+          doc.text(r.txId.slice(0, 10), cRef, y + 4.2);
+          doc.setTextColor(17, 17, 17);
+          doc.text(doc.splitTextToSize(r.description, 56)[0], cDesc, y + 4.2);
+          doc.setTextColor(47, 107, 71);
+          doc.text(r.debit > 0 ? formatIDR(r.debit) : '-', cDb, y + 4.2, { align: 'right' });
+          doc.setTextColor(34, 34, 34);
+          doc.text(r.credit > 0 ? formatIDR(r.credit) : '-', cCr, y + 4.2, { align: 'right' });
+          doc.setFont('helvetica', 'bold');
+          doc.text(formatIDR(r.balance), cBal, y + 4.2, { align: 'right' });
+          doc.setFont('helvetica', 'normal');
+          doc.setDrawColor(238, 238, 238);
+          doc.line(marginX, y + 6, pageW - marginX, y + 6);
+          y += 6;
+        });
+        y += 4;
+      });
+    }
     y += 4;
+  }
+
+  // 2B. NERACA SALDO
+  if (sel.neracaSaldo && payload.trialBalance) {
+    startSection('NERACA SALDO');
+    const tb = payload.trialBalance;
+    drawSubHeading(`NERACA SALDO (${tb.isBalanced ? 'SEIMBANG' : 'SELISIH'})`);
 
     const colCode = marginX + 2;
     const colName = marginX + 24;
@@ -675,18 +793,11 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
     y += 7;
 
     if (tb.rows.length === 0) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(120, 120, 120);
-      doc.text('Belum ada saldo akun tercatat pada periode ini.', colCode, y + 6.5);
-      y += 11;
+      drawKeyValueRow('Belum ada saldo akun pada periode ini.', '-', { color: [120, 120, 120] });
     } else {
-      doc.setFontSize(7.8);
+      doc.setFontSize(7.6);
       tb.rows.forEach((row) => {
-        if (y + 7 > pageH - 22) {
-          doc.addPage();
-          y = 16;
-        }
+        ensureSpace(8);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(80, 80, 80);
         doc.text(row.account.code, colCode, y + 4.5);
@@ -700,11 +811,12 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
         doc.setTextColor(34, 34, 34);
         doc.text(row.credit > 0 ? formatIDR(row.credit) : '-', colCr, y + 4.5, { align: 'right' });
         doc.setDrawColor(235, 235, 235);
-        doc.line(marginX, y + 6.8, pageW - marginX, y + 6.8);
-        y += 6.8;
+        doc.line(marginX, y + 6.6, pageW - marginX, y + 6.6);
+        y += 6.6;
       });
     }
 
+    ensureSpace(10);
     doc.setFillColor(247, 247, 247);
     doc.rect(marginX, y, contentW, 7.5, 'F');
     doc.setDrawColor(17, 17, 17);
@@ -717,38 +829,20 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
     doc.text(formatIDR(tb.totalDebit), colDb, y + 5, { align: 'right' });
     doc.setTextColor(34, 34, 34);
     doc.text(formatIDR(tb.totalCredit), colCr, y + 5, { align: 'right' });
-    y += 14;
+    y += 13;
   }
 
-  // =========================================================================
-  // 3. BUKU BESAR KLIEN (PIUTANG & DP KLIEN)
-  // =========================================================================
-  if (sel.includeClientLedger && payload.clientLedger) {
-    if (sectionRendered && y + 50 > pageH - 22) {
-      doc.addPage();
-      y = 16;
-      drawLetterhead('BUKU BESAR KLIEN (PIUTANG)');
-    } else if (sectionRendered) {
-      y += 4;
-    }
-    sectionRendered = true;
-
+  // 2C. BUKU BESAR KLIEN (PIUTANG & UTANG DP KLIEN)
+  if (sel.bukuBesarKlien && payload.clientLedger) {
+    startSection('BUKU BESAR KLIEN');
     const cl = payload.clientLedger;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(122, 92, 54);
-    doc.text(
-      `BUKU BESAR KLIEN — PIUTANG & PEMBAYARAN (${cl.rows.length} Klien)`,
-      marginX,
-      y
-    );
-    y += 4;
+    drawSubHeading(`BUKU BESAR KLIEN — PIUTANG & PEMBAYARAN (${cl.rows.length} Klien)`, [122, 92, 54]);
 
     const cCode = marginX + 1.5;
-    const cName = marginX + 32;
-    const cTotal = pageW - marginX - 66;
-    const cPaid = pageW - marginX - 40;
-    const cRem = pageW - marginX - 18;
+    const cName = marginX + 34;
+    const cTotal = pageW - marginX - 64;
+    const cPaid = pageW - marginX - 39;
+    const cRem = pageW - marginX - 17;
     const cStat = pageW - marginX - 1.5;
 
     doc.setFillColor(242, 242, 242);
@@ -767,25 +861,17 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
     y += 7;
 
     if (cl.rows.length === 0) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(120, 120, 120);
-      doc.text('Belum ada data klien pada booking.', cCode, y + 6.5);
-      y += 11;
+      drawKeyValueRow('Belum ada data klien terdaftar.', '-', { color: [120, 120, 120] });
     } else {
       doc.setFontSize(7.2);
       cl.rows.forEach((r) => {
-        if (y + 8 > pageH - 22) {
-          doc.addPage();
-          y = 16;
-        }
+        ensureSpace(8);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(122, 92, 54);
         doc.text(r.bookingCode.slice(0, 18), cCode, y + 4.5);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(17, 17, 17);
-        const nameText = `${r.booking.clientName} (${r.booking.service})`;
-        doc.text(doc.splitTextToSize(nameText, 56)[0], cName, y + 4.5);
+        doc.text(doc.splitTextToSize(`${r.booking.clientName} (${r.booking.service})`, 52)[0], cName, y + 4.5);
         doc.text(formatIDR(r.totalContract), cTotal, y + 4.5, { align: 'right' });
         doc.setTextColor(47, 107, 71);
         doc.text(formatIDR(r.paidAmount), cPaid, y + 4.5, { align: 'right' });
@@ -794,11 +880,12 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
         doc.setTextColor(60, 60, 60);
         doc.text(r.statusLabel === 'Menunggu Pelunasan' ? 'DP' : r.statusLabel, cStat, y + 4.5, { align: 'right' });
         doc.setDrawColor(235, 235, 235);
-        doc.line(marginX, y + 6.8, pageW - marginX, y + 6.8);
-        y += 6.8;
+        doc.line(marginX, y + 6.6, pageW - marginX, y + 6.6);
+        y += 6.6;
       });
     }
 
+    ensureSpace(10);
     doc.setFillColor(247, 247, 247);
     doc.rect(marginX, y, contentW, 7.5, 'F');
     doc.setDrawColor(17, 17, 17);
@@ -806,21 +893,126 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.6);
     doc.setTextColor(17, 17, 17);
-    doc.text('TOTAL', cCode, y + 5);
+    doc.text('TOTAL BUKU BESAR KLIEN', cCode, y + 5);
     doc.text(formatIDR(cl.totalContract), cTotal, y + 5, { align: 'right' });
     doc.setTextColor(47, 107, 71);
     doc.text(formatIDR(cl.totalPaid), cPaid, y + 5, { align: 'right' });
     doc.setTextColor(122, 92, 54);
     doc.text(formatIDR(cl.totalReceivables), cRem, y + 5, { align: 'right' });
+    y += 13;
+  }
+
+  // =========================================================================
+  // MENU 3: PAJAK & FISKAL (PP 55/2022 UMKM INDONESIA)
+  // =========================================================================
+
+  // 3A. LAPORAN PAJAK & FISKAL
+  if (sel.laporanPajakFiskal && payload.taxReport) {
+    startSection('LAPORAN PAJAK & FISKAL');
+    const tr = payload.taxReport;
+    drawSubHeading('LAPORAN PAJAK & REKONSILIASI FISKAL (PP 55/2022 UMKM)');
+
+    drawKeyValueRow('Peredaran Bruto / Omzet Kena Pajak (Periode)', formatIDR(tr.grossRevenue), { bold: true });
+    drawKeyValueRow('Total Beban Operasional Komersial', `(${formatIDR(tr.commercialExpenses)})`, { indent: 4 });
+    drawKeyValueRow('Laba / (Rugi) Komersial Sebelum Pajak', formatIDR(tr.commercialProfit), { bold: true, bg: [247, 247, 247] });
+    drawKeyValueRow(
+      `Estimasi PPh Final UMKM (${tr.pphFinalRatePct}% × Peredaran Bruto)`,
+      formatIDR(tr.pphFinalAmount),
+      { bold: true, color: [122, 92, 54] }
+    );
+    drawKeyValueRow('Laba Bersih Setelah Estimasi PPh Final', formatIDR(tr.netProfitAfterTax), {
+      bold: true,
+      bg: tr.netProfitAfterTax >= 0 ? [234, 244, 238] : [249, 236, 236],
+      color: tr.netProfitAfterTax >= 0 ? [47, 107, 71] : [140, 47, 47],
+      topBorder: true,
+    });
+
+    ensureSpace(10);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(110, 110, 110);
+    doc.text(
+      'Catatan Fiskal: Mengacu pada PP No. 55 Tahun 2022 (PPh Final 0,5% atas peredaran bruto UMKM). Wajib Pajak Orang Pribadi berhak atas batas omzet tidak kena pajak Rp500 juta/tahun kumulatif.',
+      marginX,
+      y + 4,
+      { maxWidth: contentW }
+    );
     y += 14;
+  }
+
+  // 3B. DATA FAKTUR PAJAK
+  if (sel.dataFakturPajak && payload.taxReport) {
+    startSection('DATA FAKTUR PAJAK');
+    const tr = payload.taxReport;
+    drawSubHeading(`DATA FAKTUR PAJAK / REKAP PENERIMAAN KENA PAJAK (${tr.taxInvoices.length} Faktur)`);
+
+    const fNo = marginX + 1.5;
+    const fDate = marginX + 36;
+    const fClient = marginX + 58;
+    const fDpp = pageW - marginX - 38;
+    const fTax = pageW - marginX - 18;
+    const fTot = pageW - marginX - 1.5;
+
+    doc.setFillColor(242, 242, 242);
+    doc.rect(marginX, y, contentW, 7, 'F');
+    doc.setDrawColor(200, 200, 200);
+    doc.line(marginX, y + 7, pageW - marginX, y + 7);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7);
+    doc.setTextColor(60, 60, 60);
+    doc.text('NO. FAKTUR', fNo, y + 4.7);
+    doc.text('TANGGAL', fDate, y + 4.7);
+    doc.text('KLIEN / KETERANGAN', fClient, y + 4.7);
+    doc.text('DPP', fDpp, y + 4.7, { align: 'right' });
+    doc.text('PPH 0,5%', fTax, y + 4.7, { align: 'right' });
+    doc.text('TOTAL', fTot, y + 4.7, { align: 'right' });
+    y += 7;
+
+    if (tr.taxInvoices.length === 0) {
+      drawKeyValueRow('Belum ada transaksi penerimaan pada periode ini.', '-', { color: [120, 120, 120] });
+    } else {
+      doc.setFontSize(7.1);
+      tr.taxInvoices.forEach((row) => {
+        ensureSpace(8);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(65, 65, 65);
+        doc.text(row.fakturNo.slice(0, 20), fNo, y + 4.5);
+        doc.setFont('helvetica', 'normal');
+        doc.text(row.date || '-', fDate, y + 4.5);
+        doc.setTextColor(17, 17, 17);
+        doc.text(doc.splitTextToSize(`${row.clientName} · ${row.description}`, 64)[0], fClient, y + 4.5);
+        doc.text(formatIDR(row.dpp), fDpp, y + 4.5, { align: 'right' });
+        doc.setTextColor(122, 92, 54);
+        doc.text(formatIDR(row.pphFinal), fTax, y + 4.5, { align: 'right' });
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(47, 107, 71);
+        doc.text(formatIDR(row.total), fTot, y + 4.5, { align: 'right' });
+        doc.setDrawColor(235, 235, 235);
+        doc.line(marginX, y + 6.6, pageW - marginX, y + 6.6);
+        y += 6.6;
+      });
+    }
+
+    ensureSpace(10);
+    doc.setFillColor(247, 247, 247);
+    doc.rect(marginX, y, contentW, 7.5, 'F');
+    doc.setDrawColor(17, 17, 17);
+    doc.line(marginX, y, pageW - marginX, y);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.6);
+    doc.setTextColor(17, 17, 17);
+    doc.text('TOTAL FAKTUR PAJAK', fNo, y + 5);
+    doc.text(formatIDR(tr.totalDpp), fDpp, y + 5, { align: 'right' });
+    doc.setTextColor(122, 92, 54);
+    doc.text(formatIDR(tr.totalPphInvoices), fTax, y + 5, { align: 'right' });
+    doc.setTextColor(47, 107, 71);
+    doc.text(formatIDR(tr.totalDpp), fTot, y + 5, { align: 'right' });
+    y += 13;
   }
 
   // Signature Block
   if (fmt.showSignature) {
-    if (y + 26 > pageH - 12) {
-      doc.addPage();
-      y = 20;
-    }
+    ensureSpace(28);
     const sigX = pageW - marginX - 55;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
@@ -838,10 +1030,7 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
   }
 
   if ((fmt.footerNote || '').trim()) {
-    if (y + 10 > pageH - 8) {
-      doc.addPage();
-      y = 18;
-    }
+    ensureSpace(10);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(125, 125, 125);
@@ -849,7 +1038,7 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
   }
 
   const safeKey = payload.periodKey.replace(/[^a-zA-Z0-9_-]/g, '-');
-  const filename = `Laporan-Keuangan-${modeTitle}-${safeKey}.pdf`;
+  const filename = `Laporan-Akuntansi-${modeTitle.replace(/\s+/g, '-')}-${safeKey}.pdf`;
   const blob = doc.output('blob');
   return { blob, filename };
 }

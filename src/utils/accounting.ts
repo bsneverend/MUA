@@ -385,3 +385,272 @@ export function buildClientLedger(
     totalDpHeld,
   };
 }
+
+export interface StatementLine {
+  code: string;
+  name: string;
+  amount: number;
+}
+
+export interface FinancialStatementsData {
+  incomeStatement: {
+    revenues: StatementLine[];
+    totalRevenue: number;
+    expenses: StatementLine[];
+    totalExpenses: number;
+    netProfit: number;
+    profitMargin: number;
+  };
+  balanceSheet: {
+    currentAssets: StatementLine[];
+    fixedAssets: StatementLine[];
+    totalAssets: number;
+    liabilities: StatementLine[];
+    totalLiabilities: number;
+    equity: StatementLine[];
+    totalEquity: number;
+    totalLiabilitiesAndEquity: number;
+  };
+  cashFlow: {
+    operatingInflows: number;
+    operatingOutflows: number;
+    netOperating: number;
+    investingNet: number;
+    financingNet: number;
+    netCashChange: number;
+    cashTunaiBalance: number;
+    bankMandiriBalance: number;
+    totalCashAndBank: number;
+  };
+}
+
+export function buildFinancialStatements(
+  journal: GeneralJournalTransaction[],
+  ledger: GeneralLedgerAccount[],
+  clientReceivables: number,
+  inventoryKitValue: number
+): FinancialStatementsData {
+  const byCode = new Map<string, GeneralLedgerAccount>(
+    ledger.map((l) => [l.account.code, l])
+  );
+  const bal = (code: string) => byCode.get(code)?.endingBalance ?? 0;
+
+  // 1. LABA DAN RUGI (4-xxxx & 5-xxxx)
+  const revenues: StatementLine[] = ledger
+    .filter((l) => l.account.group === 'Pendapatan' && l.endingBalance !== 0)
+    .map((l) => ({ code: l.account.code, name: l.account.name, amount: l.endingBalance }));
+  const totalRevenue = revenues.reduce((s, r) => s + r.amount, 0);
+
+  const expenses: StatementLine[] = ledger
+    .filter((l) => l.account.group === 'Beban' && l.endingBalance !== 0)
+    .map((l) => ({ code: l.account.code, name: l.account.name, amount: l.endingBalance }));
+  const totalExpenses = expenses.reduce((s, r) => s + r.amount, 0);
+
+  const netProfit = totalRevenue - totalExpenses;
+  const profitMargin = totalRevenue > 0 ? Math.round((netProfit / totalRevenue) * 100) : 0;
+
+  // 2. NERACA KEUANGAN (Laporan Posisi Keuangan SAK EMKM)
+  const currentAssets: StatementLine[] = [];
+  const fixedAssets: StatementLine[] = [];
+
+  const kasTunai = bal('1-101');
+  const bankMandiri = bal('1-102');
+  const piutangLedger = bal('1-103');
+  const piutangTotal = piutangLedger !== 0 ? piutangLedger : clientReceivables;
+  const persediaanLedger = bal('1-104');
+  const persediaanTotal = persediaanLedger !== 0 ? persediaanLedger : inventoryKitValue;
+
+  if (kasTunai !== 0) currentAssets.push({ code: '1-101', name: 'Kas Tunai Studio', amount: kasTunai });
+  if (bankMandiri !== 0) currentAssets.push({ code: '1-102', name: 'Bank Mandiri (Rekening Usaha)', amount: bankMandiri });
+  if (piutangTotal !== 0) currentAssets.push({ code: '1-103', name: 'Piutang Usaha (Klien)', amount: piutangTotal });
+  if (persediaanTotal !== 0) currentAssets.push({ code: '1-104', name: 'Persediaan Kosmetik & Pro-Kit', amount: persediaanTotal });
+
+  ledger
+    .filter(
+      (l) =>
+        l.account.group === 'Aset' &&
+        !['1-101', '1-102', '1-103', '1-104'].includes(l.account.code) &&
+        l.endingBalance !== 0
+    )
+    .forEach((l) => {
+      const signed = l.account.normalBalance === 'credit' ? -l.endingBalance : l.endingBalance;
+      if (l.account.code.startsWith('1-2')) {
+        fixedAssets.push({ code: l.account.code, name: l.account.name, amount: signed });
+      } else {
+        currentAssets.push({ code: l.account.code, name: l.account.name, amount: signed });
+      }
+    });
+
+  const totalAssets =
+    currentAssets.reduce((s, r) => s + r.amount, 0) +
+    fixedAssets.reduce((s, r) => s + r.amount, 0);
+
+  const liabilities: StatementLine[] = ledger
+    .filter((l) => l.account.group === 'Liabilitas' && l.endingBalance !== 0)
+    .map((l) => ({ code: l.account.code, name: l.account.name, amount: l.endingBalance }));
+  const totalLiabilities = liabilities.reduce((s, r) => s + r.amount, 0);
+
+  const equity: StatementLine[] = [];
+  ledger
+    .filter((l) => l.account.group === 'Ekuitas' && l.endingBalance !== 0)
+    .forEach((l) => {
+      const signed = l.account.normalBalance === 'debit' ? -l.endingBalance : l.endingBalance;
+      equity.push({ code: l.account.code, name: l.account.name, amount: signed });
+    });
+  equity.push({ code: '3-900', name: 'Laba / (Rugi) Periode Berjalan', amount: netProfit });
+
+  const recordedEquity = equity.reduce((s, r) => s + r.amount, 0);
+  const openingEquityBalance = totalAssets - totalLiabilities - recordedEquity;
+  if (Math.abs(openingEquityBalance) >= 1) {
+    equity.unshift({
+      code: '3-100',
+      name: 'Ekuitas Awal / Aset & Piutang Belum Dijurnal',
+      amount: openingEquityBalance,
+    });
+  }
+  const totalEquity = equity.reduce((s, r) => s + r.amount, 0);
+  const totalLiabilitiesAndEquity = totalLiabilities + totalEquity;
+
+  // 3. LAPORAN ALUR KAS (Aktivitas Operasi, Investasi, Pendanaan)
+  let operatingInflows = 0;
+  let operatingOutflows = 0;
+  let investingNet = 0;
+  let financingNet = 0;
+
+  for (const tx of journal) {
+    const cashLine = tx.lines.find(
+      (l) => l.accountCode === '1-101' || l.accountCode === '1-102'
+    );
+    const otherLine = tx.lines.find(
+      (l) => l.accountCode !== '1-101' && l.accountCode !== '1-102'
+    );
+    if (!cashLine || !otherLine) continue;
+
+    const delta = cashLine.debit - cashLine.credit;
+    if (otherLine.accountCode.startsWith('1-2')) {
+      investingNet += delta;
+    } else if (
+      otherLine.accountCode.startsWith('3-') ||
+      otherLine.accountCode === '2-201'
+    ) {
+      financingNet += delta;
+    } else {
+      if (delta >= 0) operatingInflows += delta;
+      else operatingOutflows += Math.abs(delta);
+    }
+  }
+
+  const netOperating = operatingInflows - operatingOutflows;
+  const netCashChange = netOperating + investingNet + financingNet;
+
+  return {
+    incomeStatement: {
+      revenues,
+      totalRevenue,
+      expenses,
+      totalExpenses,
+      netProfit,
+      profitMargin,
+    },
+    balanceSheet: {
+      currentAssets,
+      fixedAssets,
+      totalAssets,
+      liabilities,
+      totalLiabilities,
+      equity,
+      totalEquity,
+      totalLiabilitiesAndEquity,
+    },
+    cashFlow: {
+      operatingInflows,
+      operatingOutflows,
+      netOperating,
+      investingNet,
+      financingNet,
+      netCashChange,
+      cashTunaiBalance: kasTunai,
+      bankMandiriBalance: bankMandiri,
+      totalCashAndBank: kasTunai + bankMandiri,
+    },
+  };
+}
+
+export interface TaxInvoiceRow {
+  fakturNo: string;
+  date: string;
+  clientName: string;
+  description: string;
+  dpp: number;
+  pphFinal: number;
+  total: number;
+  status: string;
+}
+
+export interface TaxFiscalReportData {
+  grossRevenue: number;
+  commercialExpenses: number;
+  commercialProfit: number;
+  pphFinalRatePct: number;
+  pphFinalAmount: number;
+  netProfitAfterTax: number;
+  taxInvoices: TaxInvoiceRow[];
+  totalDpp: number;
+  totalPphInvoices: number;
+}
+
+export function buildTaxFiscalReport(
+  entries: SimpleLedgerSource[],
+  bookings: BookingItem[],
+  formatBookingCode: (b: BookingItem) => string
+): TaxFiscalReportData {
+  const incomeEntries = entries.filter((e) => e.type === 'income');
+  const expenseEntries = entries.filter((e) => e.type === 'expense');
+
+  const grossRevenue = incomeEntries.reduce((s, e) => s + e.amount, 0);
+  const commercialExpenses = expenseEntries.reduce((s, e) => s + e.amount, 0);
+  const commercialProfit = grossRevenue - commercialExpenses;
+  const pphFinalRate = 0.005; // PP 55/2022 UMKM PPh Final 0,5%
+  const pphFinalAmount = Math.round(grossRevenue * pphFinalRate);
+  const netProfitAfterTax = commercialProfit - pphFinalAmount;
+
+  const bookingMap = new Map<string, BookingItem>(bookings.map((b) => [b.id, b]));
+
+  const taxInvoices: TaxInvoiceRow[] = [...incomeEntries]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((entry, idx) => {
+      const linked = entry.expenseRef?.bookingId
+        ? bookingMap.get(entry.expenseRef.bookingId)
+        : undefined;
+      const code = linked ? formatBookingCode(linked) : entry.id;
+      const isDp = entry.description.toLowerCase().includes('dp ');
+      const fakturNo = linked
+        ? `FP-${isDp ? 'DP' : 'LS'}-${code}`
+        : `FP-${String(idx + 1).padStart(3, '0')}-${entry.id.slice(-4)}`;
+      const dpp = entry.amount;
+      const pphFinal = Math.round(dpp * pphFinalRate);
+      return {
+        fakturNo,
+        date: entry.date,
+        clientName: linked?.clientName || 'Klien Umum / Non-Booking',
+        description: entry.description,
+        dpp,
+        pphFinal,
+        total: dpp,
+        status: 'Tercatat (Final 0,5%)',
+      };
+    });
+
+  return {
+    grossRevenue,
+    commercialExpenses,
+    commercialProfit,
+    pphFinalRatePct: 0.5,
+    pphFinalAmount,
+    netProfitAfterTax,
+    taxInvoices,
+    totalDpp: taxInvoices.reduce((s, r) => s + r.dpp, 0),
+    totalPphInvoices: taxInvoices.reduce((s, r) => s + r.pphFinal, 0),
+  };
+}
+
