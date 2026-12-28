@@ -94,15 +94,16 @@ export async function downloadInventoryReportPdf(
 
   y += boxH + 7;
 
-  // Columns
-  const colNo = marginX + 1.5;
-  const colBrand = marginX + 10;
-  const colCat = marginX + 86;
-  const colType = marginX + 126;
-  const colPrice = marginX + 178;
-  const colStock = marginX + 201;
-  const colStatus = marginX + 219;
-  const colMeta = marginX + 243;
+  // Columns strictly bounded inside [marginX .. marginX + contentW] (14 .. 283 mm)
+  const colNo = marginX + 1.5;      // 15.5
+  const colBrand = marginX + 9.5;   // 23.5 (width ~59mm)
+  const colCat = marginX + 71;      // 85   (width ~42mm)
+  const colType = marginX + 115;    // 129  (width ~34mm)
+  const colPrice = marginX + 174;   // 188  right-aligned (width ~24mm)
+  const colStock = marginX + 188;   // 202  centered (width ~14mm)
+  const colStatus = marginX + 201;  // 215  (width ~18mm)
+  const colMeta = marginX + 221;    // 235  (width ~46mm -> ends at 281mm, strictly < 283mm)
+  const metaWidth = pageW - marginX - 2 - colMeta;
 
   const drawHeader = () => {
     doc.setFillColor(242, 242, 242);
@@ -110,7 +111,7 @@ export async function downloadInventoryReportPdf(
     doc.setDrawColor(195, 195, 195);
     doc.line(marginX, y + 7.5, pageW - marginX, y + 7.5);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.2);
+    doc.setFontSize(7);
     doc.setTextColor(60, 60, 60);
     doc.text('NO', colNo, y + 5);
     doc.text('BRAND & PRODUK', colBrand, y + 5);
@@ -132,11 +133,25 @@ export async function downloadInventoryReportPdf(
     doc.text('Belum ada data inventory produk atau alat.', marginX + 4, y + 8);
     y += 14;
   } else {
-    doc.setFontSize(7.6);
+    doc.setFontSize(7.4);
     payload.items.forEach((item, idx) => {
       const nameText = `${item.brand ? item.brand + ' — ' : ''}${item.name}${item.shade ? ` (${item.shade})` : ''}`;
-      const wrappedName = doc.splitTextToSize(nameText, 72);
-      const rowH = Math.max(7.2, wrappedName.length * 3.8 + 3);
+      const catText = `${item.category || '-'} · ${item.brandCountry || '-'}`;
+      const expText = item.expiryDate ? `Exp: ${item.expiryDate}` : 'No Exp';
+      const supText = item.supplier ? ` · ${item.supplier}` : '';
+
+      const wrappedName = doc.splitTextToSize(nameText, 59);
+      const wrappedCat = doc.splitTextToSize(catText, 41);
+      const wrappedType = doc.splitTextToSize(item.productType || 'Lainnya', 33);
+      const wrappedMeta = doc.splitTextToSize(`${expText}${supText}`, Math.max(24, metaWidth));
+
+      const maxLines = Math.max(
+        wrappedName.length,
+        wrappedCat.length,
+        wrappedType.length,
+        wrappedMeta.length
+      );
+      const rowH = Math.max(7.2, maxLines * 3.7 + 3);
 
       if (y + rowH > pageH - 22) {
         doc.addPage();
@@ -146,31 +161,28 @@ export async function downloadInventoryReportPdf(
 
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(90, 90, 90);
-      doc.text(String(idx + 1), colNo, y + 4.8);
+      doc.text(String(idx + 1), colNo, y + 4.7);
 
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(17, 17, 17);
-      doc.text(wrappedName, colBrand, y + 4.8);
+      doc.text(wrappedName, colBrand, y + 4.7);
 
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(65, 65, 65);
-      const catText = `${item.category || '-'} · ${item.brandCountry || '-'}`;
-      doc.text(doc.splitTextToSize(catText, 38)[0], colCat, y + 4.8);
-      doc.text(doc.splitTextToSize(item.productType || 'Lainnya', 30)[0], colType, y + 4.8);
-      doc.text(formatIDR(item.unitPrice || 0), colPrice, y + 4.8, { align: 'right' });
-      doc.text(`${item.stock}/1`, colStock, y + 4.8, { align: 'center' });
+      doc.text(wrappedCat, colCat, y + 4.7);
+      doc.text(wrappedType, colType, y + 4.7);
+      doc.text(formatIDR(item.unitPrice || 0), colPrice, y + 4.7, { align: 'right' });
+      doc.text(`${item.stock}/1`, colStock, y + 4.7, { align: 'center' });
 
       const status = item.stock <= 0 ? 'Restock' : 'Aman';
       if (item.stock <= 0) doc.setTextColor(140, 47, 47);
       else doc.setTextColor(47, 107, 71);
       doc.setFont('helvetica', 'bold');
-      doc.text(status, colStatus, y + 4.8);
+      doc.text(status, colStatus, y + 4.7);
 
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(80, 80, 80);
-      const expText = item.expiryDate ? `Exp: ${item.expiryDate}` : 'No Exp';
-      const supText = item.supplier ? ` · ${item.supplier}` : '';
-      doc.text(doc.splitTextToSize(`${expText}${supText}`, 40)[0], colMeta, y + 4.8);
+      doc.text(wrappedMeta, colMeta, y + 4.7);
 
       doc.setDrawColor(235, 235, 235);
       doc.line(marginX, y + rowH, pageW - marginX, y + rowH);
