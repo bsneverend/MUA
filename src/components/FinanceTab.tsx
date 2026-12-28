@@ -124,6 +124,9 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   onExportCustomPdf,
 }) => {
   const [chartType, setChartType] = useState<FinanceChartType>('donut');
+  const [accountingTab, setAccountingTab] = useState<
+    'jurnal-umum' | 'buku-besar-umum' | 'buku-besar-klien'
+  >('jurnal-umum');
   const [selectedAccountCode, setSelectedAccountCode] = useState<string>('all');
 
   // Bottom Print Selector State
@@ -317,29 +320,75 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         seriesPoints={seriesPoints}
       />
 
-      {/* 4A. JURNAL UMUM (Standalone Panel + tombol Entri Jurnal di sini) */}
+      {/* 4. PANEL AKUNTANSI TERINTEGRASI (Jurnal Umum | Buku Besar Umum | Buku Besar Klien) */}
       <div className="panel">
         <div className="panel-header">
-          <div>
-            <h2 className="panel-title">
-              Jurnal Umum ({generalJournal.length})
-            </h2>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-              Pencatatan berpasangan (Debit &amp; Kredit) standar akuntansi Indonesia · Otomatis terposting ke Buku Besar Umum
-            </p>
-          </div>
-          {onOpenJournalModal && (
+          <div className="portfolio-filters" role="tablist" aria-label="Pilih buku akuntansi">
             <button
               type="button"
-              className="btn-primary btn-sm"
-              onClick={onOpenJournalModal}
+              role="tab"
+              aria-selected={accountingTab === 'jurnal-umum'}
+              className={`filter-btn ${accountingTab === 'jurnal-umum' ? 'active' : ''}`}
+              onClick={() => setAccountingTab('jurnal-umum')}
             >
-              <Plus size={15} />
-              Entri Jurnal
+              Jurnal Umum ({generalJournal.length})
             </button>
-          )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={accountingTab === 'buku-besar-umum'}
+              className={`filter-btn ${accountingTab === 'buku-besar-umum' ? 'active' : ''}`}
+              onClick={() => setAccountingTab('buku-besar-umum')}
+            >
+              Buku Besar Umum ({generalLedger.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={accountingTab === 'buku-besar-klien'}
+              className={`filter-btn ${accountingTab === 'buku-besar-klien' ? 'active' : ''}`}
+              onClick={() => setAccountingTab('buku-besar-klien')}
+            >
+              Buku Besar Klien ({clientLedger.rows.length})
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {accountingTab === 'jurnal-umum' && onOpenJournalModal && (
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                onClick={onOpenJournalModal}
+              >
+                <Plus size={15} />
+                Entri Jurnal
+              </button>
+            )}
+            {accountingTab === 'buku-besar-umum' && (
+              <select
+                className="form-select"
+                style={{ width: 'auto', minWidth: 210, padding: '6px 10px', fontSize: '0.8rem' }}
+                value={selectedAccountCode}
+                onChange={(e) => setSelectedAccountCode(e.target.value)}
+              >
+                <option value="all">Semua Akun ({generalLedger.length})</option>
+                {generalLedger.map((g) => (
+                  <option key={g.account.code} value={g.account.code}>
+                    {g.account.code} · {g.account.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {accountingTab === 'buku-besar-klien' && (
+              <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#7a5c36', whiteSpace: 'nowrap' }}>
+                Total Piutang: {formatIDR(clientLedger.totalReceivables)}
+              </span>
+            )}
+          </div>
         </div>
 
+        {accountingTab === 'jurnal-umum' && (
+        <>
         {/* Sub-toolbar filter */}
         <div
           style={{
@@ -376,7 +425,6 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
           </span>
         </div>
 
-        <>
             <div className="desktop-only-table">
               <table className="data-table">
                 <thead>
@@ -634,32 +682,9 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               </div>
             </div>
           </>
-      </div>
+        )}
 
-      {/* 4B. BUKU BESAR UMUM (Panel Terpisah, Otomatis Terposting dari Jurnal Umum) */}
-      <div className="panel">
-        <div className="panel-header">
-          <div>
-            <h2 className="panel-title">Buku Besar Umum ({generalLedger.length} Akun)</h2>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-              Otomatis terposting dari setiap entri di Jurnal Umum · {activePeriodLabel}
-            </p>
-          </div>
-          <select
-            className="form-select"
-            style={{ width: 'auto', minWidth: 220, padding: '6px 10px', fontSize: '0.8rem' }}
-            value={selectedAccountCode}
-            onChange={(e) => setSelectedAccountCode(e.target.value)}
-          >
-            <option value="all">Semua Akun ({generalLedger.length})</option>
-            {generalLedger.map((g) => (
-              <option key={g.account.code} value={g.account.code}>
-                {g.account.code} · {g.account.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
+        {accountingTab === 'buku-besar-umum' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 16 }}>
             {visibleLedgerAccounts.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '20px 12px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
@@ -741,115 +766,10 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               ))
             )}
           </div>
-      </div>
+        )}
 
-      {/* 5. Rekap per Periode */}
-      {periodSummaries.length > 0 && (
-        <div className="panel">
-          <div className="panel-header">
-            <div>
-              <h2 className="panel-title">Rekap per Periode</h2>
-              <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                Klik baris periode untuk langsung menampilkan grafik &amp; jurnal periode tersebut
-              </p>
-            </div>
-          </div>
-
-          <div className="desktop-only-table">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Periode</th>
-                  <th>Transaksi</th>
-                  <th style={{ textAlign: 'right' }}>Pendapatan</th>
-                  <th style={{ textAlign: 'right' }}>Beban</th>
-                  <th style={{ textAlign: 'right' }}>Laba Bersih</th>
-                  <th style={{ textAlign: 'right' }}>Margin</th>
-                </tr>
-              </thead>
-              <tbody>
-                {periodSummaries.map((p) => {
-                  const net = p.income - p.expense;
-                  const margin = p.income > 0 ? Math.round((net / p.income) * 100) : 0;
-                  const isActive = p.key === activePeriodKey;
-                  return (
-                    <tr
-                      key={p.key}
-                      className={`period-row-clickable ${isActive ? 'period-row-active' : ''}`}
-                      onClick={() => onSelectPeriodKey(p.key)}
-                    >
-                      <td style={{ fontWeight: 600 }}>{p.label}</td>
-                      <td>{p.count} trx</td>
-                      <td style={{ textAlign: 'right', color: '#2f6b47', fontWeight: 600 }}>
-                        {formatIDR(p.income)}
-                      </td>
-                      <td style={{ textAlign: 'right', fontWeight: 600 }}>
-                        {formatIDR(p.expense)}
-                      </td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: net >= 0 ? '#111111' : '#8c2f2f' }}>
-                        {formatIDR(net)}
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        <span className={`badge ${margin >= 50 ? 'badge-ok' : margin >= 0 ? 'badge-gold' : 'badge-danger'}`}>
-                          {p.income > 0 ? `${margin}%` : '—'}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="mobile-exp-list">
-            {periodSummaries.map((p) => {
-              const net = p.income - p.expense;
-              const margin = p.income > 0 ? Math.round((net / p.income) * 100) : 0;
-              const isActive = p.key === activePeriodKey;
-              return (
-                <div
-                  key={p.key}
-                  className="alert-item period-row-clickable"
-                  style={{
-                    flexDirection: 'column',
-                    alignItems: 'stretch',
-                    gap: 6,
-                    borderColor: isActive ? '#111111' : undefined,
-                    background: isActive ? '#f5f5f5' : undefined,
-                  }}
-                  onClick={() => onSelectPeriodKey(p.key)}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong style={{ fontSize: '0.86rem' }}>{p.label}</strong>
-                    <span className={`badge ${margin >= 50 ? 'badge-ok' : margin >= 0 ? 'badge-gold' : 'badge-danger'}`}>
-                      {p.income > 0 ? `Margin ${margin}%` : `${p.count} trx`}
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
-                    <span style={{ color: '#2f6b47' }}>+ {formatIDR(p.income)}</span>
-                    <span>− {formatIDR(p.expense)}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* 6. BUKU BESAR KLIEN (Piutang / Utang DP Klien) */}
-      <div className="panel">
-        <div className="panel-header">
-          <div>
-            <h2 className="panel-title">Buku Besar Klien ({clientLedger.rows.length})</h2>
-            <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-              Daftar kontrak, pembayaran DP/Pelunasan, dan sisa piutang usaha per klien
-            </p>
-          </div>
-          <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#7a5c36' }}>
-            Total Piutang: {formatIDR(clientLedger.totalReceivables)}
-          </span>
-        </div>
-
+        {accountingTab === 'buku-besar-klien' && (
+          <>
         <div className="desktop-only-table">
           <table className="data-table">
             <thead>
@@ -966,7 +886,102 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             </div>
           ))}
         </div>
+          </>
+        )}
       </div>
+
+      {/* 5. Rekap per Periode */}
+      {periodSummaries.length > 0 && (
+        <div className="panel">
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Rekap per Periode</h2>
+              <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                Klik baris periode untuk langsung menampilkan grafik &amp; jurnal periode tersebut
+              </p>
+            </div>
+          </div>
+
+          <div className="desktop-only-table">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Periode</th>
+                  <th>Transaksi</th>
+                  <th style={{ textAlign: 'right' }}>Pendapatan</th>
+                  <th style={{ textAlign: 'right' }}>Beban</th>
+                  <th style={{ textAlign: 'right' }}>Laba Bersih</th>
+                  <th style={{ textAlign: 'right' }}>Margin</th>
+                </tr>
+              </thead>
+              <tbody>
+                {periodSummaries.map((p) => {
+                  const net = p.income - p.expense;
+                  const margin = p.income > 0 ? Math.round((net / p.income) * 100) : 0;
+                  const isActive = p.key === activePeriodKey;
+                  return (
+                    <tr
+                      key={p.key}
+                      className={`period-row-clickable ${isActive ? 'period-row-active' : ''}`}
+                      onClick={() => onSelectPeriodKey(p.key)}
+                    >
+                      <td style={{ fontWeight: 600 }}>{p.label}</td>
+                      <td>{p.count} trx</td>
+                      <td style={{ textAlign: 'right', color: '#2f6b47', fontWeight: 600 }}>
+                        {formatIDR(p.income)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600 }}>
+                        {formatIDR(p.expense)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: net >= 0 ? '#111111' : '#8c2f2f' }}>
+                        {formatIDR(net)}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <span className={`badge ${margin >= 50 ? 'badge-ok' : margin >= 0 ? 'badge-gold' : 'badge-danger'}`}>
+                          {p.income > 0 ? `${margin}%` : '—'}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mobile-exp-list">
+            {periodSummaries.map((p) => {
+              const net = p.income - p.expense;
+              const margin = p.income > 0 ? Math.round((net / p.income) * 100) : 0;
+              const isActive = p.key === activePeriodKey;
+              return (
+                <div
+                  key={p.key}
+                  className="alert-item period-row-clickable"
+                  style={{
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
+                    gap: 6,
+                    borderColor: isActive ? '#111111' : undefined,
+                    background: isActive ? '#f5f5f5' : undefined,
+                  }}
+                  onClick={() => onSelectPeriodKey(p.key)}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ fontSize: '0.86rem' }}>{p.label}</strong>
+                    <span className={`badge ${margin >= 50 ? 'badge-ok' : margin >= 0 ? 'badge-gold' : 'badge-danger'}`}>
+                      {p.income > 0 ? `Margin ${margin}%` : `${p.count} trx`}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
+                    <span style={{ color: '#2f6b47' }}>+ {formatIDR(p.income)}</span>
+                    <span>− {formatIDR(p.expense)}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 7. PILIHAN CETAK PDF (Di bawah) */}
       <div className="panel">
