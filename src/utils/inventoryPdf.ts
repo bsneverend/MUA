@@ -158,12 +158,10 @@ export async function downloadInventoryReportPdf(
       doc.text(doc.splitTextToSize(catText, 38)[0], colCat, y + 4.8);
       doc.text(doc.splitTextToSize(item.productType || 'Lainnya', 30)[0], colType, y + 4.8);
       doc.text(formatIDR(item.unitPrice || 0), colPrice, y + 4.8, { align: 'right' });
-      doc.text(`${item.stock}/${item.minStock}`, colStock, y + 4.8, { align: 'center' });
+      doc.text(`${item.stock}/1`, colStock, y + 4.8, { align: 'center' });
 
-      const status =
-        item.stock <= 0 ? 'Habis' : item.stock <= item.minStock ? 'Restock' : 'Aman';
+      const status = item.stock <= 0 ? 'Restock' : 'Aman';
       if (item.stock <= 0) doc.setTextColor(140, 47, 47);
-      else if (item.stock <= item.minStock) doc.setTextColor(122, 92, 54);
       else doc.setTextColor(47, 107, 71);
       doc.setFont('helvetica', 'bold');
       doc.text(status, colStatus, y + 4.8);

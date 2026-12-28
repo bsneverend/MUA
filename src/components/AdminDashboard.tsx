@@ -205,8 +205,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     brandCountry: 'Prancis (France)',
     productType: 'Foundation',
     shade: '',
-    stock: 2,
-    minStock: 2,
+    stock: 1,
+    minStock: 1,
     unit: 'pcs',
     unitPrice: 500000,
     supplier: '',
@@ -582,7 +582,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       productType: 'Foundation',
       shade: '',
       stock: 1,
-      minStock: 2,
+      minStock: 1,
       unit: 'pcs',
       unitPrice: 500000,
       supplier: '',
@@ -726,7 +726,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   });
 
   const restockItems = useMemo(
-    () => inventory.filter((item) => item.stock <= item.minStock),
+    () => inventory.filter((item) => item.stock <= 0),
     [inventory]
   );
 
@@ -795,7 +795,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const estRestockCost = useMemo(
     () =>
       restockItems.reduce(
-        (sum, i) => sum + Math.max(1, i.minStock - i.stock + 1) * i.unitPrice,
+        (sum, i) => sum + Math.max(1, 1 - i.stock) * i.unitPrice,
         0
       ),
     [restockItems]
@@ -1033,14 +1033,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       item.name.toLowerCase().includes(invSearch.toLowerCase()) ||
       item.brand.toLowerCase().includes(invSearch.toLowerCase()) ||
       item.category.toLowerCase().includes(invSearch.toLowerCase());
-    const matchesRestock = !onlyRestock || item.stock <= item.minStock;
+    const matchesRestock = !onlyRestock || item.stock <= 0;
     return matchesSearch && matchesRestock;
   });
 
   const getStockBadge = (item: InventoryItem) => {
-    if (item.stock <= 0) return <span className="badge badge-danger">Stok Habis</span>;
-    if (item.stock <= item.minStock)
-      return <span className="badge badge-warn">Segera Restock</span>;
+    if (item.stock <= 0) return <span className="badge badge-danger">Habis · Restock</span>;
     return <span className="badge badge-ok">Stok Aman</span>;
   };
 
@@ -1236,13 +1234,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           0
                         ),
                         restockCount: filteredInventory.filter(
-                          (i) => i.stock <= i.minStock
+                          (i) => i.stock <= 0
                         ).length,
                         estRestockCost: filteredInventory
-                          .filter((i) => i.stock <= i.minStock)
+                          .filter((i) => i.stock <= 0)
                           .reduce(
                             (sum, i) =>
-                              sum + Math.max(1, i.minStock - i.stock + 1) * i.unitPrice,
+                              sum + Math.max(1, 1 - i.stock) * i.unitPrice,
                             0
                           ),
                         onlyRestock,
@@ -1380,7 +1378,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             {item.brand} {item.name}
                           </div>
                           <div className="digest-row-sub">
-                            Sisa {item.stock}/{item.minStock} {item.unit}
+                            Sisa {item.stock}/1 {item.unit}
                           </div>
                         </div>
                         <span
@@ -2324,7 +2322,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               {item.stock} <span style={{ fontWeight: 400, fontSize: '0.76rem', color: 'var(--text-muted)' }}>{item.unit}</span>
                             </div>
                             <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: -3 }}>
-                              Min: {item.minStock} {item.unit}
+                              Min: 1 {item.unit}
                             </div>
                             {getStockBadge(item)}
                           </div>
@@ -2537,7 +2535,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>
-                          Stok (Min: {item.minStock})
+                          Stok (Min: 1)
                         </span>
                         <strong style={{ fontSize: '0.94rem' }}>
                           {item.stock} {item.unit}
@@ -3080,7 +3078,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="detail-box">
                   <div className="detail-box-label">Stok / Minimum</div>
                   <div className="detail-box-value" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {detailItem.stock} / {detailItem.minStock} {detailItem.unit}
+                    {detailItem.stock} / 1 {detailItem.unit}
                     {getStockBadge(detailItem)}
                   </div>
                 </div>
