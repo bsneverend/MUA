@@ -38,6 +38,7 @@ import {
   buildGeneralLedger,
   buildTrialBalance,
 } from '../utils/accounting';
+import { downloadInventoryReportPdf } from '../utils/inventoryPdf';
 import {
   DEFAULT_ADMIN_LABELS,
   DEFAULT_PRINT_SETTINGS,
@@ -195,6 +196,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   });
   const [exportingFinancePdf, setExportingFinancePdf] = useState(false);
+  const [exportingInvPdf, setExportingInvPdf] = useState(false);
 
   const [newInv, setNewInv] = useState({
     name: '',
@@ -1219,14 +1221,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
             )}
             {activeTab === 'inventory' && (
-              <button
-                type="button"
-                className="btn-primary btn-sm"
-                onClick={openAddInventory}
-              >
-                <Plus size={15} />
-                Tambah Item Kit
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn-outline btn-sm"
+                  disabled={exportingInvPdf}
+                  onClick={async () => {
+                    setExportingInvPdf(true);
+                    try {
+                      await downloadInventoryReportPdf({
+                        items: filteredInventory,
+                        totalKitValue: filteredInventory.reduce(
+                          (sum, i) => sum + i.stock * i.unitPrice,
+                          0
+                        ),
+                        restockCount: filteredInventory.filter(
+                          (i) => i.stock <= i.minStock
+                        ).length,
+                        estRestockCost: filteredInventory
+                          .filter((i) => i.stock <= i.minStock)
+                          .reduce(
+                            (sum, i) =>
+                              sum + Math.max(1, i.minStock - i.stock + 1) * i.unitPrice,
+                            0
+                          ),
+                        onlyRestock,
+                        studio: {
+                          brandName: siteContent.brandName,
+                          email: siteContent.footerEmail,
+                          phone: siteContent.footerPhone,
+                          address: siteContent.footerAddress,
+                        },
+                      });
+                    } catch {
+                      alert('Gagal membuat PDF inventory. Silakan coba lagi.');
+                    } finally {
+                      setExportingInvPdf(false);
+                    }
+                  }}
+                >
+                  <Printer size={15} />
+                  {exportingInvPdf ? 'Membuat PDF...' : 'Cetak'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary btn-sm"
+                  onClick={openAddInventory}
+                >
+                  <Plus size={15} />
+                  Tambah Item Kit
+                </button>
+              </>
             )}
             {activeTab === 'finance' && (
               <button
