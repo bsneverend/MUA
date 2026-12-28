@@ -19,7 +19,12 @@ import {
   Printer,
   Send,
   Mail,
+  Sparkles,
 } from 'lucide-react';
+import {
+  inferJournalClassification,
+  requestJournalAiSuggestion,
+} from '../utils/journalAi';
 import {
   formatEnglishDate,
   sendInvoicePdfToEmail,
@@ -654,8 +659,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const [newExp, setNewExp] = useState({
     date: '2026-12-24',
-    type: 'expense' as 'expense' | 'income',
-    category: 'Restock Kosmetik' as ExpenseItem['category'],
     description: '',
     receiptImage: '',
     taxInvoiceNumber: '',
@@ -665,6 +668,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     { accountCode: '5-101', debit: 0, credit: 0 },
     { accountCode: '1-102', debit: 0, credit: 0 },
   ]);
+  const [aiJournalPrompt, setAiJournalPrompt] = useState('');
+  const [aiJournalLoading, setAiJournalLoading] = useState(false);
+  const [aiJournalNote, setAiJournalNote] = useState<string | null>(null);
 
   const updateDraftLine = (
     idx: number,
@@ -714,14 +720,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ),
     [journalDraftLines]
   );
-  const draftHasPpnAccountSelected = useMemo(
-    () =>
-      journalDraftLines.some(
-        (l) =>
-          l.accountCode === PPN_MASUKAN_CODE || l.accountCode === PPN_KELUARAN_CODE
-      ),
+  const draftClassification = useMemo(
+    () => inferJournalClassification(journalDraftLines),
     [journalDraftLines]
   );
+
+  const handleAskJournalAi = async (customPrompt?: string) => {
+    const query = (customPrompt ?? aiJournalPrompt).trim() || newExp.description.trim();
+    if (!query && !newExp.receiptImage) {
+      alert('Tuliskan keterangan transaksi terlebih dahulu agar AI dapat merekomendasikan akun.');
+      return;
+    }
+    setAiJournalLoading(true);
+    setAiJournalNote(null);
+    try {
+      const suggestion = await requestJournalAiSuggestion(
+        query,
+        newExp.receiptImage || undefined
+      );
+      setJournalDraftLines(suggestion.lines);
+      setNewExp((prev) => ({
+        ...prev,
+        description: prev.description.trim() || suggestion.description,
+        taxInvoiceNumber: suggestion.taxInvoiceNumber || prev.taxInvoiceNumber,
+        taxCounterparty: suggestion.taxCounterparty || prev.taxCounterparty,
+      }));
+      setAiJournalNote(suggestion.explanation);
+    } finally {
+      setAiJournalLoading(false);
+    }
+  };
 
   const [syncToInventory, setSyncToInventory] = useState(true);
   const [syncInvId, setSyncInvId] = useState('');
@@ -2734,10 +2762,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onToggleMenu={setOpenMenuId}
             onEditExpense={(exp) => {
               setEditingExpId(exp.id);
+              setAiJournalPrompt('');
+              setAiJournalNote(null);
               setNewExp({
                 date: exp.date,
-                type: exp.type || 'expense',
-                category: exp.category,
                 description: exp.description,
                 receiptImage: exp.receiptImage || '',
                 taxInvoiceNumber: exp.taxInvoiceNumber || '',
@@ -2771,6 +2799,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             }}
             onOpenJournalModal={() => {
               setEditingExpId(null);
+              setAiJournalPrompt('');
+              setAiJournalNote(null);
               setSyncToInventory(false);
               setSyncInvId(inventory[0]?.id || '__NEW__');
               setSyncInvQty(1);
@@ -2779,8 +2809,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               setSyncBookingId(bookings[0]?.id || '');
               setNewExp({
                 date: getTodayIso(),
-                type: 'expense',
-                category: 'Restock Kosmetik',
                 description: '',
                 receiptImage: '',
                 taxInvoiceNumber: '',
@@ -3468,7 +3496,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Modal: Entri Jurnal Majemuk (Add / Edit) */}
+      {/* Modal: Entri Jurnal Umum Terpadu + Asisten AI */}
       {expModalOpen && (
         <div className="modal-backdrop" onClick={() => setExpModalOpen(false)}>
           <div
@@ -3477,7 +3505,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <div className="modal-header">
               <h3 className="modal-title">
-                {editingExpId ? 'Edit Entri Jurnal Umum' : 'Entri Jurnal Umum (Debit & Kredit)'}
+                {editingExpId ? 'Edit Entri Jurnal Umum' : 'Entri Jurnal Umum'}
               </h3>
               <button type="button" onClick={() => setExpModalOpen(false)}>
                 <X size={20} />
@@ -3514,40 +3542,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   const orderedLines: StoredJournalLine[] = [...debitLines, ...creditLines];
                   const firstDebitCode = debitLines[0].accountCode;
                   const firstCreditCode = creditLines[0].accountCode;
-
-                  const hasIncomeCredit = creditLines.some(
-                    (l) =>
-                      l.accountCode.startsWith('4-') ||
-                      l.accountCode === '2-101' ||
-                      l.accountCode === '3-101'
-                  );
-                  const hasExpenseDebit = debitLines.some(
-                    (l) =>
-                      l.accountCode.startsWith('5-') ||
-                      l.accountCode === '1-104' ||
-                      l.accountCode === '1-105' ||
-                      l.accountCode === '1-201'
-                  );
-                  const derivedType: 'income' | 'expense' = hasIncomeCredit
-                    ? 'income'
-                    : hasExpenseDebit
-                    ? 'expense'
-                    : newExp.type;
-
-                  const hasPpnLines = orderedLines.some(
-                    (l) =>
-                      l.accountCode === PPN_MASUKAN_CODE ||
-                      l.accountCode === PPN_KELUARAN_CODE
-                  );
+                  const inferred = inferJournalClassification(orderedLines);
 
                   const commonJournalFields = {
                     debitAccountCode: firstDebitCode,
                     creditAccountCode: firstCreditCode,
                     journalLines: orderedLines,
-                    taxInvoiceNumber: hasPpnLines
+                    taxInvoiceNumber: inferred.hasPpnAccount
                       ? newExp.taxInvoiceNumber.trim() || undefined
                       : undefined,
-                    taxCounterparty: hasPpnLines
+                    taxCounterparty: inferred.hasPpnAccount
                       ? newExp.taxCounterparty.trim() || undefined
                       : undefined,
                   };
@@ -3555,18 +3559,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   if (editingExpId) {
                     onUpdateExpense(editingExpId, {
                       date: newExp.date,
-                      type: derivedType,
-                      category: newExp.category,
+                      type: inferred.type,
+                      category: inferred.category,
                       description: newExp.description,
                       amount: totalD,
                       receiptImage: newExp.receiptImage || '',
                       ...commonJournalFields,
-                      taxInvoiceNumber: hasPpnLines ? newExp.taxInvoiceNumber.trim() : '',
-                      taxCounterparty: hasPpnLines ? newExp.taxCounterparty.trim() : '',
+                      taxInvoiceNumber: inferred.hasPpnAccount
+                        ? newExp.taxInvoiceNumber.trim()
+                        : '',
+                      taxCounterparty: inferred.hasPpnAccount
+                        ? newExp.taxCounterparty.trim()
+                        : '',
                     });
                     setEditingExpId(null);
                   } else if (
-                    derivedType === 'income' &&
+                    inferred.hasBookingIncomeAccount &&
                     syncToBooking &&
                     syncBookingId
                   ) {
@@ -3593,19 +3601,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       ...commonJournalFields,
                     });
                   } else if (
-                    derivedType === 'expense' &&
-                    syncToInventory &&
-                    (newExp.category === 'Restock Kosmetik' ||
-                      newExp.category === 'Studio & Peralatan')
+                    inferred.hasInventoryAccount &&
+                    syncToInventory
                   ) {
                     const qty = Math.max(1, syncInvQty);
-                    // Gunakan DPP (debit non-PPN) sebagai harga beli barang jika ada PPN Masukan
                     const nonPpnDebit = debitLines
                       .filter((l) => l.accountCode !== PPN_MASUKAN_CODE)
                       .reduce((s, l) => s + l.debit, 0);
                     const invBaseTotal = nonPpnDebit > 0 ? nonPpnDebit : totalD;
                     const journalMeta: JournalExpenseMeta = {
-                      category: newExp.category,
+                      category: inferred.category,
                       description: newExp.description || undefined,
                       receiptImage: newExp.receiptImage || undefined,
                       ...commonJournalFields,
@@ -3627,7 +3632,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           category: 'Mid Range',
                           brandCountry: 'Indonesia',
                           productType:
-                            newExp.category === 'Studio & Peralatan'
+                            inferred.category === 'Studio & Peralatan'
                               ? 'Brushes & Tools'
                               : 'Lainnya',
                           shade: '',
@@ -3678,11 +3683,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   } else {
                     onAddExpense({
                       date: newExp.date,
-                      type: derivedType,
-                      category:
-                        derivedType === 'income'
-                          ? 'Pemasukan Lainnya'
-                          : newExp.category,
+                      type: inferred.type,
+                      category: inferred.category,
                       description: newExp.description,
                       amount: totalD,
                       receiptImage: newExp.receiptImage || undefined,
@@ -3692,68 +3694,76 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setExpModalOpen(false);
                 }}
               >
-                {/* Quick Presets */}
-                {!editingExpId && (
-                  <div className="journal-preset-bar">
+                {/* AI Accounting Assistant Box */}
+                <div className="journal-ai-box">
+                  <div className="journal-ai-head">
+                    <span className="journal-ai-title">
+                      <Sparkles size={14} />
+                      Asisten AI Penentu Akun (SAK EMKM)
+                    </span>
+                    <span className="journal-ai-sub">
+                      Ceritakan transaksi, AI otomatis isi Debit &amp; Kredit
+                    </span>
+                  </div>
+                  <div className="journal-ai-row">
+                    <input
+                      type="text"
+                      className="form-input journal-ai-input"
+                      placeholder="mis. Beli kosmetik Dior 2jt + PPN 11% transfer Bank Mandiri..."
+                      value={aiJournalPrompt}
+                      onChange={(e) => setAiJournalPrompt(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAskJournalAi();
+                        }
+                      }}
+                    />
                     <button
                       type="button"
-                      className={`filter-btn ${
-                        newExp.type === 'expense' && !draftHasPpnAccountSelected ? 'active' : ''
-                      }`}
-                      onClick={() => {
-                        setNewExp((prev) => ({
-                          ...prev,
-                          type: 'expense',
-                          category: 'Restock Kosmetik',
-                        }));
-                        setJournalDraftLines([
-                          { accountCode: '5-101', debit: 0, credit: 0 },
-                          { accountCode: '1-102', debit: 0, credit: 0 },
-                        ]);
-                      }}
+                      className="btn-primary btn-sm journal-ai-btn"
+                      disabled={aiJournalLoading}
+                      onClick={() => handleAskJournalAi()}
                     >
-                      − Beban / Keluar
-                    </button>
-                    <button
-                      type="button"
-                      className={`filter-btn ${
-                        newExp.type === 'income' && !draftHasPpnAccountSelected ? 'active' : ''
-                      }`}
-                      onClick={() => {
-                        setNewExp((prev) => ({
-                          ...prev,
-                          type: 'income',
-                          category: 'Pemasukan Lainnya',
-                        }));
-                        setJournalDraftLines([
-                          { accountCode: '1-102', debit: 0, credit: 0 },
-                          { accountCode: '4-101', debit: 0, credit: 0 },
-                        ]);
-                      }}
-                    >
-                      + Pendapatan / Masuk
-                    </button>
-                    <button
-                      type="button"
-                      className={`filter-btn ${draftHasPpnAccountSelected ? 'active' : ''}`}
-                      onClick={() => {
-                        setNewExp((prev) => ({
-                          ...prev,
-                          type: 'expense',
-                          category: 'Restock Kosmetik',
-                        }));
-                        setJournalDraftLines([
-                          { accountCode: '5-101', debit: 0, credit: 0 },
-                          { accountCode: PPN_MASUKAN_CODE, debit: 0, credit: 0 },
-                          { accountCode: '1-102', debit: 0, credit: 0 },
-                        ]);
-                      }}
-                    >
-                      + Majemuk / PPN
+                      <Sparkles size={14} />
+                      {aiJournalLoading ? 'Menganalisis...' : 'Tentukan Akun'}
                     </button>
                   </div>
-                )}
+                  <div className="journal-ai-chips">
+                    {[
+                      'Beli kosmetik 1,5jt via Bank Mandiri',
+                      'Beli peralatan 2jt + PPN 11% dari PT Sephora',
+                      'Terima jasa bridal 5jt tunai 2jt & transfer 3jt',
+                      'Bayar fee asisten 750rb tunai',
+                    ].map((sample) => (
+                      <button
+                        key={sample}
+                        type="button"
+                        className="journal-ai-chip"
+                        onClick={() => {
+                          setAiJournalPrompt(sample);
+                          handleAskJournalAi(sample);
+                        }}
+                      >
+                        {sample}
+                      </button>
+                    ))}
+                  </div>
+                  {aiJournalNote && (
+                    <div className="journal-ai-note">
+                      <span>{aiJournalNote}</span>
+                      <button
+                        type="button"
+                        onClick={() => setAiJournalNote(null)}
+                        aria-label="Tutup catatan AI"
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  )}
+                </div>
 
+                {/* Unified Header Row: Tanggal + Auto-detected Account Type */}
                 <div className="form-grid">
                   <div className="form-group">
                     <label className="form-label">Tanggal Transaksi</label>
@@ -3766,41 +3776,41 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Kategori Ringkas</label>
-                    <select
-                      className="form-select"
-                      value={newExp.category}
-                      onChange={(e) =>
-                        setNewExp({
-                          ...newExp,
-                          category: e.target.value as ExpenseItem['category'],
-                        })
-                      }
-                    >
-                      {newExp.type === 'income' ? (
-                        <>
-                          <option value="Pemasukan Lainnya">Transfer Klien / Pendapatan</option>
-                          <option value="Lainnya">Lainnya</option>
-                        </>
-                      ) : (
-                        <>
-                          <option value="Restock Kosmetik">Restock Kosmetik</option>
-                          <option value="Studio & Peralatan">Studio &amp; Peralatan</option>
-                          <option value="Transport & Akomodasi">Transport &amp; Akomodasi</option>
-                          <option value="Marketing">Marketing</option>
-                          <option value="Lainnya">Lainnya</option>
-                        </>
-                      )}
-                    </select>
+                    <label className="form-label">Klasifikasi Otomatis (dari Akun)</label>
+                    <div className="journal-auto-class">
+                      <span
+                        className={`badge ${
+                          draftClassification.type === 'income'
+                            ? 'badge-success'
+                            : 'badge-neutral'
+                        }`}
+                      >
+                        {draftClassification.badgeLabel}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Deskripsi / Keterangan Jurnal</label>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <label className="form-label" style={{ marginBottom: 4 }}>
+                      Deskripsi / Keterangan Jurnal
+                    </label>
+                    {newExp.description.trim().length > 3 && !aiJournalPrompt.trim() && (
+                      <button
+                        type="button"
+                        className="journal-inline-ai-link"
+                        disabled={aiJournalLoading}
+                        onClick={() => handleAskJournalAi(newExp.description)}
+                      >
+                        <Sparkles size={11} /> Sarankan akun via AI
+                      </button>
+                    )}
+                  </div>
                   <input
                     className="form-input"
                     required
-                    placeholder="mis. Pembelian kosmetik + PPN Masukan / Pembayaran 2 rekening"
+                    placeholder="mis. Restock kosmetik, terima DP klien, bayar listrik studio, dll."
                     value={newExp.description}
                     onChange={(e) => setNewExp({ ...newExp, description: e.target.value })}
                   />
@@ -3814,7 +3824,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         Baris Akun Jurnal (Debit &amp; Kredit)
                       </strong>
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                        Bisa lebih dari 1 akun Debit maupun Kredit · isi nominal di kolom masing-masing
+                        Jenis transaksi &amp; PPN otomatis mengikuti akun yang dipilih · bisa &gt;1 Debit / &gt;1 Kredit
                       </div>
                     </div>
                     <button
@@ -3992,7 +4002,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
                           )}
                         </div>
-                        {!draftHasPpnAccountSelected && (
+                        {!draftClassification.hasPpnAccount && (
                           <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 4 }}>
                             Tanpa akun PPN Masukan (1-107) / PPN Keluaran (2-105), transaksi ini tidak dicatat ke arsip Faktur Pajak (Coretax).
                           </div>
@@ -4003,7 +4013,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 {/* Coretax Faktur Pajak Metadata — ONLY shown when PPN 1-107 or 2-105 is selected */}
-                {draftHasPpnAccountSelected && (
+                {draftClassification.hasPpnAccount && (
                   <div className="coretax-meta-box">
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
                       <strong style={{ fontSize: '0.8rem', color: '#245a3a' }}>
@@ -4040,72 +4050,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 )}
 
-                {!editingExpId && newExp.type === 'income' && bookings.length > 0 && (
-                  <div
-                    style={{
-                      background: 'var(--bg-ivory)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 'var(--radius-sm)',
-                      padding: 12,
-                      marginBottom: 14,
-                    }}
-                  >
-                    <label
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        fontSize: '0.82rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        marginBottom: syncToBooking ? 10 : 0,
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={syncToBooking}
-                        onChange={(e) => setSyncToBooking(e.target.checked)}
-                      />
-                      Sinkronkan transfer ke pembayaran Booking
-                    </label>
-                    {syncToBooking && (
-                      <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label className="form-label">Pilih Klien Booking</label>
-                        <select
-                          className="form-select"
-                          value={syncBookingId}
-                          onChange={(e) => {
-                            const id = e.target.value;
-                            setSyncBookingId(id);
-                            const found = bookings.find((b) => b.id === id);
-                            if (found) {
-                              const sisa = Math.max(0, found.totalPrice - found.dpPaid);
-                              setNewExp((prev) => ({
-                                ...prev,
-                                description:
-                                  prev.description ||
-                                  `Transfer ${found.clientName} — ${found.service}`,
-                              }));
-                              applyTwoLineAmount(sisa > 0 ? sisa : found.totalPrice);
-                            }
-                          }}
-                        >
-                          {bookings.map((b) => (
-                            <option key={b.id} value={b.id}>
-                              {b.clientName} — {b.service} (sisa{' '}
-                              {formatIDR(Math.max(0, b.totalPrice - b.dpPaid))})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                  </div>
-                )}
-
                 {!editingExpId &&
-                  newExp.type === 'expense' &&
-                  (newExp.category === 'Restock Kosmetik' ||
-                    newExp.category === 'Studio & Peralatan') && (
+                  draftClassification.hasBookingIncomeAccount &&
+                  bookings.length > 0 && (
                     <div
                       style={{
                         background: 'var(--bg-ivory)',
@@ -4123,109 +4070,171 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           fontSize: '0.82rem',
                           fontWeight: 600,
                           cursor: 'pointer',
-                          marginBottom: syncToInventory ? 10 : 0,
+                          marginBottom: syncToBooking ? 10 : 0,
                         }}
                       >
                         <input
                           type="checkbox"
-                          checked={syncToInventory}
-                          onChange={(e) => setSyncToInventory(e.target.checked)}
+                          checked={syncToBooking}
+                          onChange={(e) => setSyncToBooking(e.target.checked)}
                         />
-                        Sinkronkan otomatis ke Inventory &amp; History Restock
+                        Sinkronkan transfer ke pembayaran Booking
                       </label>
-
-                      {syncToInventory && (
-                        <>
-                          <div className="form-grid" style={{ marginBottom: syncInvId === '__NEW__' ? 10 : 0 }}>
-                            <div className="form-group" style={{ marginBottom: 0 }}>
-                              <label className="form-label">Pilih Produk / Alat</label>
-                              <select
-                                className="form-select"
-                                value={syncInvId || '__NEW__'}
-                                onChange={(e) => {
-                                  const id = e.target.value;
-                                  setSyncInvId(id);
-                                  if (id !== '__NEW__') {
-                                    const found = inventory.find((i) => i.id === id);
-                                    if (found) {
-                                      setNewExp((prev) => ({
-                                        ...prev,
-                                        description:
-                                          prev.description ||
-                                          `Pembelian ${found.brand} ${found.name}`,
-                                      }));
-                                      applyTwoLineAmount(found.unitPrice * syncInvQty);
-                                    }
-                                  }
-                                }}
-                              >
-                                <option value="__NEW__">+ Produk Baru ke Inventory</option>
-                                {inventory.map((i) => (
-                                  <option key={i.id} value={i.id}>
-                                    {i.brand} — {i.name} (stok {i.stock})
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                            <div className="form-group" style={{ marginBottom: 0 }}>
-                              <label className="form-label">Qty Masuk (+)</label>
-                              <input
-                                type="number"
-                                className="form-input"
-                                min={1}
-                                value={syncInvQty}
-                                onChange={(e) => {
-                                  const q = Math.max(1, Number(e.target.value));
-                                  setSyncInvQty(q);
-                                  const found = inventory.find((i) => i.id === syncInvId);
-                                  if (found) {
-                                    applyTwoLineAmount(found.unitPrice * q);
-                                  }
-                                }}
-                              />
-                            </div>
-                          </div>
-
-                          {(syncInvId === '__NEW__' || !syncInvId) && (
-                            <div
-                              style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
-                                gap: 8,
-                              }}
-                            >
-                              <input
-                                className="form-input"
-                                required
-                                placeholder="Brand (mis. Dior)"
-                                value={newJournalInv.brand}
-                                onChange={(e) =>
-                                  setNewJournalInv({ ...newJournalInv, brand: e.target.value })
-                                }
-                              />
-                              <input
-                                className="form-input"
-                                required
-                                placeholder="Nama Produk / Alat"
-                                value={newJournalInv.name}
-                                onChange={(e) =>
-                                  setNewJournalInv({ ...newJournalInv, name: e.target.value })
-                                }
-                              />
-                              <input
-                                className="form-input"
-                                placeholder="Unit"
-                                value={newJournalInv.unit}
-                                onChange={(e) =>
-                                  setNewJournalInv({ ...newJournalInv, unit: e.target.value })
-                                }
-                              />
-                            </div>
-                          )}
-                        </>
+                      {syncToBooking && (
+                        <div className="form-group" style={{ marginBottom: 0 }}>
+                          <label className="form-label">Pilih Klien Booking</label>
+                          <select
+                            className="form-select"
+                            value={syncBookingId}
+                            onChange={(e) => {
+                              const id = e.target.value;
+                              setSyncBookingId(id);
+                              const found = bookings.find((b) => b.id === id);
+                              if (found) {
+                                const sisa = Math.max(0, found.totalPrice - found.dpPaid);
+                                setNewExp((prev) => ({
+                                  ...prev,
+                                  description:
+                                    prev.description ||
+                                    `Transfer ${found.clientName} — ${found.service}`,
+                                }));
+                                applyTwoLineAmount(sisa > 0 ? sisa : found.totalPrice);
+                              }
+                            }}
+                          >
+                            {bookings.map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.clientName} — {b.service} (sisa{' '}
+                                {formatIDR(Math.max(0, b.totalPrice - b.dpPaid))})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       )}
                     </div>
                   )}
+
+                {!editingExpId && draftClassification.hasInventoryAccount && (
+                  <div
+                    style={{
+                      background: 'var(--bg-ivory)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 'var(--radius-sm)',
+                      padding: 12,
+                      marginBottom: 14,
+                    }}
+                  >
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        marginBottom: syncToInventory ? 10 : 0,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={syncToInventory}
+                        onChange={(e) => setSyncToInventory(e.target.checked)}
+                      />
+                      Sinkronkan otomatis ke Inventory &amp; History Restock
+                    </label>
+
+                    {syncToInventory && (
+                      <>
+                        <div className="form-grid" style={{ marginBottom: syncInvId === '__NEW__' ? 10 : 0 }}>
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Pilih Produk / Alat</label>
+                            <select
+                              className="form-select"
+                              value={syncInvId || '__NEW__'}
+                              onChange={(e) => {
+                                const id = e.target.value;
+                                setSyncInvId(id);
+                                if (id !== '__NEW__') {
+                                  const found = inventory.find((i) => i.id === id);
+                                  if (found) {
+                                    setNewExp((prev) => ({
+                                      ...prev,
+                                      description:
+                                        prev.description ||
+                                        `Pembelian ${found.brand} ${found.name}`,
+                                    }));
+                                    applyTwoLineAmount(found.unitPrice * syncInvQty);
+                                  }
+                                }
+                              }}
+                            >
+                              <option value="__NEW__">+ Produk Baru ke Inventory</option>
+                              {inventory.map((i) => (
+                                <option key={i.id} value={i.id}>
+                                  {i.brand} — {i.name} (stok {i.stock})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Qty Masuk (+)</label>
+                            <input
+                              type="number"
+                              className="form-input"
+                              min={1}
+                              value={syncInvQty}
+                              onChange={(e) => {
+                                const q = Math.max(1, Number(e.target.value));
+                                setSyncInvQty(q);
+                                const found = inventory.find((i) => i.id === syncInvId);
+                                if (found) {
+                                  applyTwoLineAmount(found.unitPrice * q);
+                                }
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        {(syncInvId === '__NEW__' || !syncInvId) && (
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
+                              gap: 8,
+                            }}
+                          >
+                            <input
+                              className="form-input"
+                              required
+                              placeholder="Brand (mis. Dior)"
+                              value={newJournalInv.brand}
+                              onChange={(e) =>
+                                setNewJournalInv({ ...newJournalInv, brand: e.target.value })
+                              }
+                            />
+                            <input
+                              className="form-input"
+                              required
+                              placeholder="Nama Produk / Alat"
+                              value={newJournalInv.name}
+                              onChange={(e) =>
+                                setNewJournalInv({ ...newJournalInv, name: e.target.value })
+                              }
+                            />
+                            <input
+                              className="form-input"
+                              placeholder="Unit"
+                              value={newJournalInv.unit}
+                              onChange={(e) =>
+                                setNewJournalInv({ ...newJournalInv, unit: e.target.value })
+                              }
+                            />
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
 
                 <div className="form-group">
                   <label className="form-label">Lampiran Bukti / Foto (Upload atau Kamera)</label>

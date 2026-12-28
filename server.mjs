@@ -121,11 +121,146 @@ async function handleSendInvoiceEmail(req, res) {
   }
 }
 
+const COA_PROMPT_LIST = [
+  '1-101 Kas Tunai Studio (Aset, Debit)',
+  '1-102 Bank Mandiri / Rekening Usaha (Aset, Debit)',
+  '1-103 Piutang Usaha Klien (Aset, Debit)',
+  '1-104 Persediaan Kosmetik & Pro-Kit (Aset, Debit)',
+  '1-105 Perlengkapan Studio Habis Pakai (Aset, Debit)',
+  '1-106 Sewa Dibayar Dimuka (Aset, Debit)',
+  '1-107 PPN Masukan / Pajak Dibayar Dimuka (Aset, Debit)',
+  '1-201 Peralatan Makeup & Studio (Aset Tetap, Debit)',
+  '1-202 Akumulasi Penyusutan Peralatan (Kontra Aset, Kredit)',
+  '1-203 Kendaraan / Operasional (Aset Tetap, Debit)',
+  '2-101 Pendapatan Diterima Dimuka / DP Klien (Liabilitas, Kredit)',
+  '2-102 Utang Usaha Supplier (Liabilitas, Kredit)',
+  '2-103 Utang Gaji / Fee Asisten (Liabilitas, Kredit)',
+  '2-104 Utang Pajak PPh (Liabilitas, Kredit)',
+  '2-105 PPN Keluaran / Utang PPN (Liabilitas, Kredit)',
+  '2-201 Utang Bank / Pinjaman Jangka Panjang (Liabilitas, Kredit)',
+  '3-101 Modal Pemilik (Ekuitas, Kredit)',
+  '3-102 Prive Pemilik (Ekuitas, Debit)',
+  '3-103 Laba Ditahan (Ekuitas, Kredit)',
+  '4-101 Pendapatan Jasa Bridal Makeup (Pendapatan, Kredit)',
+  '4-102 Pendapatan Jasa Editorial / Event / Party (Pendapatan, Kredit)',
+  '4-103 Pendapatan Jasa Home Service & Transport (Pendapatan, Kredit)',
+  '4-104 Pendapatan Lain-lain (Pendapatan, Kredit)',
+  '5-101 Beban Restock Kosmetik & Produk (Beban, Debit)',
+  '5-102 Beban Peralatan & Perawatan Alat (Beban, Debit)',
+  '5-103 Beban Transportasi & Akomodasi (Beban, Debit)',
+  '5-104 Beban Pemasaran, Iklan & Endorsement (Beban, Debit)',
+  '5-105 Beban Sewa Studio (Beban, Debit)',
+  '5-106 Beban Listrik, Air & Internet (Beban, Debit)',
+  '5-107 Beban Gaji / Fee Asisten MUA (Beban, Debit)',
+  '5-108 Beban Administrasi Bank (Beban, Debit)',
+  '5-109 Beban Penyusutan Peralatan (Beban, Debit)',
+  '5-110 Beban Operasional Lain-lain (Beban, Debit)',
+].join('\n');
+
+async function handleSuggestJournal(req, res) {
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Invalid request' });
+  }
+
+  const prompt = String(body?.prompt || '').trim();
+  const receiptImage = String(body?.receiptImage || '').trim();
+  if (!prompt && !receiptImage) {
+    return sendJson(res, 400, { error: 'Masukkan deskripsi transaksi atau lampirkan bukti foto.' });
+  }
+
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    // Kembalikan 204/fallback signal agar klien langsung memakai Smart SAK EMKM Engine lokal
+    return sendJson(res, 200, { fallback: true });
+  }
+
+  const systemInstruction = `Kamu adalah akuntan profesional Indonesia (standar SAK EMKM & Coretax PPN) untuk studio Make-Up Artist "Makeupartist.byagnayu".
+Tugasmu: ubah keterangan transaksi atau foto nota/struk menjadi Jurnal Umum berpasangan (boleh majemuk >2 baris) yang SEIMBANG (Total Debit = Total Kredit).
+Aturan ketat:
+1. HANYA gunakan kode akun dari daftar COA berikut:
+${COA_PROMPT_LIST}
+2. Pisahkan Kas Tunai (1-101) dan Bank Mandiri (1-102). Jika tidak disebutkan tunai/cash, default gunakan Bank Mandiri (1-102).
+3. HANYA gunakan 1-107 (PPN Masukan) atau 2-105 (PPN Keluaran) jika transaksi secara eksplisit menyebut PPN / Faktur Pajak.
+4. Setiap baris hanya boleh mengisi debit > 0 ATAU credit > 0 (salah satu 0). Total debit HARUS sama persis dengan total credit.
+5. Balas HANYA JSON valid tanpa markdown fence dengan struktur:
+{"description":"ringkasan transaksi singkat","lines":[{"accountCode":"5-101","debit":100000,"credit":0},{"accountCode":"1-102","debit":0,"credit":100000}],"explanation":"penjelasan singkat 1-2 kalimat dalam bahasa Indonesia","taxInvoiceNumber":"","taxCounterparty":""}`;
+
+  const parts = [];
+  if (prompt) {
+    parts.push({ text: `Transaksi: ${prompt}` });
+  } else {
+    parts.push({ text: 'Analisa bukti transaksi/nota pada gambar ini dan buatkan entri jurnal umumnya.' });
+  }
+
+  const imgMatch = receiptImage.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (imgMatch) {
+    parts.push({
+      inline_data: {
+        mime_type: imgMatch[1],
+        data: imgMatch[2],
+      },
+    });
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    const geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemInstruction }] },
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: 'application/json',
+          },
+        }),
+      }
+    );
+    clearTimeout(timer);
+
+    if (!geminiRes.ok) {
+      return sendJson(res, 200, { fallback: true });
+    }
+
+    const geminiJson = await geminiRes.json();
+    const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const parsed = JSON.parse(rawText);
+    if (!parsed || !Array.isArray(parsed.lines) || parsed.lines.length < 2) {
+      return sendJson(res, 200, { fallback: true });
+    }
+
+    return sendJson(res, 200, {
+      description: String(parsed.description || prompt || 'Transaksi Jurnal'),
+      lines: parsed.lines,
+      explanation: String(parsed.explanation || 'Rekomendasi akun SAK EMKM dari Asisten AI.'),
+      taxInvoiceNumber: parsed.taxInvoiceNumber ? String(parsed.taxInvoiceNumber) : '',
+      taxCounterparty: parsed.taxCounterparty ? String(parsed.taxCounterparty) : '',
+      source: 'gemini',
+    });
+  } catch (err) {
+    console.error('AI journal suggestion fallback:', err);
+    return sendJson(res, 200, { fallback: true });
+  }
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
   if (req.method === 'POST' && urlPath === '/api/send-invoice-email') {
     handleSendInvoiceEmail(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/suggest-journal') {
+    handleSuggestJournal(req, res);
     return;
   }
 
