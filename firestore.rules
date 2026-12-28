@@ -201,7 +201,10 @@ service cloud.firestore {
         'receiptImage',
         'bookingId',
         'debitAccountCode',
-        'creditAccountCode'
+        'creditAccountCode',
+        'journalLines',
+        'taxInvoiceNumber',
+        'taxCounterparty'
       ])
       && isNonEmptyString(data.id, 100)
       && isOptionalString(data, 'date', 40)
@@ -212,7 +215,10 @@ service cloud.firestore {
       && isOptionalString(data, 'receiptImage', 350000)
       && isOptionalString(data, 'bookingId', 100)
       && isOptionalString(data, 'debitAccountCode', 20)
-      && isOptionalString(data, 'creditAccountCode', 20);
+      && isOptionalString(data, 'creditAccountCode', 20)
+      && isOptionalList(data, 'journalLines', 30)
+      && isOptionalString(data, 'taxInvoiceNumber', 60)
+      && isOptionalString(data, 'taxCounterparty', 150);
     }
 
     function isValidInvoicePrint(inv) {

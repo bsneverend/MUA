@@ -2861,3 +2861,198 @@ img {
     color: #555555;
   }
 }
+
+/* Compound Multi-Line Entri Jurnal Modal */
+.modal-card-wide {
+  max-width: 660px;
+}
+
+.journal-preset-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.journal-lines-box {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: #fafafa;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.journal-lines-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.journal-lines-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journal-line-row {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journal-line-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.journal-line-idx {
+  font-family: monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: #efefef;
+  border-radius: 4px;
+  padding: 3px 6px;
+  flex-shrink: 0;
+}
+
+.journal-line-select {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  font-size: 0.82rem;
+}
+
+.journal-line-del {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  color: #8c2f2f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.journal-line-del:hover {
+  background: #fdf2f2;
+  border-color: #d9b8b8;
+}
+
+.journal-line-amounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.journal-amt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.journal-amt-field label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.journal-amt-field .form-input {
+  padding: 7px 10px;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.journal-amt-field .form-input.has-debit {
+  border-color: #9ec5ad;
+  background: #f4faf6;
+  color: #1f5334;
+  font-weight: 600;
+}
+
+.journal-amt-field .form-input.has-credit {
+  border-color: #bdbdbd;
+  background: #f5f5f5;
+  color: #111111;
+  font-weight: 600;
+}
+
+.journal-balance-bar {
+  margin-top: 10px;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.76rem;
+}
+
+.journal-balance-bar.is-balanced {
+  background: #f2f7f4;
+  border: 1px solid #c5e0cf;
+}
+
+.journal-balance-bar.is-unbalanced {
+  background: #faf4f4;
+  border: 1px solid #dfbfbf;
+}
+
+.journal-balance-nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+.journal-balance-nums > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.journal-balance-nums span {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.journal-balance-nums strong {
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.coretax-meta-box {
+  background: #f3f8f5;
+  border: 1px solid #c5e0cf;
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 520px) {
+  .journal-preset-bar {
+    grid-template-columns: 1fr;
+  }
+  .journal-balance-nums {
+    grid-template-columns: 1fr;
+  }
+  .journal-balance-nums > div {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+}
+

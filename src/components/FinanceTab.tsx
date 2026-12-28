@@ -11,6 +11,8 @@ import type {
   FinanceReportSelection,
 } from '../utils/financeReportPdf';
 import {
+  PPN_KELUARAN_CODE,
+  PPN_MASUKAN_CODE,
   buildClientLedger,
   buildGeneralJournal,
   buildGeneralLedger,
@@ -199,6 +201,20 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         (sum, tx) => sum + tx.lines.reduce((s, l) => s + l.credit, 0),
         0
       ),
+    [generalJournal]
+  );
+
+  const ppnFakturCount = useMemo(
+    () =>
+      generalJournal.reduce((count, tx) => {
+        const hasOut = tx.lines.some(
+          (l) => l.accountCode === PPN_KELUARAN_CODE && (l.credit > 0 || l.debit > 0)
+        );
+        const hasIn = tx.lines.some(
+          (l) => l.accountCode === PPN_MASUKAN_CODE && (l.debit > 0 || l.credit > 0)
+        );
+        return count + (hasOut ? 1 : 0) + (hasIn ? 1 : 0);
+      }, 0),
     [generalJournal]
   );
 
@@ -491,49 +507,62 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                       </td>
                     </tr>
                   ) : (
-                    generalJournal.map((tx) => (
-                      <React.Fragment key={tx.id}>
-                        {tx.lines.map((line, idx) => {
-                          const isCreditRow = line.credit > 0;
-                          return (
-                            <tr
-                              key={`${tx.id}-${idx}`}
-                              style={{
-                                borderBottom:
-                                  idx === 0 ? '1px dashed #ececec' : '1px solid var(--border-subtle)',
-                              }}
-                            >
-                              <td style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', color: idx === 0 ? 'var(--text-primary)' : 'transparent' }}>
-                                {tx.date}
-                              </td>
-                              <td style={{ whiteSpace: 'nowrap', fontSize: '0.73rem', fontFamily: 'monospace', color: idx === 0 ? 'var(--text-muted)' : 'transparent' }}>
-                                {tx.id.slice(0, 10)}
-                              </td>
-                              <td style={{ paddingLeft: isCreditRow ? 34 : 18 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                  <span style={{ fontFamily: 'monospace', fontSize: '0.74rem', fontWeight: 700, color: '#555555' }}>
-                                    {line.accountCode}
-                                  </span>
-                                  <span style={{ fontWeight: 500, color: 'var(--text-primary)', fontSize: '0.84rem' }}>
-                                    {line.accountName}
-                                  </span>
-                                </div>
-                                {idx === 1 && (
-                                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 2, fontStyle: 'italic' }}>
-                                    ({tx.description})
-                                    {tx.receiptImage && (
-                                      <button
-                                        type="button"
-                                        className="badge badge-gold"
-                                        style={{ marginLeft: 8, cursor: 'pointer', fontStyle: 'normal' }}
-                                        onClick={() => onPreviewReceipt(tx.receiptImage!)}
-                                      >
-                                        <Paperclip size={10} /> Bukti
-                                      </button>
-                                    )}
+                    generalJournal.map((tx) => {
+                      const hasPpn = tx.lines.some(
+                        (l) =>
+                          l.accountCode === PPN_MASUKAN_CODE ||
+                          l.accountCode === PPN_KELUARAN_CODE
+                      );
+                      return (
+                        <React.Fragment key={tx.id}>
+                          {tx.lines.map((line, idx) => {
+                            const isCreditRow = line.credit > 0;
+                            const isLastLine = idx === tx.lines.length - 1;
+                            return (
+                              <tr
+                                key={`${tx.id}-${idx}`}
+                                style={{
+                                  borderBottom: !isLastLine
+                                    ? '1px dashed #ececec'
+                                    : '1px solid var(--border-subtle)',
+                                }}
+                              >
+                                <td style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', color: idx === 0 ? 'var(--text-primary)' : 'transparent' }}>
+                                  {tx.date}
+                                </td>
+                                <td style={{ whiteSpace: 'nowrap', fontSize: '0.73rem', fontFamily: 'monospace', color: idx === 0 ? 'var(--text-muted)' : 'transparent' }}>
+                                  {tx.id.slice(0, 10)}
+                                </td>
+                                <td style={{ paddingLeft: isCreditRow ? 34 : 18 }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                    <span style={{ fontFamily: 'monospace', fontSize: '0.74rem', fontWeight: 700, color: '#555555' }}>
+                                      {line.accountCode}
+                                    </span>
+                                    <span style={{ fontWeight: 500, color: 'var(--text-primary)', fontSize: '0.84rem' }}>
+                                      {line.accountName}
+                                    </span>
                                   </div>
-                                )}
-                              </td>
+                                  {isLastLine && (
+                                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 2, fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                      <span>({tx.description})</span>
+                                      {hasPpn && (
+                                        <span className="badge badge-success" style={{ fontStyle: 'normal' }}>
+                                          Coretax{tx.expenseRef?.taxInvoiceNumber ? ` · ${tx.expenseRef.taxInvoiceNumber}` : ' PPN'}
+                                        </span>
+                                      )}
+                                      {tx.receiptImage && (
+                                        <button
+                                          type="button"
+                                          className="badge badge-gold"
+                                          style={{ cursor: 'pointer', fontStyle: 'normal' }}
+                                          onClick={() => onPreviewReceipt(tx.receiptImage!)}
+                                        >
+                                          <Paperclip size={10} /> Bukti
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </td>
                               <td
                                 style={{
                                   textAlign: 'right',
@@ -598,7 +627,8 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                           );
                         })}
                       </React.Fragment>
-                    ))
+                    );
+                    })
                   )}
                 </tbody>
                 <tfoot>
@@ -701,8 +731,27 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                         </strong>
                       </div>
                     ))}
-                    <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                      {tx.description}
+                    <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span>{tx.description}</span>
+                      {tx.lines.some(
+                        (l) =>
+                          l.accountCode === PPN_MASUKAN_CODE ||
+                          l.accountCode === PPN_KELUARAN_CODE
+                      ) && (
+                        <span className="badge badge-success" style={{ fontStyle: 'normal' }}>
+                          Coretax{tx.expenseRef?.taxInvoiceNumber ? ` · ${tx.expenseRef.taxInvoiceNumber}` : ' PPN'}
+                        </span>
+                      )}
+                      {tx.receiptImage && (
+                        <button
+                          type="button"
+                          className="badge badge-gold"
+                          style={{ cursor: 'pointer', fontStyle: 'normal' }}
+                          onClick={() => onPreviewReceipt(tx.receiptImage!)}
+                        >
+                          <Paperclip size={10} /> Bukti
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))
@@ -1198,7 +1247,11 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 />
                 <div>
                   <strong>Data Faktur Pajak</strong>
-                  <span>Rekap No. Faktur, DPP &amp; PPh per transaksi masuk</span>
+                  <span>
+                    {ppnFakturCount > 0
+                      ? `Arsip Coretax · ${ppnFakturCount} faktur PPN Masukan/Keluaran`
+                      : 'Arsip Coretax (kosong · belum ada entri PPN 1-107 / 2-105)'}
+                  </span>
                 </div>
               </label>
             </div>

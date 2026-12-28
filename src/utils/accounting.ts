@@ -10,6 +10,9 @@ export interface AccountDef {
   normalBalance: NormalBalance;
 }
 
+export const PPN_MASUKAN_CODE = '1-107';
+export const PPN_KELUARAN_CODE = '2-105';
+
 /**
  * Bagan Akun (Chart of Accounts) standar akuntansi Indonesia (SAK EMKM)
  * disesuaikan untuk bisnis jasa Make-Up Artist.
@@ -22,6 +25,7 @@ export const INDONESIAN_COA: AccountDef[] = [
   { code: '1-104', name: 'Persediaan Kosmetik & Pro-Kit', group: 'Aset', normalBalance: 'debit' },
   { code: '1-105', name: 'Perlengkapan Studio (Habis Pakai)', group: 'Aset', normalBalance: 'debit' },
   { code: '1-106', name: 'Sewa Dibayar Dimuka', group: 'Aset', normalBalance: 'debit' },
+  { code: '1-107', name: 'PPN Masukan (Pajak Dibayar Dimuka)', group: 'Aset', normalBalance: 'debit' },
   { code: '1-201', name: 'Peralatan Makeup & Studio', group: 'Aset', normalBalance: 'debit' },
   { code: '1-202', name: 'Akumulasi Penyusutan Peralatan', group: 'Aset', normalBalance: 'credit' },
   { code: '1-203', name: 'Kendaraan / Operasional', group: 'Aset', normalBalance: 'debit' },
@@ -30,7 +34,8 @@ export const INDONESIAN_COA: AccountDef[] = [
   { code: '2-101', name: 'Pendapatan Diterima Dimuka (DP Klien)', group: 'Liabilitas', normalBalance: 'credit' },
   { code: '2-102', name: 'Utang Usaha (Supplier)', group: 'Liabilitas', normalBalance: 'credit' },
   { code: '2-103', name: 'Utang Gaji / Fee Asisten', group: 'Liabilitas', normalBalance: 'credit' },
-  { code: '2-104', name: 'Utang Pajak', group: 'Liabilitas', normalBalance: 'credit' },
+  { code: '2-104', name: 'Utang Pajak (PPh)', group: 'Liabilitas', normalBalance: 'credit' },
+  { code: '2-105', name: 'PPN Keluaran (Utang PPN)', group: 'Liabilitas', normalBalance: 'credit' },
   { code: '2-201', name: 'Utang Bank / Pinjaman Jangka Panjang', group: 'Liabilitas', normalBalance: 'credit' },
 
   // EKUITAS (3-xxxx)
@@ -197,20 +202,48 @@ export function buildGeneralJournal(
   return [...entries]
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
     .map((entry) => {
-      const { debitCode, creditCode } = mapEntryToAccounts(entry);
-      const debitAcc = getAccount(debitCode);
-      const creditAcc = getAccount(creditCode);
-      return {
-        id: entry.id,
-        sourceId: entry.sourceId,
-        date: entry.date,
-        description: entry.description,
-        category: entry.category,
-        type: entry.type,
-        amount: entry.amount,
-        receiptImage: entry.receiptImage,
-        expenseRef: entry.expenseRef,
-        lines: [
+      const stored = entry.expenseRef?.journalLines;
+      let lines: JournalEntryLine[];
+
+      if (Array.isArray(stored) && stored.length >= 2) {
+        const mapped = stored
+          .filter(
+            (l) =>
+              l &&
+              typeof l.accountCode === 'string' &&
+              l.accountCode.trim().length > 0 &&
+              (Number(l.debit) > 0 || Number(l.credit) > 0)
+          )
+          .map((l) => {
+            const acc = getAccount(l.accountCode);
+            return {
+              accountCode: acc.code,
+              accountName: acc.name,
+              debit: Math.max(0, Number(l.debit) || 0),
+              credit: Math.max(0, Number(l.credit) || 0),
+            };
+          });
+
+        if (mapped.length >= 2) {
+          // Urutkan akun Debit dulu lalu akun Kredit (standar Jurnal Umum)
+          lines = [
+            ...mapped.filter((l) => l.debit > 0 && l.credit === 0),
+            ...mapped.filter((l) => l.credit > 0 || l.debit === 0),
+          ];
+        } else {
+          const { debitCode, creditCode } = mapEntryToAccounts(entry);
+          const debitAcc = getAccount(debitCode);
+          const creditAcc = getAccount(creditCode);
+          lines = [
+            { accountCode: debitAcc.code, accountName: debitAcc.name, debit: entry.amount, credit: 0 },
+            { accountCode: creditAcc.code, accountName: creditAcc.name, debit: 0, credit: entry.amount },
+          ];
+        }
+      } else {
+        const { debitCode, creditCode } = mapEntryToAccounts(entry);
+        const debitAcc = getAccount(debitCode);
+        const creditAcc = getAccount(creditCode);
+        lines = [
           {
             accountCode: debitAcc.code,
             accountName: debitAcc.name,
@@ -223,7 +256,22 @@ export function buildGeneralJournal(
             debit: 0,
             credit: entry.amount,
           },
-        ],
+        ];
+      }
+
+      const txDebitTotal = lines.reduce((s, l) => s + l.debit, 0);
+
+      return {
+        id: entry.id,
+        sourceId: entry.sourceId,
+        date: entry.date,
+        description: entry.description,
+        category: entry.category,
+        type: entry.type,
+        amount: txDebitTotal > 0 ? txDebitTotal : entry.amount,
+        receiptImage: entry.receiptImage,
+        expenseRef: entry.expenseRef,
+        lines,
       };
     });
 }
@@ -518,21 +566,25 @@ export function buildFinancialStatements(
   let financingNet = 0;
 
   for (const tx of journal) {
-    const cashLine = tx.lines.find(
+    const cashLines = tx.lines.filter(
       (l) => l.accountCode === '1-101' || l.accountCode === '1-102'
     );
-    const otherLine = tx.lines.find(
+    const otherLines = tx.lines.filter(
       (l) => l.accountCode !== '1-101' && l.accountCode !== '1-102'
     );
-    if (!cashLine || !otherLine) continue;
+    if (cashLines.length === 0 || otherLines.length === 0) continue;
 
-    const delta = cashLine.debit - cashLine.credit;
-    if (otherLine.accountCode.startsWith('1-2')) {
+    const delta = cashLines.reduce((sum, l) => sum + (l.debit - l.credit), 0);
+    if (delta === 0) continue;
+
+    const isInvesting = otherLines.some((l) => l.accountCode.startsWith('1-2'));
+    const isFinancing =
+      !isInvesting &&
+      otherLines.some((l) => l.accountCode.startsWith('3-') || l.accountCode === '2-201');
+
+    if (isInvesting) {
       investingNet += delta;
-    } else if (
-      otherLine.accountCode.startsWith('3-') ||
-      otherLine.accountCode === '2-201'
-    ) {
+    } else if (isFinancing) {
       financingNet += delta;
     } else {
       if (delta >= 0) operatingInflows += delta;
@@ -579,10 +631,11 @@ export function buildFinancialStatements(
 export interface TaxInvoiceRow {
   fakturNo: string;
   date: string;
-  clientName: string;
+  jenis: 'PPN Keluaran' | 'PPN Masukan';
+  counterparty: string;
   description: string;
   dpp: number;
-  pphFinal: number;
+  ppnAmount: number;
   total: number;
   status: string;
 }
@@ -596,50 +649,123 @@ export interface TaxFiscalReportData {
   netProfitAfterTax: number;
   taxInvoices: TaxInvoiceRow[];
   totalDpp: number;
-  totalPphInvoices: number;
+  totalPpnKeluaran: number;
+  totalPpnMasukan: number;
+  ppnNetPayable: number;
 }
 
+/**
+ * Laporan Pajak & Fiskal (PP 55/2022 UMKM) + Arsip Faktur Pajak (Coretax).
+ * PENTING: Data Faktur Pajak HANYA terisi dari entri Jurnal Umum yang memiliki
+ * akun PPN Masukan (1-107) atau PPN Keluaran (2-105). Jika belum ada entri PPN,
+ * daftar Faktur Pajak kosong (tidak membuat faktur fiktif).
+ */
 export function buildTaxFiscalReport(
   entries: SimpleLedgerSource[],
   bookings: BookingItem[],
   formatBookingCode: (b: BookingItem) => string
 ): TaxFiscalReportData {
-  const incomeEntries = entries.filter((e) => e.type === 'income');
-  const expenseEntries = entries.filter((e) => e.type === 'expense');
+  const journal = buildGeneralJournal(entries);
+  const bookingMap = new Map<string, BookingItem>(bookings.map((b) => [b.id, b]));
 
-  const grossRevenue = incomeEntries.reduce((s, e) => s + e.amount, 0);
-  const commercialExpenses = expenseEntries.reduce((s, e) => s + e.amount, 0);
+  const taxInvoices: TaxInvoiceRow[] = [];
+  let totalPpnKeluaran = 0;
+  let totalPpnMasukan = 0;
+  let seqKeluaran = 0;
+  let seqMasukan = 0;
+
+  for (const tx of journal) {
+    const ppnKeluaranLines = tx.lines.filter((l) => l.accountCode === PPN_KELUARAN_CODE);
+    const ppnMasukanLines = tx.lines.filter((l) => l.accountCode === PPN_MASUKAN_CODE);
+
+    const linked = tx.expenseRef?.bookingId
+      ? bookingMap.get(tx.expenseRef.bookingId)
+      : undefined;
+    const txTotalDebit = tx.lines.reduce((s, l) => s + l.debit, 0);
+    const txTotalCredit = tx.lines.reduce((s, l) => s + l.credit, 0);
+
+    if (ppnKeluaranLines.length > 0) {
+      const ppnAmount = ppnKeluaranLines.reduce(
+        (s, l) => s + (l.credit > 0 ? l.credit : l.debit),
+        0
+      );
+      if (ppnAmount > 0) {
+        seqKeluaran += 1;
+        totalPpnKeluaran += ppnAmount;
+        const nonPpnCredits = tx.lines
+          .filter((l) => l.accountCode !== PPN_KELUARAN_CODE && l.credit > 0)
+          .reduce((s, l) => s + l.credit, 0);
+        const dpp = nonPpnCredits > 0 ? nonPpnCredits : Math.max(0, txTotalDebit - ppnAmount);
+        const dateCompact = (tx.date || '').replace(/-/g, '') || '00000000';
+        const fakturNo =
+          tx.expenseRef?.taxInvoiceNumber?.trim() ||
+          (linked
+            ? `FK-${formatBookingCode(linked)}`
+            : `FK-${dateCompact}-${String(seqKeluaran).padStart(3, '0')}`);
+
+        taxInvoices.push({
+          fakturNo,
+          date: tx.date,
+          jenis: 'PPN Keluaran',
+          counterparty:
+            tx.expenseRef?.taxCounterparty?.trim() ||
+            linked?.clientName ||
+            'Klien / Pembeli Jasa',
+          description: tx.description,
+          dpp,
+          ppnAmount,
+          total: dpp + ppnAmount,
+          status: 'Arsip Coretax (Keluaran)',
+        });
+      }
+    }
+
+    if (ppnMasukanLines.length > 0) {
+      const ppnAmount = ppnMasukanLines.reduce(
+        (s, l) => s + (l.debit > 0 ? l.debit : l.credit),
+        0
+      );
+      if (ppnAmount > 0) {
+        seqMasukan += 1;
+        totalPpnMasukan += ppnAmount;
+        const nonPpnDebits = tx.lines
+          .filter((l) => l.accountCode !== PPN_MASUKAN_CODE && l.debit > 0)
+          .reduce((s, l) => s + l.debit, 0);
+        const dpp = nonPpnDebits > 0 ? nonPpnDebits : Math.max(0, txTotalCredit - ppnAmount);
+        const dateCompact = (tx.date || '').replace(/-/g, '') || '00000000';
+        const fakturNo =
+          tx.expenseRef?.taxInvoiceNumber?.trim() ||
+          `FM-${dateCompact}-${String(seqMasukan).padStart(3, '0')}`;
+
+        taxInvoices.push({
+          fakturNo,
+          date: tx.date,
+          jenis: 'PPN Masukan',
+          counterparty:
+            tx.expenseRef?.taxCounterparty?.trim() || 'Supplier / PKP Penjual',
+          description: tx.description,
+          dpp,
+          ppnAmount,
+          total: dpp + ppnAmount,
+          status: 'Arsip Coretax (Masukan)',
+        });
+      }
+    }
+  }
+
+  // Peredaran bruto (omzet kena PPh Final) tidak memasukkan PPN Keluaran
+  const rawIncome = entries
+    .filter((e) => e.type === 'income')
+    .reduce((s, e) => s + e.amount, 0);
+  const grossRevenue = Math.max(0, rawIncome - totalPpnKeluaran);
+  const rawExpense = entries
+    .filter((e) => e.type === 'expense')
+    .reduce((s, e) => s + e.amount, 0);
+  const commercialExpenses = Math.max(0, rawExpense - totalPpnMasukan);
   const commercialProfit = grossRevenue - commercialExpenses;
   const pphFinalRate = 0.005; // PP 55/2022 UMKM PPh Final 0,5%
   const pphFinalAmount = Math.round(grossRevenue * pphFinalRate);
   const netProfitAfterTax = commercialProfit - pphFinalAmount;
-
-  const bookingMap = new Map<string, BookingItem>(bookings.map((b) => [b.id, b]));
-
-  const taxInvoices: TaxInvoiceRow[] = [...incomeEntries]
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .map((entry, idx) => {
-      const linked = entry.expenseRef?.bookingId
-        ? bookingMap.get(entry.expenseRef.bookingId)
-        : undefined;
-      const code = linked ? formatBookingCode(linked) : entry.id;
-      const isDp = entry.description.toLowerCase().includes('dp ');
-      const fakturNo = linked
-        ? `FP-${isDp ? 'DP' : 'LS'}-${code}`
-        : `FP-${String(idx + 1).padStart(3, '0')}-${entry.id.slice(-4)}`;
-      const dpp = entry.amount;
-      const pphFinal = Math.round(dpp * pphFinalRate);
-      return {
-        fakturNo,
-        date: entry.date,
-        clientName: linked?.clientName || 'Klien Umum / Non-Booking',
-        description: entry.description,
-        dpp,
-        pphFinal,
-        total: dpp,
-        status: 'Tercatat (Final 0,5%)',
-      };
-    });
 
   return {
     grossRevenue,
@@ -650,7 +776,9 @@ export function buildTaxFiscalReport(
     netProfitAfterTax,
     taxInvoices,
     totalDpp: taxInvoices.reduce((s, r) => s + r.dpp, 0),
-    totalPphInvoices: taxInvoices.reduce((s, r) => s + r.pphFinal, 0),
+    totalPpnKeluaran,
+    totalPpnMasukan,
+    ppnNetPayable: totalPpnKeluaran - totalPpnMasukan,
   };
 }
 

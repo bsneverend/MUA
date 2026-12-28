@@ -34,13 +34,15 @@ import {
 } from '../utils/financeReportPdf';
 import {
   INDONESIAN_COA,
+  PPN_KELUARAN_CODE,
+  PPN_MASUKAN_CODE,
   buildClientLedger,
   buildFinancialStatements,
   buildGeneralJournal,
   buildGeneralLedger,
   buildTaxFiscalReport,
   buildTrialBalance,
-  getAccount,
+  mapEntryToAccounts,
 } from '../utils/accounting';
 import { downloadInventoryReportPdf } from '../utils/inventoryPdf';
 import {
@@ -55,12 +57,25 @@ import {
   type PrintSettings,
   type InventoryItem,
   type ExpenseItem,
+  type StoredJournalLine,
   type SiteContent,
   type RestockEntry,
 } from '../data/studioData';
 import { CmsEditor } from './CmsEditor';
 import { StudioCalendar } from './StudioCalendar';
 import { FinanceTab } from './FinanceTab';
+
+interface JournalExpenseMeta {
+  category?: ExpenseItem['category'];
+  description?: string;
+  receiptImage?: string;
+  debitAccountCode?: string;
+  creditAccountCode?: string;
+  journalLines?: StoredJournalLine[];
+  taxInvoiceNumber?: string;
+  taxCounterparty?: string;
+  amountOverride?: number;
+}
 
 interface AdminDashboardProps {
   bookings: BookingItem[];
@@ -85,14 +100,14 @@ interface AdminDashboardProps {
   onAdjustStock: (id: string, delta: number) => void;
   onAddInventory: (
     item: Omit<InventoryItem, 'id'>,
-    expenseMeta?: {
-      category?: ExpenseItem['category'];
-      description?: string;
-      receiptImage?: string;
-    }
+    expenseMeta?: JournalExpenseMeta
   ) => void;
   onUpdateInventory: (id: string, updated: Partial<InventoryItem>) => void;
-  onRecordRestock: (id: string, entry: RestockEntry) => void;
+  onRecordRestock: (
+    id: string,
+    entry: RestockEntry,
+    expenseMeta?: JournalExpenseMeta
+  ) => void;
   onDeleteInventory: (id: string) => void;
   onAddExpense: (expense: Omit<ExpenseItem, 'id'>) => void;
   onUpdateExpense: (id: string, updated: Partial<ExpenseItem>) => void;
@@ -642,11 +657,71 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     type: 'expense' as 'expense' | 'income',
     category: 'Restock Kosmetik' as ExpenseItem['category'],
     description: '',
-    amount: 0,
     receiptImage: '',
-    debitAccountCode: '5-101',
-    creditAccountCode: '1-102',
+    taxInvoiceNumber: '',
+    taxCounterparty: '',
   });
+  const [journalDraftLines, setJournalDraftLines] = useState<StoredJournalLine[]>([
+    { accountCode: '5-101', debit: 0, credit: 0 },
+    { accountCode: '1-102', debit: 0, credit: 0 },
+  ]);
+
+  const updateDraftLine = (
+    idx: number,
+    patch: Partial<StoredJournalLine>
+  ) => {
+    setJournalDraftLines((prev) =>
+      prev.map((line, i) => {
+        if (i !== idx) return line;
+        const next = { ...line, ...patch };
+        if (typeof patch.debit === 'number' && patch.debit > 0) {
+          next.credit = 0;
+        } else if (typeof patch.credit === 'number' && patch.credit > 0) {
+          next.debit = 0;
+        }
+        return next;
+      })
+    );
+  };
+
+  const applyTwoLineAmount = (amount: number) => {
+    const clean = Math.max(0, Math.round(amount));
+    setJournalDraftLines((prev) => {
+      if (prev.length === 2) {
+        return [
+          { ...prev[0], debit: clean, credit: 0 },
+          { ...prev[1], debit: 0, credit: clean },
+        ];
+      }
+      return prev;
+    });
+  };
+
+  const draftTotalDebit = useMemo(
+    () => journalDraftLines.reduce((s, l) => s + Math.max(0, Number(l.debit) || 0), 0),
+    [journalDraftLines]
+  );
+  const draftTotalCredit = useMemo(
+    () => journalDraftLines.reduce((s, l) => s + Math.max(0, Number(l.credit) || 0), 0),
+    [journalDraftLines]
+  );
+  const draftHasPpn = useMemo(
+    () =>
+      journalDraftLines.some(
+        (l) =>
+          (l.accountCode === PPN_MASUKAN_CODE || l.accountCode === PPN_KELUARAN_CODE) &&
+          ((Number(l.debit) || 0) > 0 || (Number(l.credit) || 0) > 0)
+      ),
+    [journalDraftLines]
+  );
+  const draftHasPpnAccountSelected = useMemo(
+    () =>
+      journalDraftLines.some(
+        (l) =>
+          l.accountCode === PPN_MASUKAN_CODE || l.accountCode === PPN_KELUARAN_CODE
+      ),
+    [journalDraftLines]
+  );
 
   const [syncToInventory, setSyncToInventory] = useState(true);
   const [syncInvId, setSyncInvId] = useState('');
@@ -2664,35 +2739,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 type: exp.type || 'expense',
                 category: exp.category,
                 description: exp.description,
-                amount: exp.amount,
                 receiptImage: exp.receiptImage || '',
-                debitAccountCode:
-                  exp.debitAccountCode ||
-                  (exp.type === 'income' ? '1-102' : '5-101'),
-                creditAccountCode:
-                  exp.creditAccountCode ||
-                  (exp.type === 'income' ? '4-101' : '1-102'),
+                taxInvoiceNumber: exp.taxInvoiceNumber || '',
+                taxCounterparty: exp.taxCounterparty || '',
               });
+              if (exp.journalLines && exp.journalLines.length >= 2) {
+                setJournalDraftLines(
+                  exp.journalLines.map((l) => ({
+                    accountCode: l.accountCode,
+                    debit: Number(l.debit) || 0,
+                    credit: Number(l.credit) || 0,
+                  }))
+                );
+              } else {
+                const mapped = mapEntryToAccounts({
+                  id: exp.id,
+                  sourceId: exp.id,
+                  date: exp.date,
+                  type: exp.type || 'expense',
+                  category: exp.category,
+                  description: exp.description,
+                  amount: exp.amount,
+                  expenseRef: exp,
+                });
+                setJournalDraftLines([
+                  { accountCode: mapped.debitCode, debit: exp.amount, credit: 0 },
+                  { accountCode: mapped.creditCode, debit: 0, credit: exp.amount },
+                ]);
+              }
               setExpModalOpen(true);
             }}
             onOpenJournalModal={() => {
               setEditingExpId(null);
-              setSyncToInventory(true);
+              setSyncToInventory(false);
               setSyncInvId(inventory[0]?.id || '__NEW__');
               setSyncInvQty(1);
               setNewJournalInv({ brand: '', name: '', unit: 'pcs' });
-              setSyncToBooking(true);
+              setSyncToBooking(false);
               setSyncBookingId(bookings[0]?.id || '');
               setNewExp({
                 date: getTodayIso(),
                 type: 'expense',
                 category: 'Restock Kosmetik',
                 description: '',
-                amount: 0,
                 receiptImage: '',
-                debitAccountCode: '5-101',
-                creditAccountCode: '1-102',
+                taxInvoiceNumber: '',
+                taxCounterparty: '',
               });
+              setJournalDraftLines([
+                { accountCode: '5-101', debit: 0, credit: 0 },
+                { accountCode: '1-102', debit: 0, credit: 0 },
+              ]);
               setExpModalOpen(true);
             }}
             onDeleteExpense={onDeleteExpense}
@@ -3371,13 +3468,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Modal: Entri Jurnal (Add / Edit) */}
+      {/* Modal: Entri Jurnal Majemuk (Add / Edit) */}
       {expModalOpen && (
         <div className="modal-backdrop" onClick={() => setExpModalOpen(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="modal-card modal-card-wide"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-header">
               <h3 className="modal-title">
-                {editingExpId ? 'Edit Entri Jurnal' : 'Entri Jurnal Keuangan'}
+                {editingExpId ? 'Edit Entri Jurnal Umum' : 'Entri Jurnal Umum (Debit & Kredit)'}
               </h3>
               <button type="button" onClick={() => setExpModalOpen(false)}>
                 <X size={20} />
@@ -3387,33 +3487,94 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (newExp.debitAccountCode === newExp.creditAccountCode) {
-                    alert('Akun Debit dan Akun Kredit tidak boleh sama agar jurnal seimbang.');
+                  const validLines: StoredJournalLine[] = journalDraftLines
+                    .map((l) => ({
+                      accountCode: l.accountCode,
+                      debit: Math.max(0, Math.round(Number(l.debit) || 0)),
+                      credit: Math.max(0, Math.round(Number(l.credit) || 0)),
+                    }))
+                    .filter((l) => l.accountCode && (l.debit > 0 || l.credit > 0));
+
+                  const totalD = validLines.reduce((s, l) => s + l.debit, 0);
+                  const totalC = validLines.reduce((s, l) => s + l.credit, 0);
+                  const debitLines = validLines.filter((l) => l.debit > 0);
+                  const creditLines = validLines.filter((l) => l.credit > 0);
+
+                  if (validLines.length < 2 || debitLines.length === 0 || creditLines.length === 0) {
+                    alert('Minimal harus ada 1 akun Debit dan 1 akun Kredit dengan nominal lebih dari Rp0.');
                     return;
                   }
-                  const derivedType: 'income' | 'expense' =
-                    newExp.creditAccountCode.startsWith('4-') ||
-                    newExp.creditAccountCode === '2-101' ||
-                    newExp.creditAccountCode === '3-101'
-                      ? 'income'
-                      : newExp.type;
-                  const accountCodes = {
-                    debitAccountCode: newExp.debitAccountCode,
-                    creditAccountCode: newExp.creditAccountCode,
+                  if (totalD <= 0 || totalD !== totalC) {
+                    alert(
+                      `Jurnal belum seimbang! Total Debit (${formatIDR(totalD)}) harus sama dengan Total Kredit (${formatIDR(totalC)}).`
+                    );
+                    return;
+                  }
+
+                  const orderedLines: StoredJournalLine[] = [...debitLines, ...creditLines];
+                  const firstDebitCode = debitLines[0].accountCode;
+                  const firstCreditCode = creditLines[0].accountCode;
+
+                  const hasIncomeCredit = creditLines.some(
+                    (l) =>
+                      l.accountCode.startsWith('4-') ||
+                      l.accountCode === '2-101' ||
+                      l.accountCode === '3-101'
+                  );
+                  const hasExpenseDebit = debitLines.some(
+                    (l) =>
+                      l.accountCode.startsWith('5-') ||
+                      l.accountCode === '1-104' ||
+                      l.accountCode === '1-105' ||
+                      l.accountCode === '1-201'
+                  );
+                  const derivedType: 'income' | 'expense' = hasIncomeCredit
+                    ? 'income'
+                    : hasExpenseDebit
+                    ? 'expense'
+                    : newExp.type;
+
+                  const hasPpnLines = orderedLines.some(
+                    (l) =>
+                      l.accountCode === PPN_MASUKAN_CODE ||
+                      l.accountCode === PPN_KELUARAN_CODE
+                  );
+
+                  const commonJournalFields = {
+                    debitAccountCode: firstDebitCode,
+                    creditAccountCode: firstCreditCode,
+                    journalLines: orderedLines,
+                    taxInvoiceNumber: hasPpnLines
+                      ? newExp.taxInvoiceNumber.trim() || undefined
+                      : undefined,
+                    taxCounterparty: hasPpnLines
+                      ? newExp.taxCounterparty.trim() || undefined
+                      : undefined,
                   };
+
                   if (editingExpId) {
                     onUpdateExpense(editingExpId, {
-                      ...newExp,
+                      date: newExp.date,
                       type: derivedType,
-                      ...accountCodes,
+                      category: newExp.category,
+                      description: newExp.description,
+                      amount: totalD,
+                      receiptImage: newExp.receiptImage || '',
+                      ...commonJournalFields,
+                      taxInvoiceNumber: hasPpnLines ? newExp.taxInvoiceNumber.trim() : '',
+                      taxCounterparty: hasPpnLines ? newExp.taxCounterparty.trim() : '',
                     });
                     setEditingExpId(null);
-                  } else if (derivedType === 'income' && syncToBooking && syncBookingId && newExp.type === 'income') {
+                  } else if (
+                    derivedType === 'income' &&
+                    syncToBooking &&
+                    syncBookingId
+                  ) {
                     const target = bookings.find((b) => b.id === syncBookingId);
                     if (target) {
-                      const nextDp = target.dpPaid + newExp.amount;
+                      const nextDp = target.dpPaid + totalD;
                       const nextStatus: BookingItem['status'] =
-                        nextDp >= target.totalPrice ? 'Lunas' : 'DP Diterima';
+                        nextDp >= target.totalPrice ? 'Selesai' : 'On Process';
                       onUpdateBooking(syncBookingId, {
                         dpPaid: nextDp,
                         status: nextStatus,
@@ -3426,18 +3587,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       description:
                         newExp.description ||
                         `Transfer klien ${target?.clientName || ''}`,
-                      amount: newExp.amount,
+                      amount: totalD,
                       receiptImage: newExp.receiptImage || undefined,
                       bookingId: syncBookingId,
-                      ...accountCodes,
+                      ...commonJournalFields,
                     });
                   } else if (
-                    newExp.type === 'expense' &&
+                    derivedType === 'expense' &&
                     syncToInventory &&
                     (newExp.category === 'Restock Kosmetik' ||
                       newExp.category === 'Studio & Peralatan')
                   ) {
                     const qty = Math.max(1, syncInvQty);
+                    // Gunakan DPP (debit non-PPN) sebagai harga beli barang jika ada PPN Masukan
+                    const nonPpnDebit = debitLines
+                      .filter((l) => l.accountCode !== PPN_MASUKAN_CODE)
+                      .reduce((s, l) => s + l.debit, 0);
+                    const invBaseTotal = nonPpnDebit > 0 ? nonPpnDebit : totalD;
+                    const journalMeta: JournalExpenseMeta = {
+                      category: newExp.category,
+                      description: newExp.description || undefined,
+                      receiptImage: newExp.receiptImage || undefined,
+                      ...commonJournalFields,
+                      amountOverride: totalD,
+                    };
+
                     if (syncInvId === '__NEW__' || !syncInvId) {
                       const brandVal = newJournalInv.brand.trim() || 'Umum';
                       const nameVal =
@@ -3445,7 +3619,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         newExp.description.trim() ||
                         'Produk Baru';
                       const unitVal = newJournalInv.unit.trim() || 'pcs';
-                      const unitPrice = Math.round(newExp.amount / qty);
+                      const unitPrice = Math.round(invBaseTotal / qty);
                       onAddInventory(
                         {
                           name: nameVal,
@@ -3461,7 +3635,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           minStock: 1,
                           unit: unitVal,
                           unitPrice,
-                          supplier: 'Pembelian via Jurnal',
+                          supplier:
+                            newExp.taxCounterparty.trim() || 'Pembelian via Jurnal',
                           lastRestocked: newExp.date,
                           expiryDate: '',
                           restockHistory: [
@@ -3469,31 +3644,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               date: newExp.date,
                               qty,
                               unitPrice,
-                              supplier: 'Pembelian via Jurnal',
+                              supplier:
+                                newExp.taxCounterparty.trim() || 'Pembelian via Jurnal',
                               note: newExp.description || 'Entri Jurnal Keuangan',
                             },
                           ],
                         },
                         {
-                          category: newExp.category,
+                          ...journalMeta,
                           description:
                             newExp.description ||
                             `Pembelian ${brandVal} ${nameVal} (${qty} ${unitVal})`,
-                          receiptImage: newExp.receiptImage || undefined,
                         }
                       );
                     } else {
                       const target = inventory.find((i) => i.id === syncInvId);
-                      const unitPrice = target
-                        ? Math.round((newExp.amount || target.unitPrice * qty) / qty)
-                        : Math.round(newExp.amount / qty);
-                      onRecordRestock(syncInvId, {
-                        date: newExp.date,
-                        qty,
-                        unitPrice,
-                        supplier: target?.supplier || 'Pembelian via Jurnal',
-                        note: newExp.description || 'Entri Jurnal Keuangan',
-                      });
+                      const unitPrice = Math.round(invBaseTotal / qty);
+                      onRecordRestock(
+                        syncInvId,
+                        {
+                          date: newExp.date,
+                          qty,
+                          unitPrice,
+                          supplier:
+                            newExp.taxCounterparty.trim() ||
+                            target?.supplier ||
+                            'Pembelian via Jurnal',
+                          note: newExp.description || 'Entri Jurnal Keuangan',
+                        },
+                        journalMeta
+                      );
                     }
                   } else {
                     onAddExpense({
@@ -3504,150 +3684,79 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           ? 'Pemasukan Lainnya'
                           : newExp.category,
                       description: newExp.description,
-                      amount: newExp.amount,
+                      amount: totalD,
                       receiptImage: newExp.receiptImage || undefined,
-                      ...accountCodes,
+                      ...commonJournalFields,
                     });
                   }
                   setExpModalOpen(false);
                 }}
               >
+                {/* Quick Presets */}
                 {!editingExpId && (
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: 8,
-                      marginBottom: 14,
-                    }}
-                  >
+                  <div className="journal-preset-bar">
                     <button
                       type="button"
-                      className={`filter-btn ${newExp.type === 'expense' ? 'active' : ''}`}
-                      onClick={() =>
-                        setNewExp({
-                          ...newExp,
+                      className={`filter-btn ${
+                        newExp.type === 'expense' && !draftHasPpnAccountSelected ? 'active' : ''
+                      }`}
+                      onClick={() => {
+                        setNewExp((prev) => ({
+                          ...prev,
                           type: 'expense',
                           category: 'Restock Kosmetik',
-                          debitAccountCode: '5-101',
-                          creditAccountCode: '1-102',
-                        })
-                      }
+                        }));
+                        setJournalDraftLines([
+                          { accountCode: '5-101', debit: 0, credit: 0 },
+                          { accountCode: '1-102', debit: 0, credit: 0 },
+                        ]);
+                      }}
                     >
                       − Beban / Keluar
                     </button>
                     <button
                       type="button"
-                      className={`filter-btn ${newExp.type === 'income' ? 'active' : ''}`}
-                      onClick={() =>
-                        setNewExp({
-                          ...newExp,
+                      className={`filter-btn ${
+                        newExp.type === 'income' && !draftHasPpnAccountSelected ? 'active' : ''
+                      }`}
+                      onClick={() => {
+                        setNewExp((prev) => ({
+                          ...prev,
                           type: 'income',
                           category: 'Pemasukan Lainnya',
-                          debitAccountCode: '1-102',
-                          creditAccountCode: '4-101',
-                        })
-                      }
+                        }));
+                        setJournalDraftLines([
+                          { accountCode: '1-102', debit: 0, credit: 0 },
+                          { accountCode: '4-101', debit: 0, credit: 0 },
+                        ]);
+                      }}
                     >
                       + Pendapatan / Masuk
+                    </button>
+                    <button
+                      type="button"
+                      className={`filter-btn ${draftHasPpnAccountSelected ? 'active' : ''}`}
+                      onClick={() => {
+                        setNewExp((prev) => ({
+                          ...prev,
+                          type: 'expense',
+                          category: 'Restock Kosmetik',
+                        }));
+                        setJournalDraftLines([
+                          { accountCode: '5-101', debit: 0, credit: 0 },
+                          { accountCode: PPN_MASUKAN_CODE, debit: 0, credit: 0 },
+                          { accountCode: '1-102', debit: 0, credit: 0 },
+                        ]);
+                      }}
+                    >
+                      + Majemuk / PPN
                     </button>
                   </div>
                 )}
 
                 <div className="form-grid">
                   <div className="form-group">
-                    <label className="form-label">Akun Debit (D)</label>
-                    <select
-                      className="form-select"
-                      value={newExp.debitAccountCode}
-                      onChange={(e) =>
-                        setNewExp({ ...newExp, debitAccountCode: e.target.value })
-                      }
-                    >
-                      {(['Aset', 'Liabilitas', 'Ekuitas', 'Pendapatan', 'Beban'] as const).map(
-                        (grp) => (
-                          <optgroup key={grp} label={grp}>
-                            {INDONESIAN_COA.filter((a) => a.group === grp).map((acc) => (
-                              <option key={acc.code} value={acc.code}>
-                                {acc.code} · {acc.name}
-                              </option>
-                            ))}
-                          </optgroup>
-                        )
-                      )}
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Akun Kredit (K)</label>
-                    <select
-                      className="form-select"
-                      value={newExp.creditAccountCode}
-                      onChange={(e) =>
-                        setNewExp({ ...newExp, creditAccountCode: e.target.value })
-                      }
-                    >
-                      {(['Aset', 'Liabilitas', 'Ekuitas', 'Pendapatan', 'Beban'] as const).map(
-                        (grp) => (
-                          <optgroup key={grp} label={grp}>
-                            {INDONESIAN_COA.filter((a) => a.group === grp).map((acc) => (
-                              <option key={acc.code} value={acc.code}>
-                                {acc.code} · {acc.name}
-                              </option>
-                            ))}
-                          </optgroup>
-                        )
-                      )}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Live Balanced Journal Preview */}
-                <div
-                  style={{
-                    background:
-                      newExp.debitAccountCode === newExp.creditAccountCode
-                        ? '#f9f2f2'
-                        : '#f2f7f4',
-                    border:
-                      newExp.debitAccountCode === newExp.creditAccountCode
-                        ? '1px solid #d9b8b8'
-                        : '1px solid #c5e0cf',
-                    borderRadius: 'var(--radius-sm)',
-                    padding: '10px 12px',
-                    marginBottom: 14,
-                    fontSize: '0.76rem',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <strong style={{ color: newExp.debitAccountCode === newExp.creditAccountCode ? '#8c2f2f' : '#245a3a' }}>
-                      {newExp.debitAccountCode === newExp.creditAccountCode
-                        ? '⚠ Akun Debit & Kredit tidak boleh sama'
-                        : '✓ Jurnal Seimbang (otomatis masuk Buku Besar Umum)'}
-                    </strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <span>
-                      <strong>D</strong> {newExp.debitAccountCode} ·{' '}
-                      {getAccount(newExp.debitAccountCode).name}
-                    </span>
-                    <strong style={{ color: '#2f6b47', whiteSpace: 'nowrap' }}>
-                      {formatIDR(newExp.amount || 0)}
-                    </strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, paddingLeft: 12, marginTop: 2 }}>
-                    <span>
-                      <strong>K</strong> {newExp.creditAccountCode} ·{' '}
-                      {getAccount(newExp.creditAccountCode).name}
-                    </span>
-                    <strong style={{ whiteSpace: 'nowrap' }}>
-                      {formatIDR(newExp.amount || 0)}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="form-grid">
-                  <div className="form-group">
-                    <label className="form-label">Tanggal</label>
+                    <label className="form-label">Tanggal Transaksi</label>
                     <input
                       type="date"
                       className="form-input"
@@ -3686,6 +3795,251 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
+                <div className="form-group">
+                  <label className="form-label">Deskripsi / Keterangan Jurnal</label>
+                  <input
+                    className="form-input"
+                    required
+                    placeholder="mis. Pembelian kosmetik + PPN Masukan / Pembayaran 2 rekening"
+                    value={newExp.description}
+                    onChange={(e) => setNewExp({ ...newExp, description: e.target.value })}
+                  />
+                </div>
+
+                {/* Multi-line Compound Journal Entry Builder */}
+                <div className="journal-lines-box">
+                  <div className="journal-lines-head">
+                    <div>
+                      <strong style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>
+                        Baris Akun Jurnal (Debit &amp; Kredit)
+                      </strong>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        Bisa lebih dari 1 akun Debit maupun Kredit · isi nominal di kolom masing-masing
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-secondary btn-sm"
+                      onClick={() => {
+                        const diff = draftTotalDebit - draftTotalCredit;
+                        setJournalDraftLines((prev) => [
+                          ...prev,
+                          {
+                            accountCode: diff > 0 ? '1-102' : '5-110',
+                            debit: diff < 0 ? Math.abs(diff) : 0,
+                            credit: diff > 0 ? diff : 0,
+                          },
+                        ]);
+                      }}
+                    >
+                      <Plus size={14} /> Tambah Baris
+                    </button>
+                  </div>
+
+                  <div className="journal-lines-list">
+                    {journalDraftLines.map((line, idx) => (
+                      <div key={idx} className="journal-line-row">
+                        <div className="journal-line-top">
+                          <span className="journal-line-idx">#{idx + 1}</span>
+                          <select
+                            className="form-select journal-line-select"
+                            aria-label={`Akun baris ${idx + 1}`}
+                            value={line.accountCode}
+                            onChange={(e) =>
+                              updateDraftLine(idx, { accountCode: e.target.value })
+                            }
+                          >
+                            {(['Aset', 'Liabilitas', 'Ekuitas', 'Pendapatan', 'Beban'] as const).map(
+                              (grp) => (
+                                <optgroup key={grp} label={grp}>
+                                  {INDONESIAN_COA.filter((a) => a.group === grp).map((acc) => (
+                                    <option key={acc.code} value={acc.code}>
+                                      {acc.code} · {acc.name}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              )
+                            )}
+                          </select>
+                          {journalDraftLines.length > 2 && (
+                            <button
+                              type="button"
+                              className="journal-line-del"
+                              title="Hapus baris akun"
+                              aria-label={`Hapus baris ${idx + 1}`}
+                              onClick={() =>
+                                setJournalDraftLines((prev) =>
+                                  prev.filter((_, i) => i !== idx)
+                                )
+                              }
+                            >
+                              <X size={14} />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="journal-line-amounts">
+                          <div className="journal-amt-field">
+                            <label>Debit (Rp)</label>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              placeholder="0"
+                              className={`form-input ${line.debit > 0 ? 'has-debit' : ''}`}
+                              value={line.debit === 0 ? '' : line.debit}
+                              onChange={(e) =>
+                                updateDraftLine(idx, {
+                                  debit: Math.max(0, Number(e.target.value) || 0),
+                                })
+                              }
+                            />
+                          </div>
+                          <div className="journal-amt-field">
+                            <label>Kredit (Rp)</label>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              placeholder="0"
+                              className={`form-input ${line.credit > 0 ? 'has-credit' : ''}`}
+                              value={line.credit === 0 ? '' : line.credit}
+                              onChange={(e) =>
+                                updateDraftLine(idx, {
+                                  credit: Math.max(0, Number(e.target.value) || 0),
+                                })
+                              }
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Live Balance Summary */}
+                  {(() => {
+                    const diff = Math.abs(draftTotalDebit - draftTotalCredit);
+                    const isBalanced =
+                      draftTotalDebit > 0 &&
+                      draftTotalDebit === draftTotalCredit &&
+                      journalDraftLines.filter((l) => l.debit > 0 || l.credit > 0).length >= 2;
+                    return (
+                      <div
+                        className={`journal-balance-bar ${
+                          isBalanced ? 'is-balanced' : 'is-unbalanced'
+                        }`}
+                      >
+                        <div className="journal-balance-nums">
+                          <div>
+                            <span>Total Debit</span>
+                            <strong style={{ color: '#2f6b47' }}>
+                              {formatIDR(draftTotalDebit)}
+                            </strong>
+                          </div>
+                          <div>
+                            <span>Total Kredit</span>
+                            <strong>{formatIDR(draftTotalCredit)}</strong>
+                          </div>
+                          <div>
+                            <span>Selisih</span>
+                            <strong style={{ color: diff === 0 ? '#2f6b47' : '#8c2f2f' }}>
+                              {formatIDR(diff)}
+                            </strong>
+                          </div>
+                        </div>
+                        <div className="journal-balance-status">
+                          {isBalanced ? (
+                            <span style={{ color: '#245a3a', fontWeight: 600 }}>
+                              ✓ Jurnal Seimbang — otomatis masuk Buku Besar Umum
+                            </span>
+                          ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                              <span style={{ color: '#8c2f2f', fontWeight: 600 }}>
+                                {draftTotalDebit === 0 && draftTotalCredit === 0
+                                  ? 'Isi nominal pada kolom Debit & Kredit'
+                                  : `⚠ Belum seimbang (selisih ${formatIDR(diff)})`}
+                              </span>
+                              {diff > 0 && (
+                                <button
+                                  type="button"
+                                  className="badge badge-gold"
+                                  style={{ cursor: 'pointer' }}
+                                  onClick={() => {
+                                    const delta = draftTotalDebit - draftTotalCredit;
+                                    setJournalDraftLines((prev) => {
+                                      const next = [...prev];
+                                      const lastIdx = next.length - 1;
+                                      if (delta > 0) {
+                                        next[lastIdx] = {
+                                          ...next[lastIdx],
+                                          debit: 0,
+                                          credit: (next[lastIdx].credit || 0) + delta,
+                                        };
+                                      } else {
+                                        next[lastIdx] = {
+                                          ...next[lastIdx],
+                                          debit: (next[lastIdx].debit || 0) + Math.abs(delta),
+                                          credit: 0,
+                                        };
+                                      }
+                                      return next;
+                                    });
+                                  }}
+                                >
+                                  Samakan baris #{journalDraftLines.length}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        {!draftHasPpnAccountSelected && (
+                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                            Tanpa akun PPN Masukan (1-107) / PPN Keluaran (2-105), transaksi ini tidak dicatat ke arsip Faktur Pajak (Coretax).
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                {/* Coretax Faktur Pajak Metadata — ONLY shown when PPN 1-107 or 2-105 is selected */}
+                {draftHasPpnAccountSelected && (
+                  <div className="coretax-meta-box">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: '0.8rem', color: '#245a3a' }}>
+                        Arsip Faktur Pajak (Coretax)
+                      </strong>
+                      <span className="badge badge-success">
+                        {draftHasPpn ? 'Otomatis Masuk Data Faktur Pajak' : 'Isi nominal PPN'}
+                      </span>
+                    </div>
+                    <div className="form-grid">
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label className="form-label">No. Seri Faktur Pajak (Opsional)</label>
+                        <input
+                          className="form-input"
+                          placeholder="mis. 010.000-26.00000001"
+                          value={newExp.taxInvoiceNumber}
+                          onChange={(e) =>
+                            setNewExp({ ...newExp, taxInvoiceNumber: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label className="form-label">Lawan Transaksi / NPWP (Opsional)</label>
+                        <input
+                          className="form-input"
+                          placeholder="mis. PT Sephora Indonesia"
+                          value={newExp.taxCounterparty}
+                          onChange={(e) =>
+                            setNewExp({ ...newExp, taxCounterparty: e.target.value })
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {!editingExpId && newExp.type === 'income' && bookings.length > 0 && (
                   <div
                     style={{
@@ -3693,7 +4047,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       border: '1px solid var(--border-subtle)',
                       borderRadius: 'var(--radius-sm)',
                       padding: 12,
-                      marginBottom: 16,
+                      marginBottom: 14,
                     }}
                   >
                     <label
@@ -3731,8 +4085,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 description:
                                   prev.description ||
                                   `Transfer ${found.clientName} — ${found.service}`,
-                                amount: sisa > 0 ? sisa : found.totalPrice,
                               }));
+                              applyTwoLineAmount(sisa > 0 ? sisa : found.totalPrice);
                             }
                           }}
                         >
@@ -3758,7 +4112,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         border: '1px solid var(--border-subtle)',
                         borderRadius: 'var(--radius-sm)',
                         padding: 12,
-                        marginBottom: 16,
+                        marginBottom: 14,
                       }}
                     >
                       <label
@@ -3799,8 +4153,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                         description:
                                           prev.description ||
                                           `Pembelian ${found.brand} ${found.name}`,
-                                        amount: found.unitPrice * syncInvQty,
                                       }));
+                                      applyTwoLineAmount(found.unitPrice * syncInvQty);
                                     }
                                   }
                                 }}
@@ -3825,10 +4179,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   setSyncInvQty(q);
                                   const found = inventory.find((i) => i.id === syncInvId);
                                   if (found) {
-                                    setNewExp((prev) => ({
-                                      ...prev,
-                                      amount: found.unitPrice * q,
-                                    }));
+                                    applyTwoLineAmount(found.unitPrice * q);
                                   }
                                 }}
                               />
@@ -3876,27 +4227,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   )}
 
-                <div className="form-group">
-                  <label className="form-label">Deskripsi / Keterangan Jurnal</label>
-                  <input
-                    className="form-input"
-                    required
-                    placeholder="mis. Restock CT Setting Spray 2 botol"
-                    value={newExp.description}
-                    onChange={(e) => setNewExp({ ...newExp, description: e.target.value })}
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Nominal Total (IDR)</label>
-                  <input
-                    type="number"
-                    className="form-input"
-                    required
-                    min={1000}
-                    value={newExp.amount}
-                    onChange={(e) => setNewExp({ ...newExp, amount: Number(e.target.value) })}
-                  />
-                </div>
                 <div className="form-group">
                   <label className="form-label">Lampiran Bukti / Foto (Upload atau Kamera)</label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -3955,8 +4285,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     )}
                   </div>
                 </div>
-                <button type="submit" className="btn-primary" style={{ width: '100%' }}>
-                  {editingExpId ? 'Simpan Perubahan Jurnal' : 'Simpan Entri Jurnal'}
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  style={{ width: '100%' }}
+                  disabled={draftTotalDebit <= 0 || draftTotalDebit !== draftTotalCredit}
+                >
+                  {editingExpId ? 'Simpan Perubahan Jurnal' : 'Posting Entri Jurnal'}
                 </button>
               </form>
             </div>

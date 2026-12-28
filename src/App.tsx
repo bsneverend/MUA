@@ -432,12 +432,23 @@ export function App() {
     updateDoc(doc(db, 'inventory', id), { stock: nextStock, lastRestocked }).catch(() => {});
   };
 
+  const stripUndefined = <T extends Record<string, unknown>>(obj: T): T =>
+    Object.fromEntries(
+      Object.entries(obj).filter(([, v]) => v !== undefined)
+    ) as T;
+
   const handleAddInventory = (
     item: Omit<InventoryItem, 'id'>,
     expenseMeta?: {
       category?: ExpenseItem['category'];
       description?: string;
       receiptImage?: string;
+      debitAccountCode?: string;
+      creditAccountCode?: string;
+      journalLines?: ExpenseItem['journalLines'];
+      taxInvoiceNumber?: string;
+      taxCounterparty?: string;
+      amountOverride?: number;
     }
   ) => {
     const nextId = `INV-${Date.now().toString().slice(-6)}`;
@@ -448,19 +459,28 @@ export function App() {
     });
 
     // Auto-connect new inventory purchase to Laporan Keuangan (Expenses)
-    if (item.stock > 0 && item.unitPrice > 0) {
+    const expAmount =
+      expenseMeta?.amountOverride && expenseMeta.amountOverride > 0
+        ? expenseMeta.amountOverride
+        : item.stock * item.unitPrice;
+    if (item.stock > 0 && expAmount > 0) {
       const expId = `EXP-${Date.now().toString().slice(-6)}`;
-      const autoExpense: ExpenseItem = {
+      const autoExpense: ExpenseItem = stripUndefined({
         id: expId,
         date: item.lastRestocked || new Date().toISOString().slice(0, 10),
-        type: 'expense',
+        type: 'expense' as const,
         category: expenseMeta?.category || 'Restock Kosmetik',
         description:
           expenseMeta?.description ||
           `Pembelian ${item.brand} ${item.name} (${item.stock} ${item.unit})`,
-        amount: item.stock * item.unitPrice,
-        ...(expenseMeta?.receiptImage ? { receiptImage: expenseMeta.receiptImage } : {}),
-      };
+        amount: expAmount,
+        receiptImage: expenseMeta?.receiptImage || undefined,
+        debitAccountCode: expenseMeta?.debitAccountCode || undefined,
+        creditAccountCode: expenseMeta?.creditAccountCode || undefined,
+        journalLines: expenseMeta?.journalLines,
+        taxInvoiceNumber: expenseMeta?.taxInvoiceNumber || undefined,
+        taxCounterparty: expenseMeta?.taxCounterparty || undefined,
+      });
       setExpenses((prev) => [autoExpense, ...prev]);
       setDoc(doc(db, 'expenses', expId), autoExpense).catch((err) => {
         console.error('Gagal menyimpan jurnal pembelian ke Firestore:', err);
@@ -524,7 +544,18 @@ export function App() {
 
   const handleRecordRestock = (
     id: string,
-    entry: { date: string; qty: number; unitPrice: number; supplier: string; note?: string }
+    entry: { date: string; qty: number; unitPrice: number; supplier: string; note?: string },
+    expenseMeta?: {
+      category?: ExpenseItem['category'];
+      description?: string;
+      receiptImage?: string;
+      debitAccountCode?: string;
+      creditAccountCode?: string;
+      journalLines?: ExpenseItem['journalLines'];
+      taxInvoiceNumber?: string;
+      taxCounterparty?: string;
+      amountOverride?: number;
+    }
   ) => {
     const target = inventory.find((i) => i.id === id);
     if (!target) return;
@@ -544,31 +575,48 @@ export function App() {
 
     // Auto-connect restock to Laporan Keuangan (Expenses)
     const expId = `EXP-${Date.now().toString().slice(-6)}`;
-    const autoExpense: ExpenseItem = {
+    const autoExpense: ExpenseItem = stripUndefined({
       id: expId,
       date: entry.date,
-      category: 'Restock Kosmetik',
-      description: `Restock ${target.brand} ${target.name} (+${entry.qty} ${target.unit})${
-        entry.note ? ` · ${entry.note}` : ''
-      }`,
-      amount: entry.qty * entry.unitPrice,
-    };
+      type: 'expense' as const,
+      category: expenseMeta?.category || 'Restock Kosmetik',
+      description:
+        expenseMeta?.description ||
+        `Restock ${target.brand} ${target.name} (+${entry.qty} ${target.unit})${
+          entry.note ? ` · ${entry.note}` : ''
+        }`,
+      amount:
+        expenseMeta?.amountOverride && expenseMeta.amountOverride > 0
+          ? expenseMeta.amountOverride
+          : entry.qty * entry.unitPrice,
+      receiptImage: expenseMeta?.receiptImage || undefined,
+      debitAccountCode: expenseMeta?.debitAccountCode || undefined,
+      creditAccountCode: expenseMeta?.creditAccountCode || undefined,
+      journalLines: expenseMeta?.journalLines,
+      taxInvoiceNumber: expenseMeta?.taxInvoiceNumber || undefined,
+      taxCounterparty: expenseMeta?.taxCounterparty || undefined,
+    });
     setExpenses((prev) => [autoExpense, ...prev]);
     setDoc(doc(db, 'expenses', expId), autoExpense).catch(() => {});
   };
 
   const handleAddExpense = (expense: Omit<ExpenseItem, 'id'>) => {
-    const nextId = `EXP-${String(expenses.length + 1).padStart(2, '0')}`;
-    const newItem: ExpenseItem = { ...expense, id: nextId };
+    const nextId = `EXP-${Date.now().toString().slice(-6)}`;
+    const newItem: ExpenseItem = stripUndefined({ ...expense, id: nextId });
     setExpenses((prev) => [newItem, ...prev]);
-    setDoc(doc(db, 'expenses', nextId), newItem).catch(() => {});
+    setDoc(doc(db, 'expenses', nextId), newItem).catch((err) => {
+      console.error('Gagal menyimpan jurnal ke Firestore:', err);
+    });
   };
 
   const handleUpdateExpense = (id: string, updated: Partial<ExpenseItem>) => {
+    const cleanPatch = stripUndefined(updated as Record<string, unknown>) as Partial<ExpenseItem>;
     setExpenses((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, ...updated } : e))
+      prev.map((e) => (e.id === id ? { ...e, ...cleanPatch } : e))
     );
-    updateDoc(doc(db, 'expenses', id), updated).catch(() => {});
+    updateDoc(doc(db, 'expenses', id), cleanPatch).catch((err) => {
+      console.error('Gagal memperbarui jurnal di Firestore:', err);
+    });
   };
 
   const handleDeleteExpense = (id: string) => {

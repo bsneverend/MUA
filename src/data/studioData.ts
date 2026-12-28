@@ -148,6 +148,12 @@ export interface InventoryItem {
   restockHistory: RestockEntry[];
 }
 
+export interface StoredJournalLine {
+  accountCode: string;
+  debit: number;
+  credit: number;
+}
+
 export interface ExpenseItem {
   id: string;
   date: string;
@@ -165,6 +171,9 @@ export interface ExpenseItem {
   bookingId?: string;
   debitAccountCode?: string;
   creditAccountCode?: string;
+  journalLines?: StoredJournalLine[];
+  taxInvoiceNumber?: string;
+  taxCounterparty?: string;
 }
 
 export const formatIDR = (value: number): string =>

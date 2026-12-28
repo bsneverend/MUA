@@ -955,12 +955,29 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
       topBorder: true,
     });
 
+    if (tr.totalPpnKeluaran > 0 || tr.totalPpnMasukan > 0) {
+      y += 2;
+      drawKeyValueRow('POSISI PPN (CORETAX)', '', { bold: true, bg: [242, 242, 242] });
+      drawKeyValueRow('2-105 · Total PPN Keluaran', formatIDR(tr.totalPpnKeluaran), { indent: 4 });
+      drawKeyValueRow('1-107 · Total PPN Masukan', formatIDR(tr.totalPpnMasukan), { indent: 4 });
+      drawKeyValueRow(
+        tr.ppnNetPayable >= 0 ? 'PPN Kurang Bayar (Disetor)' : 'PPN Lebih Bayar (Kompensasi)',
+        formatIDR(Math.abs(tr.ppnNetPayable)),
+        {
+          bold: true,
+          bg: [247, 247, 247],
+          color: tr.ppnNetPayable >= 0 ? [122, 92, 54] : [47, 107, 71],
+          topBorder: true,
+        }
+      );
+    }
+
     ensureSpace(10);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(110, 110, 110);
     doc.text(
-      'Catatan Fiskal: Mengacu pada PP No. 55 Tahun 2022 (PPh Final 0,5% atas peredaran bruto UMKM). Wajib Pajak Orang Pribadi berhak atas batas omzet tidak kena pajak Rp500 juta/tahun kumulatif.',
+      'Catatan Fiskal: Mengacu pada PP No. 55 Tahun 2022 (PPh Final 0,5% atas peredaran bruto UMKM, tidak termasuk PPN). Wajib Pajak Orang Pribadi berhak atas batas omzet tidak kena pajak Rp500 juta/tahun kumulatif.',
       marginX,
       y + 4,
       { maxWidth: contentW }
@@ -968,74 +985,125 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
     y += 14;
   }
 
-  // 3B. DATA FAKTUR PAJAK
+  // 3B. DATA FAKTUR PAJAK (ARSIP CORETAX — KHUSUS ENTRI PPN MASUKAN & KELUARAN)
   if (sel.dataFakturPajak && payload.taxReport) {
     startSection('DATA FAKTUR PAJAK');
     const tr = payload.taxReport;
-    drawSubHeading(`DATA FAKTUR PAJAK (${tr.taxInvoices.length} Transaksi)`, 'PAJAK & FISKAL', [38, 84, 57]);
-
-    const fNo = marginX + 1.5;
-    const fDate = marginX + 36;
-    const fClient = marginX + 58;
-    const fDpp = pageW - marginX - 38;
-    const fTax = pageW - marginX - 18;
-    const fTot = pageW - marginX - 1.5;
-
-    doc.setFillColor(242, 242, 242);
-    doc.rect(marginX, y, contentW, 7, 'F');
-    doc.setDrawColor(200, 200, 200);
-    doc.line(marginX, y + 7, pageW - marginX, y + 7);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7);
-    doc.setTextColor(60, 60, 60);
-    doc.text('NO. FAKTUR', fNo, y + 4.7);
-    doc.text('TANGGAL', fDate, y + 4.7);
-    doc.text('KLIEN / KETERANGAN', fClient, y + 4.7);
-    doc.text('DPP', fDpp, y + 4.7, { align: 'right' });
-    doc.text('PPH 0,5%', fTax, y + 4.7, { align: 'right' });
-    doc.text('TOTAL', fTot, y + 4.7, { align: 'right' });
-    y += 7;
+    drawSubHeading(
+      `DATA FAKTUR PAJAK · ARSIP CORETAX (${tr.taxInvoices.length} Faktur PPN)`,
+      'PAJAK & FISKAL',
+      [38, 84, 57]
+    );
 
     if (tr.taxInvoices.length === 0) {
-      drawKeyValueRow('Belum ada transaksi penerimaan pada periode ini.', '-', { color: [120, 120, 120] });
-    } else {
+      ensureSpace(18);
+      doc.setFillColor(248, 248, 248);
+      doc.setDrawColor(220, 220, 220);
+      doc.roundedRect(marginX, y, contentW, 16, 1.5, 1.5, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.8);
+      doc.setTextColor(50, 50, 50);
+      doc.text('Tidak ada arsip Faktur Pajak pada periode ini.', marginX + 4, y + 6.2);
+      doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.1);
+      doc.setTextColor(115, 115, 115);
+      doc.text(
+        'Daftar Faktur Pajak hanya terisi apabila terdapat transaksi PPN Masukan (1-107) atau PPN Keluaran (2-105) pada Jurnal Umum.',
+        marginX + 4,
+        y + 11.4,
+        { maxWidth: contentW - 8 }
+      );
+      y += 22;
+    } else {
+      const fNo = marginX + 1.5;
+      const fDate = marginX + 34;
+      const fType = marginX + 52;
+      const fClient = marginX + 71;
+      const fDpp = pageW - marginX - 42;
+      const fPpn = pageW - marginX - 21;
+      const fTot = pageW - marginX - 1.5;
+
+      doc.setFillColor(242, 242, 242);
+      doc.rect(marginX, y, contentW, 7, 'F');
+      doc.setDrawColor(200, 200, 200);
+      doc.line(marginX, y + 7, pageW - marginX, y + 7);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.8);
+      doc.setTextColor(60, 60, 60);
+      doc.text('NO. FAKTUR', fNo, y + 4.7);
+      doc.text('TGL', fDate, y + 4.7);
+      doc.text('JENIS', fType, y + 4.7);
+      doc.text('LAWAN TRANSAKSI / KET.', fClient, y + 4.7);
+      doc.text('DPP', fDpp, y + 4.7, { align: 'right' });
+      doc.text('PPN', fPpn, y + 4.7, { align: 'right' });
+      doc.text('TOTAL', fTot, y + 4.7, { align: 'right' });
+      y += 7;
+
+      doc.setFontSize(6.9);
       tr.taxInvoices.forEach((row) => {
         ensureSpace(8);
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(65, 65, 65);
-        doc.text(row.fakturNo.slice(0, 20), fNo, y + 4.5);
+        doc.setTextColor(55, 55, 55);
+        doc.text(row.fakturNo.slice(0, 19), fNo, y + 4.5);
         doc.setFont('helvetica', 'normal');
         doc.text(row.date || '-', fDate, y + 4.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(
+          row.jenis === 'PPN Keluaran' ? 47 : 122,
+          row.jenis === 'PPN Keluaran' ? 107 : 92,
+          row.jenis === 'PPN Keluaran' ? 71 : 54
+        );
+        doc.text(row.jenis === 'PPN Keluaran' ? 'Keluaran' : 'Masukan', fType, y + 4.5);
+        doc.setFont('helvetica', 'normal');
         doc.setTextColor(17, 17, 17);
-        doc.text(doc.splitTextToSize(`${row.clientName} · ${row.description}`, 64)[0], fClient, y + 4.5);
+        const labelText = `${row.counterparty} · ${row.description}`;
+        doc.text(doc.splitTextToSize(labelText, 50)[0], fClient, y + 4.5);
         doc.text(formatIDR(row.dpp), fDpp, y + 4.5, { align: 'right' });
         doc.setTextColor(122, 92, 54);
-        doc.text(formatIDR(row.pphFinal), fTax, y + 4.5, { align: 'right' });
+        doc.text(formatIDR(row.ppnAmount), fPpn, y + 4.5, { align: 'right' });
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(47, 107, 71);
+        doc.setTextColor(17, 17, 17);
         doc.text(formatIDR(row.total), fTot, y + 4.5, { align: 'right' });
         doc.setDrawColor(235, 235, 235);
         doc.line(marginX, y + 6.6, pageW - marginX, y + 6.6);
         y += 6.6;
       });
-    }
 
-    ensureSpace(10);
-    doc.setFillColor(247, 247, 247);
-    doc.rect(marginX, y, contentW, 7.5, 'F');
-    doc.setDrawColor(17, 17, 17);
-    doc.line(marginX, y, pageW - marginX, y);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.6);
-    doc.setTextColor(17, 17, 17);
-    doc.text('TOTAL FAKTUR PAJAK', fNo, y + 5);
-    doc.text(formatIDR(tr.totalDpp), fDpp, y + 5, { align: 'right' });
-    doc.setTextColor(122, 92, 54);
-    doc.text(formatIDR(tr.totalPphInvoices), fTax, y + 5, { align: 'right' });
-    doc.setTextColor(47, 107, 71);
-    doc.text(formatIDR(tr.totalDpp), fTot, y + 5, { align: 'right' });
-    y += 13;
+      ensureSpace(22);
+      doc.setFillColor(247, 247, 247);
+      doc.rect(marginX, y, contentW, 7.5, 'F');
+      doc.setDrawColor(17, 17, 17);
+      doc.line(marginX, y, pageW - marginX, y);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.4);
+      doc.setTextColor(17, 17, 17);
+      doc.text('TOTAL ARSIP FAKTUR PAJAK', fNo, y + 5);
+      doc.text(formatIDR(tr.totalDpp), fDpp, y + 5, { align: 'right' });
+      doc.setTextColor(122, 92, 54);
+      doc.text(formatIDR(tr.totalPpnKeluaran + tr.totalPpnMasukan), fPpn, y + 5, { align: 'right' });
+      doc.setTextColor(17, 17, 17);
+      doc.text(
+        formatIDR(tr.totalDpp + tr.totalPpnKeluaran + tr.totalPpnMasukan),
+        fTot,
+        y + 5,
+        { align: 'right' }
+      );
+      y += 9;
+
+      drawKeyValueRow('Rekap PPN Keluaran (2-105)', formatIDR(tr.totalPpnKeluaran), { indent: 2 });
+      drawKeyValueRow('Rekap PPN Masukan (1-107)', formatIDR(tr.totalPpnMasukan), { indent: 2 });
+      drawKeyValueRow(
+        tr.ppnNetPayable >= 0 ? 'PPN Kurang Bayar (Coretax)' : 'PPN Lebih Bayar (Coretax)',
+        formatIDR(Math.abs(tr.ppnNetPayable)),
+        {
+          bold: true,
+          bg: [234, 244, 238],
+          color: tr.ppnNetPayable >= 0 ? [122, 92, 54] : [47, 107, 71],
+          topBorder: true,
+        }
+      );
+      y += 7;
+    }
   }
 
   // Signature Block
