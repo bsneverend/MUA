@@ -31,7 +31,14 @@ import {
   getPeriodModeTitle,
   getWeekKeyFromDate,
   type FinancePeriodMode,
+  type FinanceReportSelection,
 } from '../utils/financeReportPdf';
+import {
+  buildClientLedger,
+  buildGeneralJournal,
+  buildGeneralLedger,
+  buildTrialBalance,
+} from '../utils/accounting';
 import {
   DEFAULT_ADMIN_LABELS,
   DEFAULT_PRINT_SETTINGS,
@@ -945,9 +952,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return Object.values(groups).sort((a, b) => b.key.localeCompare(a.key));
   }, [ledgerEntries, financePeriod]);
 
-  const handleExportFinancePdf = async () => {
+  const handleExportFinancePdf = async (selection?: FinanceReportSelection) => {
     setExportingFinancePdf(true);
     try {
+      const periodJournal = buildGeneralJournal(periodEntries);
+      const periodLedgerAccounts = buildGeneralLedger(periodJournal);
+      const trialBalance = buildTrialBalance(periodLedgerAccounts, totalReceivables);
+      const clientLedger = buildClientLedger(bookings, formatBookingCode);
+      const seriesPoints = [...periodSummaries]
+        .sort((a, b) => a.key.localeCompare(b.key))
+        .map((p) => ({
+          label: p.key === 'all' ? 'Semua' : p.key,
+          income: p.income,
+          expense: p.expense,
+        }));
+
       await downloadFinanceReportPdf({
         mode: financePeriod,
         periodKey: activePeriodKey,
@@ -969,6 +988,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           amount: row.amount,
         })),
         expenseByCategory: periodExpenseByCategory,
+        seriesPoints,
+        trialBalance,
+        clientLedger,
+        selection,
         studio: {
           brandName: siteContent.brandName,
           email: siteContent.footerEmail,
@@ -1173,7 +1196,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 type="button"
                 className="btn-outline btn-sm"
                 disabled={exportingFinancePdf}
-                onClick={handleExportFinancePdf}
+                onClick={() => handleExportFinancePdf()}
               >
                 <Printer size={15} />
                 {exportingFinancePdf
@@ -2503,6 +2526,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {activeTab === 'finance' && (
           <FinanceTab
             labels={labels.finance}
+            bookings={bookings}
             financePeriod={financePeriod}
             onChangeFinancePeriod={changeFinancePeriod}
             availablePeriodOptions={availablePeriodOptions}
@@ -2543,6 +2567,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             }}
             onDeleteExpense={onDeleteExpense}
             onPreviewReceipt={setReceiptPreview}
+            exportingPdf={exportingFinancePdf}
+            onExportCustomPdf={handleExportFinancePdf}
           />
         )}
 

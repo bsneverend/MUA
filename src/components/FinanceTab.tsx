@@ -1,13 +1,26 @@
-import React from 'react';
-import { MoreVertical, Paperclip, Pencil, Trash2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { MoreVertical, Paperclip, Pencil, Printer, Trash2 } from 'lucide-react';
 import {
   formatIDR,
   type AdminSectionLabel,
   type BookingItem,
   type ExpenseItem,
 } from '../data/studioData';
-import type { FinancePeriodMode } from '../utils/financeReportPdf';
-import { FinanceDonutChart } from './FinanceDonutChart';
+import type {
+  FinancePeriodMode,
+  FinanceReportSelection,
+} from '../utils/financeReportPdf';
+import {
+  buildClientLedger,
+  buildGeneralJournal,
+  buildGeneralLedger,
+  buildTrialBalance,
+} from '../utils/accounting';
+import {
+  FinanceChartPanel,
+  type ChartSeriesPoint,
+  type FinanceChartType,
+} from './FinanceChartPanel';
 
 export interface LedgerEntryView {
   id: string;
@@ -41,6 +54,7 @@ interface ReceivableRow {
 
 interface FinanceTabProps {
   labels: AdminSectionLabel;
+  bookings: BookingItem[];
   financePeriod: FinancePeriodMode;
   onChangeFinancePeriod: (mode: FinancePeriodMode) => void;
   availablePeriodOptions: PeriodOption[];
@@ -70,10 +84,13 @@ interface FinanceTabProps {
   onEditExpense: (exp: ExpenseItem) => void;
   onDeleteExpense: (id: string) => void;
   onPreviewReceipt: (img: string) => void;
+  exportingPdf?: boolean;
+  onExportCustomPdf?: (selection: FinanceReportSelection) => void;
 }
 
 export const FinanceTab: React.FC<FinanceTabProps> = ({
   labels,
+  bookings,
   financePeriod,
   onChangeFinancePeriod,
   availablePeriodOptions,
@@ -91,8 +108,6 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   ledgerFilter,
   onChangeLedgerFilter,
   filteredLedger,
-  filteredLedgerIncome,
-  filteredLedgerExpense,
   periodEntriesCount,
   periodSummaries,
   receivables,
@@ -103,12 +118,90 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   onEditExpense,
   onDeleteExpense,
   onPreviewReceipt,
+  exportingPdf,
+  onExportCustomPdf,
 }) => {
-  const filteredNet = filteredLedgerIncome - filteredLedgerExpense;
+  const [chartType, setChartType] = useState<FinanceChartType>('donut');
+  const [journalView, setJournalView] = useState<'umum' | 'buku-besar'>('umum');
+  const [selectedAccountCode, setSelectedAccountCode] = useState<string>('all');
+
+  // Bottom Print Selector State
+  const [printFinancialReport, setPrintFinancialReport] = useState(true);
+  const [printTrialBalance, setPrintTrialBalance] = useState(true);
+  const [printClientLedger, setPrintClientLedger] = useState(true);
+  const [printChartType, setPrintChartType] = useState<FinanceChartType>('donut');
+
+  const generalJournal = useMemo(
+    () => buildGeneralJournal(filteredLedger),
+    [filteredLedger]
+  );
+
+  const generalLedger = useMemo(
+    () => buildGeneralLedger(generalJournal),
+    [generalJournal]
+  );
+
+  const trialBalance = useMemo(
+    () => buildTrialBalance(generalLedger, totalReceivables),
+    [generalLedger, totalReceivables]
+  );
+
+  const clientLedger = useMemo(
+    () => buildClientLedger(bookings, formatBookingCode),
+    [bookings, formatBookingCode]
+  );
+
+  const visibleLedgerAccounts = useMemo(() => {
+    if (selectedAccountCode === 'all') return generalLedger;
+    return generalLedger.filter((g) => g.account.code === selectedAccountCode);
+  }, [generalLedger, selectedAccountCode]);
+
+  const seriesPoints: ChartSeriesPoint[] = useMemo(() => {
+    return [...periodSummaries]
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((p) => ({
+        label: p.key === 'all' ? 'Semua' : p.key,
+        income: p.income,
+        expense: p.expense,
+      }));
+  }, [periodSummaries]);
+
+  const journalTotalDebit = useMemo(
+    () =>
+      generalJournal.reduce(
+        (sum, tx) => sum + tx.lines.reduce((s, l) => s + l.debit, 0),
+        0
+      ),
+    [generalJournal]
+  );
+  const journalTotalCredit = useMemo(
+    () =>
+      generalJournal.reduce(
+        (sum, tx) => sum + tx.lines.reduce((s, l) => s + l.credit, 0),
+        0
+      ),
+    [generalJournal]
+  );
+
+  const canPrint =
+    printFinancialReport || printTrialBalance || printClientLedger;
+
+  const handlePrintClick = () => {
+    if (!canPrint) {
+      alert('Pilih minimal satu jenis laporan untuk dicetak.');
+      return;
+    }
+    onExportCustomPdf?.({
+      includeFinancialReport: printFinancialReport,
+      includeTrialBalance: printTrialBalance,
+      includeClientLedger: printClientLedger,
+      chartType: printChartType,
+    });
+  };
 
   return (
     <>
-      {/* 1. Period Control Bar */}
+      {/* 1. Filter Periode */}
       <div className="finance-period-bar">
         <div className="portfolio-filters">
           {(
@@ -151,78 +244,128 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         </div>
       </div>
 
-      {/* 2. Summary Total (Period-Synced) */}
-      <div className="kpi-grid-4">
-        <div className="kpi-card">
-          <div className="kpi-label">{labels.card1Label}</div>
-          <div className="kpi-value" style={{ color: '#2f6b47' }}>
-            {formatIDR(periodIncome)}
-          </div>
-          <div className="kpi-hint">
-            {periodIncomeCount} masuk · Booking {formatIDR(totalRevenue)}
-          </div>
+      {/* 2. REKAPITULASI (Atas) */}
+      <div style={{ marginBottom: 10 }}>
+        <div
+          style={{
+            fontSize: '0.72rem',
+            fontWeight: 700,
+            letterSpacing: '0.12em',
+            textTransform: 'uppercase',
+            color: 'var(--text-muted)',
+            marginBottom: 8,
+          }}
+        >
+          Rekapitulasi Keuangan · {activePeriodLabel}
         </div>
-        <div className="kpi-card">
-          <div className="kpi-label">{labels.card2Label}</div>
-          <div className="kpi-value" style={{ color: '#111111' }}>
-            {formatIDR(periodExpense)}
+        <div className="kpi-grid-4">
+          <div className="kpi-card">
+            <div className="kpi-label">{labels.card1Label}</div>
+            <div className="kpi-value" style={{ color: '#2f6b47' }}>
+              {formatIDR(periodIncome)}
+            </div>
+            <div className="kpi-hint">
+              {periodIncomeCount} masuk · Kontrak {formatIDR(totalRevenue)}
+            </div>
           </div>
-          <div className="kpi-hint">
-            {periodExpenseCount} keluar &amp; restock
+          <div className="kpi-card">
+            <div className="kpi-label">{labels.card2Label}</div>
+            <div className="kpi-value" style={{ color: '#111111' }}>
+              {formatIDR(periodExpense)}
+            </div>
+            <div className="kpi-hint">
+              {periodExpenseCount} keluar &amp; restock
+            </div>
           </div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">{labels.card3Label}</div>
-          <div
-            className="kpi-value"
-            style={{ color: periodNet >= 0 ? '#2f6b47' : '#8c2f2f' }}
-          >
-            {formatIDR(periodNet)}
+          <div className="kpi-card">
+            <div className="kpi-label">{labels.card3Label}</div>
+            <div
+              className="kpi-value"
+              style={{ color: periodNet >= 0 ? '#2f6b47' : '#8c2f2f' }}
+            >
+              {formatIDR(periodNet)}
+            </div>
+            <div className="kpi-hint">
+              {periodIncome > 0 ? `Margin laba ${periodMargin}%` : 'Pendapatan − Beban'}
+            </div>
           </div>
-          <div className="kpi-hint">
-            {periodIncome > 0 ? `Margin laba ${periodMargin}%` : 'Pemasukan − Pengeluaran'}
-          </div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">{labels.card4Label}</div>
-          <div
-            className="kpi-value"
-            style={{ color: totalReceivables > 0 ? '#7a5c36' : '#2f6b47' }}
-          >
-            {formatIDR(totalReceivables)}
-          </div>
-          <div className="kpi-hint">
-            {receivables.length} booking belum lunas
+          <div className="kpi-card">
+            <div className="kpi-label">{labels.card4Label}</div>
+            <div
+              className="kpi-value"
+              style={{ color: totalReceivables > 0 ? '#7a5c36' : '#2f6b47' }}
+            >
+              {formatIDR(totalReceivables)}
+            </div>
+            <div className="kpi-hint">
+              {receivables.length} booking belum lunas
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 3. Donut Chart (Period-Synced) */}
-      <FinanceDonutChart
+      {/* 3. GRAFIK (Pilih Lingkaran / Batang / Garis / Sembunyikan) */}
+      <FinanceChartPanel
+        chartType={chartType}
+        onChangeChartType={setChartType}
         income={periodIncome}
         expense={periodExpense}
         receivablesTotal={totalReceivables}
         periodLabel={activePeriodLabel}
         expenseByCategory={periodExpenseByCategory}
+        seriesPoints={seriesPoints}
       />
 
-      {/* 4. History Jurnal / Buku Besar (Standard Accounting Format) */}
+      {/* 4. ENTRI JURNAL: JURNAL UMUM & BUKU BESAR UMUM (Standar SAK EMKM) */}
       <div className="panel">
         <div className="panel-header">
           <div>
             <h2 className="panel-title">
-              History Jurnal ({filteredLedger.length})
+              Entri Jurnal &amp; Buku Besar
             </h2>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-              Buku besar transaksi · {activePeriodLabel}
+              Bagan akun standar akuntansi Indonesia (SAK EMKM) · {activePeriodLabel}
             </p>
           </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="portfolio-filters">
+              <button
+                type="button"
+                className={`filter-btn ${journalView === 'umum' ? 'active' : ''}`}
+                onClick={() => setJournalView('umum')}
+              >
+                Jurnal Umum
+              </button>
+              <button
+                type="button"
+                className={`filter-btn ${journalView === 'buku-besar' ? 'active' : ''}`}
+                onClick={() => setJournalView('buku-besar')}
+              >
+                Buku Besar Umum
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Sub-toolbar */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+            flexWrap: 'wrap',
+            padding: '12px 20px',
+            borderBottom: '1px solid var(--border-subtle)',
+            background: '#fafafa',
+          }}
+        >
           <div className="portfolio-filters">
             {(
               [
                 ['all', 'Semua'],
-                ['income', 'Pemasukan'],
-                ['expense', 'Pengeluaran'],
+                ['income', 'Masuk'],
+                ['expense', 'Keluar'],
               ] as const
             ).map(([val, label]) => (
               <button
@@ -235,99 +378,222 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               </button>
             ))}
           </div>
+
+          {journalView === 'buku-besar' && (
+            <select
+              className="form-select"
+              style={{ width: 'auto', minWidth: 210, padding: '6px 10px', fontSize: '0.8rem' }}
+              value={selectedAccountCode}
+              onChange={(e) => setSelectedAccountCode(e.target.value)}
+            >
+              <option value="all">Semua Akun ({generalLedger.length})</option>
+              {generalLedger.map((g) => (
+                <option key={g.account.code} value={g.account.code}>
+                  {g.account.code} · {g.account.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
-        <div className="desktop-only-table">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th style={{ width: 108 }}>Tanggal</th>
-                <th style={{ width: 112 }}>Ref / ID</th>
-                <th>Keterangan &amp; Akun</th>
-                <th style={{ textAlign: 'right', width: 142 }}>Masuk (Debit)</th>
-                <th style={{ textAlign: 'right', width: 142 }}>Keluar (Kredit)</th>
-                <th style={{ width: 56, textAlign: 'right' }}>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredLedger.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    style={{
-                      textAlign: 'center',
-                      padding: '28px 16px',
-                      color: 'var(--text-muted)',
-                      fontSize: '0.85rem',
-                    }}
-                  >
-                    Belum ada transaksi jurnal pada periode {activePeriodLabel}.
-                  </td>
-                </tr>
+        {/* VIEW: JURNAL UMUM */}
+        {journalView === 'umum' && (
+          <>
+            <div className="desktop-only-table">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 98 }}>Tanggal</th>
+                    <th style={{ width: 96 }}>Ref</th>
+                    <th>Kode &amp; Nama Akun / Keterangan</th>
+                    <th style={{ textAlign: 'right', width: 136 }}>Debit</th>
+                    <th style={{ textAlign: 'right', width: 136 }}>Kredit</th>
+                    <th style={{ width: 52, textAlign: 'right' }}>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {generalJournal.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        style={{
+                          textAlign: 'center',
+                          padding: '28px 16px',
+                          color: 'var(--text-muted)',
+                          fontSize: '0.85rem',
+                        }}
+                      >
+                        Belum ada transaksi jurnal pada periode {activePeriodLabel}.
+                      </td>
+                    </tr>
+                  ) : (
+                    generalJournal.map((tx) => (
+                      <React.Fragment key={tx.id}>
+                        {tx.lines.map((line, idx) => {
+                          const isCreditRow = line.credit > 0;
+                          return (
+                            <tr
+                              key={`${tx.id}-${idx}`}
+                              style={{
+                                borderBottom:
+                                  idx === 0 ? '1px dashed #ececec' : '1px solid var(--border-subtle)',
+                              }}
+                            >
+                              <td style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', color: idx === 0 ? 'var(--text-primary)' : 'transparent' }}>
+                                {tx.date}
+                              </td>
+                              <td style={{ whiteSpace: 'nowrap', fontSize: '0.73rem', fontFamily: 'monospace', color: idx === 0 ? 'var(--text-muted)' : 'transparent' }}>
+                                {tx.id.slice(0, 10)}
+                              </td>
+                              <td style={{ paddingLeft: isCreditRow ? 34 : 18 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                  <span style={{ fontFamily: 'monospace', fontSize: '0.74rem', fontWeight: 700, color: '#555555' }}>
+                                    {line.accountCode}
+                                  </span>
+                                  <span style={{ fontWeight: 500, color: 'var(--text-primary)', fontSize: '0.84rem' }}>
+                                    {line.accountName}
+                                  </span>
+                                </div>
+                                {idx === 1 && (
+                                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 2, fontStyle: 'italic' }}>
+                                    ({tx.description})
+                                    {tx.receiptImage && (
+                                      <button
+                                        type="button"
+                                        className="badge badge-gold"
+                                        style={{ marginLeft: 8, cursor: 'pointer', fontStyle: 'normal' }}
+                                        onClick={() => onPreviewReceipt(tx.receiptImage!)}
+                                      >
+                                        <Paperclip size={10} /> Bukti
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                              <td
+                                style={{
+                                  textAlign: 'right',
+                                  whiteSpace: 'nowrap',
+                                  fontWeight: line.debit > 0 ? 600 : 400,
+                                  color: line.debit > 0 ? '#2f6b47' : 'var(--text-muted)',
+                                }}
+                              >
+                                {line.debit > 0 ? formatIDR(line.debit) : '—'}
+                              </td>
+                              <td
+                                style={{
+                                  textAlign: 'right',
+                                  whiteSpace: 'nowrap',
+                                  fontWeight: line.credit > 0 ? 600 : 400,
+                                  color: line.credit > 0 ? '#111111' : 'var(--text-muted)',
+                                }}
+                              >
+                                {line.credit > 0 ? formatIDR(line.credit) : '—'}
+                              </td>
+                              <td style={{ textAlign: 'right' }}>
+                                {idx === 0 && tx.expenseRef && (
+                                  <div className="action-menu-wrap">
+                                    <button
+                                      type="button"
+                                      className={`action-trigger ${openMenuId === tx.id ? 'open' : ''}`}
+                                      onClick={() => onToggleMenu(openMenuId === tx.id ? null : tx.id)}
+                                      aria-label="Menu aksi transaksi"
+                                    >
+                                      <MoreVertical size={15} />
+                                    </button>
+                                    {openMenuId === tx.id && (
+                                      <div className="action-popover">
+                                        <button
+                                          type="button"
+                                          className="action-popover-item"
+                                          onClick={() => {
+                                            onToggleMenu(null);
+                                            onEditExpense(tx.expenseRef!);
+                                          }}
+                                        >
+                                          <Pencil size={14} /> Edit
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="action-popover-item danger"
+                                          onClick={() => {
+                                            onToggleMenu(null);
+                                            if (window.confirm(`Hapus jurnal "${tx.description}"?`)) {
+                                              onDeleteExpense(tx.sourceId);
+                                            }
+                                          }}
+                                        >
+                                          <Trash2 size={14} /> Hapus
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </React.Fragment>
+                    ))
+                  )}
+                </tbody>
+                <tfoot>
+                  <tr className="ledger-total-row">
+                    <td colSpan={3}>
+                      TOTAL JURNAL UMUM ({generalJournal.length} Transaksi ·{' '}
+                      <span style={{ color: '#2f6b47' }}>
+                        {Math.abs(journalTotalDebit - journalTotalCredit) < 0.01 ? 'Seimbang' : 'Selisih'}
+                      </span>
+                      )
+                    </td>
+                    <td style={{ textAlign: 'right', color: '#2f6b47', whiteSpace: 'nowrap' }}>
+                      {formatIDR(journalTotalDebit)}
+                    </td>
+                    <td style={{ textAlign: 'right', color: '#111111', whiteSpace: 'nowrap' }}>
+                      {formatIDR(journalTotalCredit)}
+                    </td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            {/* Mobile Jurnal Umum Cards */}
+            <div className="mobile-exp-list">
+              {generalJournal.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '18px 14px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                  Belum ada transaksi jurnal pada periode {activePeriodLabel}.
+                </div>
               ) : (
-                filteredLedger.map((row) => (
-                  <tr key={row.id}>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem' }}>{row.date}</td>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-                      {row.id.slice(0, 12)}
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
-                        {row.description}
+                generalJournal.map((tx) => (
+                  <div
+                    key={tx.id}
+                    className="alert-item"
+                    style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{tx.date}</span>
+                        <span className="badge badge-neutral">{tx.id.slice(0, 10)}</span>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                        <span className="badge badge-neutral">{row.category}</span>
-                        {row.receiptImage && (
-                          <button
-                            type="button"
-                            className="badge badge-gold"
-                            style={{ cursor: 'pointer' }}
-                            onClick={() => onPreviewReceipt(row.receiptImage!)}
-                          >
-                            <Paperclip size={11} /> Bukti
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                    <td
-                      style={{
-                        textAlign: 'right',
-                        whiteSpace: 'nowrap',
-                        fontWeight: row.type === 'income' ? 600 : 400,
-                        color: row.type === 'income' ? '#2f6b47' : 'var(--text-muted)',
-                      }}
-                    >
-                      {row.type === 'income' ? formatIDR(row.amount) : '—'}
-                    </td>
-                    <td
-                      style={{
-                        textAlign: 'right',
-                        whiteSpace: 'nowrap',
-                        fontWeight: row.type === 'expense' ? 600 : 400,
-                        color: row.type === 'expense' ? '#111111' : 'var(--text-muted)',
-                      }}
-                    >
-                      {row.type === 'expense' ? formatIDR(row.amount) : '—'}
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      {row.expenseRef ? (
+                      {tx.expenseRef && (
                         <div className="action-menu-wrap">
                           <button
                             type="button"
-                            className={`action-trigger ${openMenuId === row.id ? 'open' : ''}`}
-                            onClick={() => onToggleMenu(openMenuId === row.id ? null : row.id)}
-                            aria-label="Menu aksi transaksi"
+                            className={`action-trigger ${openMenuId === tx.id ? 'open' : ''}`}
+                            style={{ width: 28, height: 28 }}
+                            onClick={() => onToggleMenu(openMenuId === tx.id ? null : tx.id)}
                           >
-                            <MoreVertical size={16} />
+                            <MoreVertical size={14} />
                           </button>
-                          {openMenuId === row.id && (
+                          {openMenuId === tx.id && (
                             <div className="action-popover">
                               <button
                                 type="button"
                                 className="action-popover-item"
                                 onClick={() => {
                                   onToggleMenu(null);
-                                  onEditExpense(row.expenseRef!);
+                                  onEditExpense(tx.expenseRef!);
                                 }}
                               >
                                 <Pencil size={14} /> Edit
@@ -337,8 +603,8 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                                 className="action-popover-item danger"
                                 onClick={() => {
                                   onToggleMenu(null);
-                                  if (window.confirm(`Hapus transaksi "${row.description}"?`)) {
-                                    onDeleteExpense(row.sourceId);
+                                  if (window.confirm(`Hapus jurnal "${tx.description}"?`)) {
+                                    onDeleteExpense(tx.sourceId);
                                   }
                                 }}
                               >
@@ -347,172 +613,145 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                             </div>
                           )}
                         </div>
-                      ) : (
-                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                          Auto
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-            <tfoot>
-              <tr className="ledger-total-row">
-                <td colSpan={3}>TOTAL ({filteredLedger.length} Transaksi)</td>
-                <td style={{ textAlign: 'right', color: '#2f6b47', whiteSpace: 'nowrap' }}>
-                  {formatIDR(filteredLedgerIncome)}
-                </td>
-                <td style={{ textAlign: 'right', color: '#111111', whiteSpace: 'nowrap' }}>
-                  {formatIDR(filteredLedgerExpense)}
-                </td>
-                <td />
-              </tr>
-              <tr className={`ledger-net-row ${filteredNet < 0 ? 'loss' : ''}`}>
-                <td colSpan={3}>LABA / RUGI BERSIH (DEBIT − KREDIT)</td>
-                <td
-                  colSpan={2}
-                  style={{
-                    textAlign: 'right',
-                    color: filteredNet >= 0 ? '#2f6b47' : '#8c2f2f',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {formatIDR(filteredNet)}
-                </td>
-                <td />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-
-        {/* Mobile Unified Accounting Cards */}
-        <div className="mobile-exp-list">
-          {filteredLedger.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '20px 14px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-              Belum ada transaksi jurnal pada periode {activePeriodLabel}.
-            </div>
-          ) : (
-            filteredLedger.map((row) => (
-              <div
-                key={row.id}
-                className="alert-item"
-                style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                      {row.date}
-                    </span>
-                    <span className={`badge ${row.type === 'income' ? 'badge-ok' : 'badge-neutral'}`}>
-                      {row.type === 'income' ? 'Debit / Masuk' : 'Kredit / Keluar'}
-                    </span>
-                    <span className="badge badge-neutral">{row.category}</span>
-                  </div>
-                  {row.expenseRef && (
-                    <div className="action-menu-wrap">
-                      <button
-                        type="button"
-                        className={`action-trigger ${openMenuId === row.id ? 'open' : ''}`}
-                        style={{ width: 30, height: 30 }}
-                        onClick={() => onToggleMenu(openMenuId === row.id ? null : row.id)}
-                        aria-label="Menu aksi transaksi"
-                      >
-                        <MoreVertical size={15} />
-                      </button>
-                      {openMenuId === row.id && (
-                        <div className="action-popover">
-                          <button
-                            type="button"
-                            className="action-popover-item"
-                            onClick={() => {
-                              onToggleMenu(null);
-                              onEditExpense(row.expenseRef!);
-                            }}
-                          >
-                            <Pencil size={14} /> Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="action-popover-item danger"
-                            onClick={() => {
-                              onToggleMenu(null);
-                              if (window.confirm(`Hapus transaksi "${row.description}"?`)) {
-                                onDeleteExpense(row.sourceId);
-                              }
-                            }}
-                          >
-                            <Trash2 size={14} /> Hapus
-                          </button>
-                        </div>
                       )}
                     </div>
-                  )}
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                  <span style={{ fontSize: '0.84rem', color: 'var(--text-primary)', flex: 1, minWidth: 0 }}>
-                    {row.description}
-                    {row.receiptImage && (
-                      <button
-                        type="button"
-                        className="badge badge-gold"
-                        style={{ marginLeft: 6, cursor: 'pointer' }}
-                        onClick={() => onPreviewReceipt(row.receiptImage!)}
+                    {tx.lines.map((l, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          fontSize: '0.78rem',
+                          paddingLeft: l.credit > 0 ? 14 : 0,
+                          gap: 8,
+                        }}
                       >
-                        <Paperclip size={10} /> Bukti
-                      </button>
-                    )}
-                  </span>
-                  <strong
-                    style={{
-                      fontSize: '0.86rem',
-                      whiteSpace: 'nowrap',
-                      color: row.type === 'income' ? '#2f6b47' : '#111111',
-                    }}
-                  >
-                    {row.type === 'income' ? '+ ' : '− '}
-                    {formatIDR(row.amount)}
-                  </strong>
+                        <span style={{ minWidth: 0 }}>
+                          <strong style={{ fontFamily: 'monospace', fontSize: '0.72rem', color: '#555555' }}>
+                            {l.accountCode}
+                          </strong>{' '}
+                          {l.accountName}
+                        </span>
+                        <strong style={{ whiteSpace: 'nowrap', color: l.debit > 0 ? '#2f6b47' : '#111111' }}>
+                          {l.debit > 0 ? `D ${formatIDR(l.debit)}` : `K ${formatIDR(l.credit)}`}
+                        </strong>
+                      </div>
+                    ))}
+                    <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                      {tx.description}
+                    </div>
+                  </div>
+                ))
+              )}
+
+              <div className="mobile-ledger-totals">
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Total Debit</span>
+                  <strong style={{ color: '#2f6b47' }}>{formatIDR(journalTotalDebit)}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Total Kredit</span>
+                  <strong>{formatIDR(journalTotalCredit)}</strong>
                 </div>
               </div>
-            ))
-          )}
+            </div>
+          </>
+        )}
 
-          <div className="mobile-ledger-totals">
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Total Masuk (Debit)</span>
-              <strong style={{ color: '#2f6b47' }}>{formatIDR(filteredLedgerIncome)}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Total Keluar (Kredit)</span>
-              <strong>{formatIDR(filteredLedgerExpense)}</strong>
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                borderTop: '1px solid var(--border-subtle)',
-                paddingTop: 6,
-                fontWeight: 700,
-              }}
-            >
-              <span>Laba / Rugi Bersih</span>
-              <span style={{ color: filteredNet >= 0 ? '#2f6b47' : '#8c2f2f' }}>
-                {formatIDR(filteredNet)}
-              </span>
-            </div>
+        {/* VIEW: BUKU BESAR UMUM */}
+        {journalView === 'buku-besar' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 16 }}>
+            {visibleLedgerAccounts.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '20px 12px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                Belum ada mutasi akun pada periode {activePeriodLabel}.
+              </div>
+            ) : (
+              visibleLedgerAccounts.map((accBlock) => (
+                <div
+                  key={accBlock.account.code}
+                  style={{
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 'var(--radius-sm)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                      flexWrap: 'wrap',
+                      padding: '10px 14px',
+                      background: '#f5f5f5',
+                      borderBottom: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <div>
+                      <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.8rem', marginRight: 8 }}>
+                        {accBlock.account.code}
+                      </span>
+                      <strong style={{ fontSize: '0.88rem' }}>{accBlock.account.name}</strong>
+                      <span className="badge badge-neutral" style={{ marginLeft: 8 }}>
+                        {accBlock.account.group}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>
+                      Saldo Akhir:{' '}
+                      <span style={{ color: accBlock.endingBalance >= 0 ? '#2f6b47' : '#8c2f2f' }}>
+                        {formatIDR(accBlock.endingBalance)}
+                      </span>
+                    </div>
+                  </div>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th style={{ width: 96 }}>Tanggal</th>
+                          <th style={{ width: 96 }}>Ref</th>
+                          <th>Keterangan</th>
+                          <th style={{ textAlign: 'right', width: 120 }}>Debit</th>
+                          <th style={{ textAlign: 'right', width: 120 }}>Kredit</th>
+                          <th style={{ textAlign: 'right', width: 130 }}>Saldo</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {accBlock.rows.map((r, ri) => (
+                          <tr key={`${r.txId}-${ri}`}>
+                            <td style={{ whiteSpace: 'nowrap', fontSize: '0.78rem' }}>{r.date}</td>
+                            <td style={{ fontFamily: 'monospace', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                              {r.txId.slice(0, 10)}
+                            </td>
+                            <td style={{ fontSize: '0.82rem' }}>{r.description}</td>
+                            <td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: r.debit > 0 ? '#2f6b47' : 'var(--text-muted)' }}>
+                              {r.debit > 0 ? formatIDR(r.debit) : '—'}
+                            </td>
+                            <td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: r.credit > 0 ? '#111111' : 'var(--text-muted)' }}>
+                              {r.credit > 0 ? formatIDR(r.credit) : '—'}
+                            </td>
+                            <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 600 }}>
+                              {formatIDR(r.balance)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
-        </div>
+        )}
       </div>
 
-      {/* 5. Clickable Period Summary Breakdown */}
+      {/* 5. Rekap per Periode */}
       {periodSummaries.length > 0 && (
         <div className="panel">
           <div className="panel-header">
             <div>
               <h2 className="panel-title">Rekap per Periode</h2>
               <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                Klik baris periode untuk langsung melihat grafik &amp; laporan periode tersebut
+                Klik baris periode untuk langsung menampilkan grafik &amp; jurnal periode tersebut
               </p>
             </div>
           </div>
@@ -523,8 +762,8 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 <tr>
                   <th>Periode</th>
                   <th>Transaksi</th>
-                  <th style={{ textAlign: 'right' }}>Pemasukan</th>
-                  <th style={{ textAlign: 'right' }}>Pengeluaran</th>
+                  <th style={{ textAlign: 'right' }}>Pendapatan</th>
+                  <th style={{ textAlign: 'right' }}>Beban</th>
                   <th style={{ textAlign: 'right' }}>Laba Bersih</th>
                   <th style={{ textAlign: 'right' }}>Margin</th>
                 </tr>
@@ -548,21 +787,11 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                       <td style={{ textAlign: 'right', fontWeight: 600 }}>
                         {formatIDR(p.expense)}
                       </td>
-                      <td
-                        style={{
-                          textAlign: 'right',
-                          fontWeight: 700,
-                          color: net >= 0 ? '#111111' : '#8c2f2f',
-                        }}
-                      >
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: net >= 0 ? '#111111' : '#8c2f2f' }}>
                         {formatIDR(net)}
                       </td>
                       <td style={{ textAlign: 'right' }}>
-                        <span
-                          className={`badge ${
-                            margin >= 50 ? 'badge-ok' : margin >= 0 ? 'badge-gold' : 'badge-danger'
-                          }`}
-                        >
+                        <span className={`badge ${margin >= 50 ? 'badge-ok' : margin >= 0 ? 'badge-gold' : 'badge-danger'}`}>
                           {p.income > 0 ? `${margin}%` : '—'}
                         </span>
                       </td>
@@ -593,23 +822,13 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <strong style={{ fontSize: '0.86rem' }}>{p.label}</strong>
-                    <span
-                      className={`badge ${
-                        margin >= 50 ? 'badge-ok' : margin >= 0 ? 'badge-gold' : 'badge-danger'
-                      }`}
-                    >
+                    <span className={`badge ${margin >= 50 ? 'badge-ok' : margin >= 0 ? 'badge-gold' : 'badge-danger'}`}>
                       {p.income > 0 ? `Margin ${margin}%` : `${p.count} trx`}
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
                     <span style={{ color: '#2f6b47' }}>+ {formatIDR(p.income)}</span>
                     <span>− {formatIDR(p.expense)}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', borderTop: '1px solid var(--border-subtle)', paddingTop: 5 }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Laba Bersih</span>
-                    <strong style={{ color: net >= 0 ? '#111111' : '#8c2f2f' }}>
-                      {formatIDR(net)}
-                    </strong>
                   </div>
                 </div>
               );
@@ -618,118 +837,225 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         </div>
       )}
 
-      {/* 6. Daftar Piutang Klien (Accounts Receivable) */}
+      {/* 6. BUKU BESAR KLIEN (Piutang / Utang DP Klien) */}
       <div className="panel">
         <div className="panel-header">
-          <h2 className="panel-title">{labels.panelTitle} ({receivables.length})</h2>
+          <div>
+            <h2 className="panel-title">Buku Besar Klien ({clientLedger.rows.length})</h2>
+            <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+              Daftar kontrak, pembayaran DP/Pelunasan, dan sisa piutang usaha per klien
+            </p>
+          </div>
           <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#7a5c36' }}>
-            Total Sisa: {formatIDR(totalReceivables)}
+            Total Piutang: {formatIDR(clientLedger.totalReceivables)}
           </span>
         </div>
+
         <div className="desktop-only-table">
           <table className="data-table">
             <thead>
               <tr>
                 <th>No. Booking &amp; Klien</th>
                 <th>Paket &amp; Acara</th>
-                <th style={{ textAlign: 'right' }}>Total Booking</th>
-                <th style={{ textAlign: 'right' }}>Diterima</th>
+                <th style={{ textAlign: 'right' }}>Total Kontrak</th>
+                <th style={{ textAlign: 'right' }}>Terbayar</th>
                 <th style={{ textAlign: 'right' }}>Sisa Piutang</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              {receivables.length === 0 ? (
+              {clientLedger.rows.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={6}
-                    style={{
-                      textAlign: 'center',
-                      padding: '24px 16px',
-                      color: 'var(--text-muted)',
-                      fontSize: '0.85rem',
-                    }}
-                  >
-                    Tidak ada piutang. Semua booking sudah lunas.
+                  <td colSpan={6} style={{ textAlign: 'center', padding: '24px 16px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                    Belum ada data klien terdaftar.
                   </td>
                 </tr>
               ) : (
-                receivables.map(({ booking: b, remaining }) => (
-                  <tr key={b.id}>
+                clientLedger.rows.map((r) => (
+                  <tr key={r.booking.id}>
                     <td>
                       <div style={{ fontSize: '0.69rem', fontWeight: 700, color: '#7a5c36' }}>
-                        {formatBookingCode(b)}
+                        {r.bookingCode}
                       </div>
-                      <div style={{ fontWeight: 600 }}>{b.clientName}</div>
+                      <div style={{ fontWeight: 600 }}>{r.booking.clientName}</div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 500 }}>{b.service}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        Acara: {b.eventDate}
+                      <div style={{ fontWeight: 500 }}>{r.booking.service}</div>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                        Acara: {r.booking.eventDate}
                       </div>
                     </td>
-                    <td style={{ textAlign: 'right' }}>{formatIDR(b.totalPrice)}</td>
-                    <td style={{ textAlign: 'right', color: '#2f6b47' }}>
-                      {formatIDR(b.dpPaid)}
+                    <td style={{ textAlign: 'right' }}>{formatIDR(r.totalContract)}</td>
+                    <td style={{ textAlign: 'right', color: '#2f6b47', fontWeight: 600 }}>
+                      {formatIDR(r.paidAmount)}
                     </td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#7a5c36' }}>
-                      {formatIDR(remaining)}
+                    <td style={{ textAlign: 'right', fontWeight: 700, color: r.receivable > 0 ? '#7a5c36' : 'var(--text-muted)' }}>
+                      {r.receivable > 0 ? formatIDR(r.receivable) : '—'}
                     </td>
                     <td>
-                      <span className={`badge ${b.dpPaid > 0 ? 'badge-gold' : 'badge-warn'}`}>
-                        {b.dpPaid > 0 ? 'Menunggu Pelunasan' : 'Belum DP'}
+                      <span
+                        className={`badge ${
+                          r.statusLabel === 'Lunas'
+                            ? 'badge-ok'
+                            : r.statusLabel === 'Menunggu Pelunasan'
+                            ? 'badge-gold'
+                            : 'badge-warn'
+                        }`}
+                      >
+                        {r.statusLabel}
                       </span>
                     </td>
                   </tr>
                 ))
               )}
             </tbody>
+            <tfoot>
+              <tr className="ledger-total-row">
+                <td colSpan={2}>TOTAL BUKU BESAR KLIEN</td>
+                <td style={{ textAlign: 'right' }}>{formatIDR(clientLedger.totalContract)}</td>
+                <td style={{ textAlign: 'right', color: '#2f6b47' }}>{formatIDR(clientLedger.totalPaid)}</td>
+                <td style={{ textAlign: 'right', color: '#7a5c36' }}>{formatIDR(clientLedger.totalReceivables)}</td>
+                <td />
+              </tr>
+            </tfoot>
           </table>
         </div>
 
         <div className="mobile-inv-list">
-          {receivables.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '18px 14px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-              Tidak ada piutang. Semua booking sudah lunas.
-            </div>
-          ) : (
-            receivables.map(({ booking: b, remaining }) => (
-              <div key={b.id} className="inv-card">
-                <div className="inv-card-top">
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#7a5c36' }}>
-                      {formatBookingCode(b)}
-                    </div>
-                    <strong style={{ fontSize: '0.92rem' }}>{b.clientName}</strong>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                      {b.service} · {b.eventDate}
-                    </div>
+          {clientLedger.rows.map((r) => (
+            <div key={r.booking.id} className="inv-card">
+              <div className="inv-card-top">
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#7a5c36' }}>
+                    {r.bookingCode}
                   </div>
-                  <span className={`badge ${b.dpPaid > 0 ? 'badge-gold' : 'badge-warn'}`}>
-                    {b.dpPaid > 0 ? 'Sisa' : 'Belum DP'}
-                  </span>
+                  <strong style={{ fontSize: '0.92rem' }}>{r.booking.clientName}</strong>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                    {r.booking.service} · {r.booking.eventDate}
+                  </div>
                 </div>
-                <div className="inv-card-bottom">
-                  <div>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>
-                      Diterima / Total
-                    </span>
-                    <strong style={{ fontSize: '0.84rem' }}>
-                      {formatIDR(b.dpPaid)} / {formatIDR(b.totalPrice)}
-                    </strong>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>
-                      Sisa Piutang
-                    </span>
-                    <strong style={{ fontSize: '0.92rem', color: '#7a5c36' }}>
-                      {formatIDR(remaining)}
-                    </strong>
-                  </div>
+                <span
+                  className={`badge ${
+                    r.statusLabel === 'Lunas'
+                      ? 'badge-ok'
+                      : r.statusLabel === 'Menunggu Pelunasan'
+                      ? 'badge-gold'
+                      : 'badge-warn'
+                  }`}
+                >
+                  {r.statusLabel}
+                </span>
+              </div>
+              <div className="inv-card-bottom">
+                <div>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>
+                    Terbayar / Kontrak
+                  </span>
+                  <strong style={{ fontSize: '0.84rem' }}>
+                    {formatIDR(r.paidAmount)} / {formatIDR(r.totalContract)}
+                  </strong>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>
+                    Sisa Piutang
+                  </span>
+                  <strong style={{ fontSize: '0.92rem', color: r.receivable > 0 ? '#7a5c36' : 'var(--text-muted)' }}>
+                    {r.receivable > 0 ? formatIDR(r.receivable) : 'Lunas'}
+                  </strong>
                 </div>
               </div>
-            ))
-          )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 7. PILIHAN CETAK PDF (Di bawah) */}
+      <div className="panel">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Cetak Laporan Akuntansi (PDF)</h2>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+              Pilih jenis laporan &amp; model grafik yang ingin dicantumkan untuk periode <strong>{activePeriodLabel}</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-primary btn-sm"
+            disabled={exportingPdf || !canPrint}
+            onClick={handlePrintClick}
+          >
+            <Printer size={14} />
+            {exportingPdf ? 'Membuat PDF...' : 'Cetak PDF Pilihan'}
+          </button>
+        </div>
+
+        <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="print-options-grid">
+            <label className="print-option-card">
+              <input
+                type="checkbox"
+                checked={printFinancialReport}
+                onChange={(e) => setPrintFinancialReport(e.target.checked)}
+              />
+              <div>
+                <strong>Laporan Keuangan</strong>
+                <span>Rekapitulasi, Laba/Rugi &amp; ringkasan jurnal transaksi</span>
+              </div>
+            </label>
+
+            <label className="print-option-card">
+              <input
+                type="checkbox"
+                checked={printTrialBalance}
+                onChange={(e) => setPrintTrialBalance(e.target.checked)}
+              />
+              <div>
+                <strong>Neraca Saldo</strong>
+                <span>
+                  {trialBalance.rows.length} akun SAK EMKM ·{' '}
+                  {trialBalance.isBalanced ? 'Seimbang' : 'Selisih'} (
+                  {formatIDR(trialBalance.totalDebit)})
+                </span>
+              </div>
+            </label>
+
+            <label className="print-option-card">
+              <input
+                type="checkbox"
+                checked={printClientLedger}
+                onChange={(e) => setPrintClientLedger(e.target.checked)}
+              />
+              <div>
+                <strong>Buku Besar Klien</strong>
+                <span>Data kontrak, DP/terbayar &amp; sisa piutang usaha per klien</span>
+              </div>
+            </label>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, borderTop: '1px solid var(--border-subtle)', paddingTop: 14 }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+              Cantumkan Grafik di PDF:
+            </span>
+            <div className="portfolio-filters">
+              {(
+                [
+                  ['donut', 'Lingkaran'],
+                  ['bar', 'Batang'],
+                  ['line', 'Garis'],
+                  ['none', 'Tanpa Grafik'],
+                ] as const
+              ).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  className={`filter-btn ${printChartType === val ? 'active' : ''}`}
+                  onClick={() => setPrintChartType(val)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </>
