@@ -1979,6 +1979,7 @@ img {
 
 .print-menu-group {
   border: 1px solid var(--border-subtle);
+  border-top: 3px solid #111111;
   border-radius: var(--radius-sm);
   background: #fafafa;
   padding: 12px 14px;
@@ -1987,7 +1988,23 @@ img {
   gap: 8px;
 }
 
+.print-group-statement {
+  border-top-color: #111111;
+}
+
+.print-group-ledger {
+  border-top-color: #7a5c36;
+}
+
+.print-group-tax {
+  border-top-color: #2f6b47;
+}
+
 .print-menu-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -1995,6 +2012,14 @@ img {
   color: #111111;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border-subtle);
+}
+
+.print-menu-count {
+  font-size: 0.65rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--text-muted);
 }
 
 .print-check-item {

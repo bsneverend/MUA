@@ -1089,8 +1089,11 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
           {/* 3 Structured Report Menus */}
           <div className="print-menu-grid">
             {/* Menu 1: Laporan Statement */}
-            <div className="print-menu-group">
-              <div className="print-menu-heading">Laporan Statement</div>
+            <div className="print-menu-group print-group-statement">
+              <div className="print-menu-heading">
+                <span>01 · Laporan Statement</span>
+                <span className="print-menu-count">3 jenis</span>
+              </div>
               <label className="print-check-item">
                 <input
                   type="checkbox"
@@ -1127,8 +1130,11 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             </div>
 
             {/* Menu 2: Buku Besar */}
-            <div className="print-menu-group">
-              <div className="print-menu-heading">Buku Besar</div>
+            <div className="print-menu-group print-group-ledger">
+              <div className="print-menu-heading">
+                <span>02 · Buku Besar</span>
+                <span className="print-menu-count">3 jenis</span>
+              </div>
               <label className="print-check-item">
                 <input
                   type="checkbox"
@@ -1168,8 +1174,11 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             </div>
 
             {/* Menu 3: Pajak & Fiskal */}
-            <div className="print-menu-group">
-              <div className="print-menu-heading">Pajak &amp; Fiskal</div>
+            <div className="print-menu-group print-group-tax">
+              <div className="print-menu-heading">
+                <span>03 · Pajak &amp; Fiskal</span>
+                <span className="print-menu-count">2 jenis</span>
+              </div>
               <label className="print-check-item">
                 <input
                   type="checkbox"
