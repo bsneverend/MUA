@@ -264,48 +264,68 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             </p>
           </div>
 
-          <div className="packages-grid">
-            {content.packages.map((pkg) => (
-              <div
-                key={pkg.id}
-                className={`package-card ${pkg.featured ? 'featured' : ''}`}
-              >
-                {pkg.sampleImage && (
-                  <img
-                    src={pkg.sampleImage}
-                    alt={pkg.name}
-                    style={{
-                      width: '100%',
-                      height: 220,
-                      objectFit: 'cover',
-                      borderRadius: 'var(--radius-sm)',
-                      marginBottom: 18,
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  />
-                )}
-                <div className="package-tag">{pkg.tag}</div>
-                <h3 className="package-name">{pkg.name}</h3>
-                <div className="package-price">{formatIDR(pkg.price)}</div>
-                <div className="package-duration">{pkg.duration}</div>
-                <ul className="package-features">
-                  {pkg.features.map((feat) => (
-                    <li key={feat}>
-                      <Check size={15} />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  className={pkg.featured ? 'btn-gold' : 'btn-outline'}
-                  style={{ width: '100%' }}
-                  onClick={() => openBookingWithPackage(pkg.name)}
+          <div className="ratecard-list">
+            {content.packages.map((pkg, idx) => {
+              const num = String(idx + 1).padStart(2, '0');
+              const isRev = idx % 2 === 1;
+              return (
+                <article
+                  key={pkg.id}
+                  className={`ratecard-row ${isRev ? 'is-rev' : ''} ${pkg.featured ? 'is-featured' : ''}`}
                 >
-                  Pilih Paket Ini
-                </button>
-              </div>
-            ))}
+                  <div className="ratecard-media">
+                    {pkg.sampleImage ? (
+                      <img src={pkg.sampleImage} alt={pkg.name} />
+                    ) : (
+                      <div className="ratecard-media-empty">{num}</div>
+                    )}
+                    {pkg.featured && (
+                      <span className="ratecard-flag">Signature Selection</span>
+                    )}
+                  </div>
+
+                  <div className="ratecard-copy">
+                    <div className="ratecard-kicker">
+                      <span className="ratecard-num">{num}</span>
+                      <span className="ratecard-tag">{pkg.tag}</span>
+                    </div>
+
+                    <div className="ratecard-head">
+                      <div>
+                        <h3 className="ratecard-name">{pkg.name}</h3>
+                        <div className="ratecard-duration">{pkg.duration}</div>
+                      </div>
+                      <div className="ratecard-price-block">
+                        <span className="ratecard-price-label">Investment</span>
+                        <div className="ratecard-price">{formatIDR(pkg.price)}</div>
+                      </div>
+                    </div>
+
+                    <div className="ratecard-rule" />
+
+                    <ul className="ratecard-features">
+                      {pkg.features.filter(Boolean).map((feat) => (
+                        <li key={feat}>
+                          <span className="ratecard-dash">&mdash;</span>
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="ratecard-cta">
+                      <button
+                        type="button"
+                        className={pkg.featured ? 'btn-primary' : 'btn-outline'}
+                        style={{ borderRadius: 0, letterSpacing: '0.14em', textTransform: 'uppercase', fontSize: '0.74rem', padding: '12px 26px' }}
+                        onClick={() => openBookingWithPackage(pkg.name)}
+                      >
+                        Reservasi Paket Ini <ArrowRight size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>

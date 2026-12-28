@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
-import { Check, Plus, Printer, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Plus, Printer, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
 import { formatIDR, type PrintSettings, type SiteContent, type PortfolioLook } from '../data/studioData';
 import { PrintSettingsPanel } from './PrintSettingsPanel';
+import { buildPricelistPrintHtml, downloadPricelistPdf } from '../utils/pricelistPdf';
 
 interface CmsEditorProps {
   content: SiteContent;
@@ -137,6 +138,8 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
   }, [printSettings]);
   const [brandsText, setBrandsText] = useState(content.kitBrands.join(', '));
   const [savedNotice, setSavedNotice] = useState(false);
+  const [expandedPkgId, setExpandedPkgId] = useState<string | null>(null);
+  const [downloadingPricelistPdf, setDownloadingPricelistPdf] = useState(false);
 
   const handleSaveAll = () => {
     const updated: SiteContent = {
@@ -184,99 +187,38 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
   };
 
   const handlePrintPricelist = () => {
-    const cardsHtml = draft.packages
-      .map(
-        (pkg) => `
-        <div class="card ${pkg.featured ? 'featured' : ''}">
-          ${
-            pkg.sampleImage
-              ? `<img src="${pkg.sampleImage}" alt="${pkg.name}" style="width:100%;height:170px;object-fit:cover;border-radius:8px;margin-bottom:12px;border:1px solid #e2e2e2;" />`
-              : ''
-          }
-          <div class="tag">${pkg.tag}</div>
-          <h2>${pkg.name}</h2>
-          <div class="price">${formatIDR(pkg.price)}</div>
-          <div class="duration">${pkg.duration}</div>
-          <div class="divider"></div>
-          <ul>
-            ${pkg.features
-              .filter(Boolean)
-              .map((f) => `<li><span class="chk">✓</span><span>${f}</span></li>`)
-              .join('')}
-          </ul>
-        </div>`
-      )
-      .join('');
-
-    const html = `<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pricelist — ${draft.brandName}</title>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f7f7f7; color: #111111; padding: 36px 28px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .topbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 18px; }
-    .btn { padding: 9px 16px; border-radius: 6px; border: 1px solid #333333; background: #333333; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .btn-out { background: transparent; color: #111111; border-color: #c7c7c7; }
-    header { text-align: center; margin-bottom: 28px; }
-    .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: #333333; margin-bottom: 8px; }
-    h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 38px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.1; }
-    .sub { font-size: 11px; letter-spacing: 0.26em; text-transform: uppercase; color: #555555; margin-top: 6px; }
-    .line { width: 64px; height: 1px; background: #333333; margin: 16px auto; }
-    .intro { max-width: 520px; margin: 0 auto; font-size: 13px; color: #555555; line-height: 1.6; }
-    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 22px; }
-    .card { background: #fff; border: 1px solid #c7c7c7; border-radius: 10px; padding: 20px; break-inside: avoid; }
-    .card.featured { border: 1.5px solid #333333; background: #f5f5f5; }
-    .tag { font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #333333; margin-bottom: 6px; }
-    h2 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 600; margin-bottom: 4px; }
-    .price { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; font-weight: 700; color: #111111; }
-    .duration { font-size: 12px; color: #7a7a7a; margin-top: 2px; }
-    .divider { height: 1px; background: #e2e2e2; margin: 12px 0; }
-    ul { list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; color: #333333; }
-    li { display: flex; gap: 8px; line-height: 1.45; }
-    .chk { color: #333333; font-weight: 700; }
-    .note { background: #ebebeb; border-left: 3px solid #333333; padding: 12px 16px; font-size: 12px; color: #333333; border-radius: 4px; margin-bottom: 20px; }
-    footer { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 18px; padding-top: 14px; border-top: 1px solid #c7c7c7; font-size: 11.5px; color: #555555; }
-    @media (max-width: 640px) { .grid, footer { grid-template-columns: 1fr; } h1 { font-size: 28px; } body { padding: 20px 16px; } }
-    @media print { .topbar { display: none !important; } body { padding: 16px; } }
-  </style>
-</head>
-<body>
-  <div class="topbar">
-    <button class="btn btn-out" onclick="window.close()">Tutup</button>
-    <button class="btn" onclick="window.print()">Cetak / Simpan PDF</button>
-  </div>
-  <header>
-    <div class="eyebrow">Official Rate Card · Investment &amp; Services</div>
-    <h1>${draft.brandName}</h1>
-    <div class="sub">${draft.brandSub}</div>
-    <div class="line"></div>
-    <p class="intro">Sentuhan tata rias editorial yang menonjolkan karakter asli kulit Anda—dirancang dengan kurasi produk luxury kelas dunia untuk momen teristimewa.</p>
-  </header>
-  <div class="grid">${cardsHtml}</div>
-  <div class="note"><strong>Catatan Reservasi:</strong> Tanggal acara dikunci setelah pembayaran DP sebesar 50%. Jadwal &amp; kebutuhan home service luar kota dapat dikonsultasikan langsung melalui kontak di bawah.</div>
-  <footer>
-    <div><strong>Studio:</strong> ${draft.footerAddress}</div>
-    <div><strong>Jam:</strong> ${draft.footerHours}</div>
-    <div><strong>Instagram:</strong> ${draft.footerInstagram}</div>
-    <div><strong>Email:</strong> ${draft.footerEmail}</div>
-  </footer>
-</body>
-</html>`;
-
+    const html = buildPricelistPrintHtml(draft);
     const win = window.open('', '_blank');
     if (win) {
       win.document.open();
       win.document.write(html);
       win.document.close();
       win.focus();
-      setTimeout(() => win.print(), 450);
     } else {
       window.print();
     }
+  };
+
+  const handleDownloadPricelistPdf = async () => {
+    setDownloadingPricelistPdf(true);
+    try {
+      await downloadPricelistPdf(draft);
+    } catch {
+      alert('Gagal membuat PDF pricelist. Silakan coba lagi.');
+    } finally {
+      setDownloadingPricelistPdf(false);
+    }
+  };
+
+  const handleMovePackage = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= draft.packages.length) return;
+    setDraft((prev) => {
+      const next = [...prev.packages];
+      const [item] = next.splice(idx, 1);
+      next.splice(target, 0, item);
+      return { ...prev, packages: next };
+    });
   };
 
   return (
@@ -609,218 +551,318 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
         <>
           <div className="panel pricelist-editor-screen">
             <div className="panel-header">
-              <h2 className="panel-title">Paket Layanan & Harga ({draft.packages.length})</h2>
+              <div>
+                <h2 className="panel-title">Paket Layanan &amp; Harga ({draft.packages.length})</h2>
+                <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                  Format editorial modern · Klik <strong>Edit</strong> pada paket untuk mengubah detail atau foto
+                </p>
+              </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  className="btn-gold btn-sm"
+                  className="btn-outline btn-sm"
                   onClick={handlePrintPricelist}
                 >
-                  <Printer size={14} /> Cetak Pricelist PDF
+                  <Printer size={14} /> Preview &amp; Cetak
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary btn-sm"
+                  disabled={downloadingPricelistPdf}
+                  onClick={handleDownloadPricelistPdf}
+                >
+                  <Download size={14} /> {downloadingPricelistPdf ? 'Membuat PDF...' : 'Unduh PDF'}
                 </button>
                 <button
                   type="button"
                   className="btn-outline btn-sm"
-                  onClick={() =>
+                  onClick={() => {
+                    const id = `pkg-${Date.now()}`;
                     setDraft((prev) => ({
                       ...prev,
                       packages: [
                         ...prev.packages,
                         {
-                          id: `pkg-${Date.now()}`,
+                          id,
                           name: 'Paket Baru',
-                          tag: 'Terbaru',
+                          tag: 'Signature',
                           price: 1500000,
                           duration: '2 Jam',
                           features: ['Skin prep & konsultasi look'],
                         },
                       ],
-                    }))
-                  }
+                    }));
+                    setExpandedPkgId(id);
+                  }}
                 >
                   <Plus size={14} /> Tambah Paket
                 </button>
               </div>
             </div>
-            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {draft.packages.map((pkg, idx) => (
-              <div
-                key={pkg.id}
-                style={{
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: 16,
-                  background: 'var(--bg-ivory)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                  <strong style={{ fontSize: '0.9rem' }}>Paket #{idx + 1}: {pkg.name}</strong>
-                  <button
-                    type="button"
-                    className="badge badge-danger"
-                    onClick={() =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        packages: prev.packages.filter((_, i) => i !== idx),
-                      }))
-                    }
+
+            <div className="panel-body" style={{ padding: 0 }}>
+              {draft.packages.map((pkg, idx) => {
+                const isOpen = expandedPkgId === pkg.id;
+                const num = String(idx + 1).padStart(2, '0');
+                return (
+                  <div
+                    key={pkg.id}
+                    className={`pkg-editor-row ${pkg.featured ? 'is-featured' : ''}`}
                   >
-                    <Trash2 size={12} /> Hapus Paket
-                  </button>
-                </div>
-                <div className="form-grid">
-                  <div className="form-group">
-                    <label className="form-label">Nama Paket</label>
-                    <input
-                      className="form-input"
-                      value={pkg.name}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          packages: prev.packages.map((p, i) =>
-                            i === idx ? { ...p, name: e.target.value } : p
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Harga (IDR)</label>
-                    <input
-                      type="number"
-                      className="form-input"
-                      value={pkg.price}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          packages: prev.packages.map((p, i) =>
-                            i === idx ? { ...p, price: Number(e.target.value) } : p
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                </div>
-                <div className="form-grid">
-                  <div className="form-group">
-                    <label className="form-label">Label / Tag</label>
-                    <input
-                      className="form-input"
-                      value={pkg.tag}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          packages: prev.packages.map((p, i) =>
-                            i === idx ? { ...p, tag: e.target.value } : p
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Durasi</label>
-                    <input
-                      className="form-input"
-                      value={pkg.duration}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          packages: prev.packages.map((p, i) =>
-                            i === idx ? { ...p, duration: e.target.value } : p
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                </div>
+                    {/* Modern Compact Editorial Overview Row */}
+                    <div className="pkg-editor-head">
+                      <div className="pkg-editor-thumb">
+                        {pkg.sampleImage ? (
+                          <img src={pkg.sampleImage} alt={pkg.name} />
+                        ) : (
+                          <span>{num}</span>
+                        )}
+                      </div>
+                      <div className="pkg-editor-meta">
+                        <div className="pkg-editor-kicker">
+                          <span className="pkg-editor-num">{num}</span>
+                          <span className="pkg-editor-tag">{pkg.tag || 'Package'}</span>
+                          {pkg.featured && <span className="pkg-editor-flag">Signature</span>}
+                        </div>
+                        <div className="pkg-editor-name">{pkg.name}</div>
+                        <div className="pkg-editor-sub">
+                          {pkg.duration} · {pkg.features.filter(Boolean).length} poin layanan
+                        </div>
+                      </div>
+                      <div className="pkg-editor-right">
+                        <div className="pkg-editor-price">{formatIDR(pkg.price)}</div>
+                        <div className="pkg-editor-actions">
+                          <button
+                            type="button"
+                            className="action-trigger"
+                            style={{ width: 28, height: 28 }}
+                            disabled={idx === 0}
+                            title="Geser ke atas"
+                            onClick={() => handleMovePackage(idx, -1)}
+                          >
+                            <ArrowUp size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="action-trigger"
+                            style={{ width: 28, height: 28 }}
+                            disabled={idx === draft.packages.length - 1}
+                            title="Geser ke bawah"
+                            onClick={() => handleMovePackage(idx, 1)}
+                          >
+                            <ArrowDown size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className={isOpen ? 'btn-primary btn-sm' : 'btn-outline btn-sm'}
+                            style={{ padding: '5px 11px', fontSize: '0.72rem' }}
+                            onClick={() => setExpandedPkgId(isOpen ? null : pkg.id)}
+                          >
+                            {isOpen ? (
+                              <>
+                                Tutup <ChevronUp size={13} />
+                              </>
+                            ) : (
+                              <>
+                                Edit <ChevronDown size={13} />
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="action-trigger"
+                            style={{ width: 28, height: 28, color: 'var(--status-danger)' }}
+                            title="Hapus paket"
+                            onClick={() => {
+                              if (window.confirm(`Hapus paket "${pkg.name}"?`)) {
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  packages: prev.packages.filter((_, i) => i !== idx),
+                                }));
+                              }
+                            }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
 
-                <ImageUploadField
-                  label="Foto Contoh Portofolio Paket (Tampil di Web & PDF)"
-                  value={pkg.sampleImage || '/images/look-kebaya.jpg'}
-                  onChange={(url) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      packages: prev.packages.map((p, i) =>
-                        i === idx ? { ...p, sampleImage: url } : p
-                      ),
-                    }))
-                  }
-                />
+                    {/* Expanded Clean Editor Form */}
+                    {isOpen && (
+                      <div className="pkg-editor-body">
+                        <label className="pkg-featured-toggle">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(pkg.featured)}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                packages: prev.packages.map((p, i) =>
+                                  i === idx ? { ...p, featured: e.target.checked } : p
+                                ),
+                              }))
+                            }
+                          />
+                          <span>Tandai sebagai <strong>Signature Selection</strong> (paket unggulan di web &amp; PDF)</span>
+                        </label>
 
-                {/* Isi Layanan (Features) */}
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label className="form-label" style={{ marginBottom: 0 }}>
-                      Isi Layanan ({pkg.features.length})
-                    </label>
-                    <button
-                      type="button"
-                      className="btn-outline btn-sm"
-                      style={{ padding: '4px 10px', fontSize: '0.7rem' }}
-                      onClick={() =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          packages: prev.packages.map((p, i) =>
-                            i === idx
-                              ? { ...p, features: [...p.features, ''] }
-                              : p
-                          ),
-                        }))
-                      }
-                    >
-                      <Plus size={12} /> Tambah Poin
-                    </button>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {pkg.features.map((feat, fIdx) => (
-                      <div key={fIdx} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                        <input
-                          className="form-input"
-                          placeholder="Tulis rincian layanan..."
-                          value={feat}
-                          onChange={(e) =>
+                        <div className="form-grid">
+                          <div className="form-group">
+                            <label className="form-label">Nama Paket</label>
+                            <input
+                              className="form-input"
+                              value={pkg.name}
+                              onChange={(e) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  packages: prev.packages.map((p, i) =>
+                                    i === idx ? { ...p, name: e.target.value } : p
+                                  ),
+                                }))
+                              }
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Harga (IDR)</label>
+                            <input
+                              type="number"
+                              className="form-input"
+                              value={pkg.price}
+                              onChange={(e) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  packages: prev.packages.map((p, i) =>
+                                    i === idx ? { ...p, price: Number(e.target.value) } : p
+                                  ),
+                                }))
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="form-grid">
+                          <div className="form-group">
+                            <label className="form-label">Label / Tag</label>
+                            <input
+                              className="form-input"
+                              value={pkg.tag}
+                              onChange={(e) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  packages: prev.packages.map((p, i) =>
+                                    i === idx ? { ...p, tag: e.target.value } : p
+                                  ),
+                                }))
+                              }
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Durasi</label>
+                            <input
+                              className="form-input"
+                              value={pkg.duration}
+                              onChange={(e) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  packages: prev.packages.map((p, i) =>
+                                    i === idx ? { ...p, duration: e.target.value } : p
+                                  ),
+                                }))
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <ImageUploadField
+                          label="Foto Editorial Paket (Tampil di Web &amp; PDF Rate Card)"
+                          value={pkg.sampleImage || '/images/look-kebaya.jpg'}
+                          onChange={(url) =>
                             setDraft((prev) => ({
                               ...prev,
                               packages: prev.packages.map((p, i) =>
-                                i === idx
-                                  ? {
-                                      ...p,
-                                      features: p.features.map((f, fi) =>
-                                        fi === fIdx ? e.target.value : f
-                                      ),
-                                    }
-                                  : p
+                                i === idx ? { ...p, sampleImage: url } : p
                               ),
                             }))
                           }
                         />
-                        <button
-                          type="button"
-                          className="action-trigger"
-                          style={{ color: 'var(--status-danger)', flexShrink: 0 }}
-                          aria-label="Hapus poin layanan"
-                          onClick={() =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              packages: prev.packages.map((p, i) =>
-                                i === idx
-                                  ? {
-                                      ...p,
-                                      features: p.features.filter((_, fi) => fi !== fIdx),
-                                    }
-                                  : p
-                              ),
-                            }))
-                          }
-                        >
-                          <Trash2 size={14} />
-                        </button>
+
+                        <div className="form-group" style={{ marginBottom: 0 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                            <label className="form-label" style={{ marginBottom: 0 }}>
+                              Isi Layanan ({pkg.features.length})
+                            </label>
+                            <button
+                              type="button"
+                              className="btn-outline btn-sm"
+                              style={{ padding: '4px 10px', fontSize: '0.7rem' }}
+                              onClick={() =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  packages: prev.packages.map((p, i) =>
+                                    i === idx
+                                      ? { ...p, features: [...p.features, ''] }
+                                      : p
+                                  ),
+                                }))
+                              }
+                            >
+                              <Plus size={12} /> Tambah Poin
+                            </button>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            {pkg.features.map((feat, fIdx) => (
+                              <div key={fIdx} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                                <input
+                                  className="form-input"
+                                  placeholder="Tulis rincian layanan..."
+                                  value={feat}
+                                  onChange={(e) =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      packages: prev.packages.map((p, i) =>
+                                        i === idx
+                                          ? {
+                                              ...p,
+                                              features: p.features.map((f, fi) =>
+                                                fi === fIdx ? e.target.value : f
+                                              ),
+                                            }
+                                          : p
+                                      ),
+                                    }))
+                                  }
+                                />
+                                <button
+                                  type="button"
+                                  className="action-trigger"
+                                  style={{ color: 'var(--status-danger)', flexShrink: 0 }}
+                                  aria-label="Hapus poin layanan"
+                                  onClick={() =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      packages: prev.packages.map((p, i) =>
+                                        i === idx
+                                          ? {
+                                              ...p,
+                                              features: p.features.filter((_, fi) => fi !== fIdx),
+                                            }
+                                          : p
+                                      ),
+                                    }))
+                                  }
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       </div>
-                    ))}
+                    )}
                   </div>
-                </div>
-              </div>
-            ))}
+                );
+              })}
             </div>
           </div>
 

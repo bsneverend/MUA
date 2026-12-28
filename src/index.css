@@ -1914,6 +1914,366 @@ img {
   }
 }
 
+/* Modern Editorial Package Editor Rows (Admin) */
+.pkg-editor-row {
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  transition: background 0.15s ease;
+}
+
+.pkg-editor-row:last-child {
+  border-bottom: none;
+}
+
+.pkg-editor-row.is-featured {
+  box-shadow: inset 3px 0 0 #111111;
+}
+
+.pkg-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+}
+
+.pkg-editor-thumb {
+  width: 56px;
+  height: 72px;
+  flex-shrink: 0;
+  background: #efefef;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-size: 1.4rem;
+  color: #9a9a9a;
+}
+
+.pkg-editor-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pkg-editor-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.pkg-editor-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 2px;
+}
+
+.pkg-editor-num {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  color: #888888;
+  line-height: 1;
+}
+
+.pkg-editor-tag {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.pkg-editor-flag {
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: #111111;
+  color: #ffffff;
+  padding: 2px 7px;
+}
+
+.pkg-editor-name {
+  font-family: var(--font-serif);
+  font-size: 1.38rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.pkg-editor-sub {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.pkg-editor-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pkg-editor-price {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #111111;
+  white-space: nowrap;
+}
+
+.pkg-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pkg-editor-body {
+  padding: 18px 20px 22px;
+  background: #fafafa;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pkg-featured-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+/* Modern Editorial Rate Card Rows (Public Website) */
+.ratecard-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1.5px solid #111111;
+}
+
+.ratecard-row {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 48px;
+  padding: 44px 0;
+  border-bottom: 1px solid #d4d4d4;
+  align-items: center;
+}
+
+.ratecard-row.is-rev {
+  grid-template-columns: minmax(0, 1fr) 310px;
+}
+
+.ratecard-row.is-rev .ratecard-media {
+  order: 2;
+}
+
+.ratecard-row.is-rev .ratecard-copy {
+  order: 1;
+}
+
+.ratecard-row.is-featured {
+  position: relative;
+  padding-left: 24px;
+  border-left: 3px solid #111111;
+}
+
+.ratecard-media {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  width: 100%;
+  background: #ebebeb;
+  overflow: hidden;
+}
+
+.ratecard-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.6s ease;
+}
+
+.ratecard-row:hover .ratecard-media img {
+  transform: scale(1.03);
+}
+
+.ratecard-media-empty {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-size: 4rem;
+  color: #b0b0b0;
+}
+
+.ratecard-flag {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  background: #111111;
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  padding: 8px 14px;
+}
+
+.ratecard-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ratecard-kicker {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.ratecard-num {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 400;
+  color: #8c8c8c;
+  line-height: 1;
+}
+
+.ratecard-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #444444;
+}
+
+.ratecard-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.ratecard-name {
+  font-family: var(--font-serif);
+  font-size: 2.35rem;
+  font-weight: 500;
+  line-height: 1.05;
+  color: #111111;
+}
+
+.ratecard-duration {
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #777777;
+  margin-top: 6px;
+}
+
+.ratecard-price-block {
+  text-align: right;
+}
+
+.ratecard-price-label {
+  display: block;
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #888888;
+  margin-bottom: 2px;
+}
+
+.ratecard-price {
+  font-size: 1.38rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #111111;
+  white-space: nowrap;
+}
+
+.ratecard-rule {
+  width: 52px;
+  height: 1px;
+  background: #111111;
+  margin: 20px 0 18px;
+}
+
+.ratecard-features {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 0.88rem;
+  color: #333333;
+  margin-bottom: 26px;
+}
+
+.ratecard-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.5;
+}
+
+.ratecard-dash {
+  color: #888888;
+  flex-shrink: 0;
+}
+
+.ratecard-cta {
+  display: flex;
+}
+
+@media (max-width: 860px) {
+  .ratecard-row,
+  .ratecard-row.is-rev {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    padding: 32px 0;
+  }
+  .ratecard-row.is-rev .ratecard-media,
+  .ratecard-row.is-rev .ratecard-copy {
+    order: initial;
+  }
+  .ratecard-row.is-featured {
+    padding-left: 16px;
+  }
+  .ratecard-media {
+    aspect-ratio: 4 / 3;
+  }
+  .ratecard-name {
+    font-size: 1.9rem;
+  }
+  .ratecard-price-block {
+    text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  .pkg-editor-head {
+    flex-wrap: wrap;
+    padding: 14px;
+    gap: 12px;
+  }
+  .pkg-editor-right {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border-subtle);
+  }
+}
+
 /* Luxury Client-Ready Pricelist Brochure (Hidden on screen, shown on Print/PDF) */
 .pricelist-print-only {
   display: none;
