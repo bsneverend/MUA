@@ -2781,20 +2781,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   }))
                 );
               } else {
-                const mapped = mapEntryToAccounts({
-                  id: exp.id,
-                  sourceId: exp.id,
-                  date: exp.date,
-                  type: exp.type || 'expense',
-                  category: exp.category,
-                  description: exp.description,
-                  amount: exp.amount,
-                  expenseRef: exp,
-                });
-                setJournalDraftLines([
-                  { accountCode: mapped.debitCode, debit: exp.amount, credit: 0 },
-                  { accountCode: mapped.creditCode, debit: 0, credit: exp.amount },
-                ]);
+                const resolvedTx = buildGeneralJournal(ledgerEntries).find(
+                  (tx) => tx.sourceId === exp.id
+                );
+                if (resolvedTx && resolvedTx.lines.length >= 2) {
+                  setJournalDraftLines(
+                    resolvedTx.lines.map((l) => ({
+                      accountCode: l.accountCode,
+                      debit: l.debit,
+                      credit: l.credit,
+                    }))
+                  );
+                } else {
+                  const mapped = mapEntryToAccounts({
+                    id: exp.id,
+                    sourceId: exp.id,
+                    date: exp.date,
+                    type: exp.type || 'expense',
+                    category: exp.category,
+                    description: exp.description,
+                    amount: exp.amount,
+                    expenseRef: exp,
+                  });
+                  setJournalDraftLines([
+                    { accountCode: mapped.debitCode, debit: exp.amount, credit: 0 },
+                    { accountCode: mapped.creditCode, debit: 0, credit: exp.amount },
+                  ]);
+                }
               }
               setExpModalOpen(true);
             }}
@@ -3545,6 +3558,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   const firstCreditCode = creditLines[0].accountCode;
                   const inferred = inferJournalClassification(orderedLines);
 
+                  // Jika jurnal mengakui pelunasan dengan reklasifikasi DP (D 1-101/1-102 + D 2-101 / K 4-1xx),
+                  // nominal arus kas transaksi adalah bagian kas/bank agar tidak double-count dengan entri DP sebelumnya.
+                  const hasDpReclassDebit = debitLines.some((l) => l.accountCode === '2-101');
+                  const cashBankDebit = debitLines
+                    .filter((l) => l.accountCode === '1-101' || l.accountCode === '1-102')
+                    .reduce((s, l) => s + l.debit, 0);
+                  const storedAmount =
+                    inferred.type === 'income' && hasDpReclassDebit && cashBankDebit > 0
+                      ? cashBankDebit
+                      : totalD;
+
                   const commonJournalFields = {
                     debitAccountCode: firstDebitCode,
                     creditAccountCode: firstCreditCode,
@@ -3563,7 +3587,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type: inferred.type,
                       category: inferred.category,
                       description: newExp.description,
-                      amount: totalD,
+                      amount: storedAmount,
                       receiptImage: newExp.receiptImage || '',
                       ...commonJournalFields,
                       taxInvoiceNumber: inferred.hasPpnAccount
@@ -3581,7 +3605,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   ) {
                     const target = bookings.find((b) => b.id === syncBookingId);
                     if (target) {
-                      const nextDp = target.dpPaid + totalD;
+                      const nextDp = target.dpPaid + storedAmount;
                       const nextStatus: BookingItem['status'] =
                         nextDp >= target.totalPrice ? 'Selesai' : 'On Process';
                       onUpdateBooking(syncBookingId, {
@@ -3596,7 +3620,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       description:
                         newExp.description ||
                         `Transfer klien ${target?.clientName || ''}`,
-                      amount: totalD,
+                      amount: storedAmount,
                       receiptImage: newExp.receiptImage || undefined,
                       bookingId: syncBookingId,
                       ...commonJournalFields,
@@ -3687,7 +3711,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type: inferred.type,
                       category: inferred.category,
                       description: newExp.description,
-                      amount: totalD,
+                      amount: storedAmount,
                       receiptImage: newExp.receiptImage || undefined,
                       ...commonJournalFields,
                     });

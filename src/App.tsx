@@ -29,6 +29,7 @@ import {
   type RestockEntry,
   type SiteContent,
 } from './data/studioData';
+import { detectBookingRevenueAccount } from './utils/accounting';
 
 const STORAGE_KEYS = {
   bookings: 'makeupartist_byagnayu_bookings_v1',
@@ -402,6 +403,44 @@ export function App() {
     updateDoc(doc(db, 'bookings', id), bookingPatch).catch(() => {});
 
     const expId = `PAY-${Date.now().toString().slice(-6)}`;
+    const settlementAmount = target.totalPrice - halfAmount;
+    const revCode = detectBookingRevenueAccount(target.service);
+
+    let journalLines: ExpenseItem['journalLines'];
+    let creditCode: string;
+
+    if (stage === 'dp') {
+      if (target.settlementPosted) {
+        // Jika pelunasan sudah diposting lebih dulu, akui DP langsung sebagai pendapatan jasa
+        creditCode = revCode;
+        journalLines = [
+          { accountCode: '1-102', debit: halfAmount, credit: 0 },
+          { accountCode: revCode, debit: 0, credit: halfAmount },
+        ];
+      } else {
+        creditCode = '2-101';
+        journalLines = [
+          { accountCode: '1-102', debit: halfAmount, credit: 0 },
+          { accountCode: '2-101', debit: 0, credit: halfAmount },
+        ];
+      }
+    } else if (target.dpPosted) {
+      // Pelunasan 50% dengan DP 50% yang sebelumnya dicatat di 2-101:
+      // Debit Bank Mandiri (50%) + Debit 2-101 DP Klien (50%) / Kredit 4-1xx Pendapatan Jasa (100%)
+      creditCode = revCode;
+      journalLines = [
+        { accountCode: '1-102', debit: settlementAmount, credit: 0 },
+        { accountCode: '2-101', debit: halfAmount, credit: 0 },
+        { accountCode: revCode, debit: 0, credit: target.totalPrice },
+      ];
+    } else {
+      creditCode = revCode;
+      journalLines = [
+        { accountCode: '1-102', debit: settlementAmount, credit: 0 },
+        { accountCode: revCode, debit: 0, credit: settlementAmount },
+      ];
+    }
+
     const journalEntry: ExpenseItem = {
       id: expId,
       date: paymentDate,
@@ -411,8 +450,11 @@ export function App() {
         stage === 'dp'
           ? `DP 50% — ${target.clientName} (${target.service})`
           : `Pelunasan 50% — ${target.clientName} (${target.service})`,
-      amount: stage === 'dp' ? halfAmount : target.totalPrice - halfAmount,
+      amount: stage === 'dp' ? halfAmount : settlementAmount,
       bookingId: id,
+      debitAccountCode: '1-102',
+      creditAccountCode: creditCode,
+      journalLines,
     };
     setExpenses((prev) => [journalEntry, ...prev]);
     setDoc(doc(db, 'expenses', expId), journalEntry).catch(() => {});

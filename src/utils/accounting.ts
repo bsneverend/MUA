@@ -144,6 +144,22 @@ export interface ClientLedgerRow {
 }
 
 /**
+ * Menentukan akun Pendapatan Jasa (4-1xx) yang tepat berdasarkan nama paket / deskripsi layanan.
+ */
+export function detectBookingRevenueAccount(text: string): string {
+  const t = (text || '').toLowerCase();
+  if (/(home service|transport klien|ongkos jalan)/i.test(t)) return '4-103';
+  if (
+    /(graduation|wisuda|party|pesta|editorial|engagement|lamaran|event|photoshoot|prewed|bridesmaid|regular)/i.test(
+      t
+    )
+  ) {
+    return '4-102';
+  }
+  return '4-101';
+}
+
+/**
  * Memetakan transaksi kas masuk/keluar ke akun Debit & Kredit standar SAK EMKM.
  */
 export function mapEntryToAccounts(entry: SimpleLedgerSource): {
@@ -177,7 +193,9 @@ export function mapEntryToAccounts(entry: SimpleLedgerSource): {
     }
     return {
       debitCode: bankCode,
-      creditCode: isBookingIncome ? '4-101' : '4-104',
+      creditCode: isBookingIncome
+        ? detectBookingRevenueAccount(entry.description)
+        : '4-104',
     };
   }
 
@@ -199,6 +217,38 @@ export function mapEntryToAccounts(entry: SimpleLedgerSource): {
 export function buildGeneralJournal(
   entries: SimpleLedgerSource[]
 ): GeneralJournalTransaction[] {
+  // Indeks entri DP 50% (yang masuk ke 2-101) agar entri Pelunasan 50% lama
+  // otomatis mereklasifikasi 2-101 Pendapatan Diterima Dimuka -> 4-1xx Pendapatan Jasa (SAK EMKM).
+  const dpByBookingId = new Map<string, number>();
+  const dpBySuffix = new Map<string, number>();
+
+  const extractBookingSuffix = (desc: string): string => {
+    const parts = (desc || '').split(/[—-]/);
+    return parts.length > 1 ? parts.slice(1).join('-').trim().toLowerCase() : '';
+  };
+
+  for (const e of entries) {
+    const dl = (e.description || '').toLowerCase();
+    const isDpStage = dl.includes('dp 50%') && !dl.includes('pelunasan');
+    if (!isDpStage || e.type !== 'income') continue;
+    const storedLines = e.expenseRef?.journalLines;
+    const dpCreditedTo2101 =
+      !storedLines ||
+      storedLines.some((l) => l.accountCode === '2-101' && Number(l.credit) > 0);
+    if (!dpCreditedTo2101) continue;
+
+    if (e.expenseRef?.bookingId) {
+      dpByBookingId.set(
+        e.expenseRef.bookingId,
+        (dpByBookingId.get(e.expenseRef.bookingId) || 0) + e.amount
+      );
+    }
+    const suffix = extractBookingSuffix(e.description);
+    if (suffix) {
+      dpBySuffix.set(suffix, (dpBySuffix.get(suffix) || 0) + e.amount);
+    }
+  }
+
   return [...entries]
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
     .map((entry) => {
@@ -240,23 +290,64 @@ export function buildGeneralJournal(
           ];
         }
       } else {
-        const { debitCode, creditCode } = mapEntryToAccounts(entry);
-        const debitAcc = getAccount(debitCode);
-        const creditAcc = getAccount(creditCode);
-        lines = [
-          {
-            accountCode: debitAcc.code,
-            accountName: debitAcc.name,
-            debit: entry.amount,
-            credit: 0,
-          },
-          {
-            accountCode: creditAcc.code,
-            accountName: creditAcc.name,
-            debit: 0,
-            credit: entry.amount,
-          },
-        ];
+        const dl = (entry.description || '').toLowerCase();
+        const isSettlementStage =
+          entry.type === 'income' &&
+          dl.includes('pelunasan') &&
+          !entry.expenseRef?.debitAccountCode &&
+          !entry.expenseRef?.creditAccountCode;
+
+        const matchedDpAmount = isSettlementStage
+          ? (entry.expenseRef?.bookingId
+              ? dpByBookingId.get(entry.expenseRef.bookingId)
+              : undefined) ??
+            dpBySuffix.get(extractBookingSuffix(entry.description)) ??
+            0
+          : 0;
+
+        if (isSettlementStage && matchedDpAmount > 0) {
+          const bankAcc = getAccount('1-102');
+          const dpLiabAcc = getAccount('2-101');
+          const revAcc = getAccount(detectBookingRevenueAccount(entry.description));
+          lines = [
+            {
+              accountCode: bankAcc.code,
+              accountName: bankAcc.name,
+              debit: entry.amount,
+              credit: 0,
+            },
+            {
+              accountCode: dpLiabAcc.code,
+              accountName: dpLiabAcc.name,
+              debit: matchedDpAmount,
+              credit: 0,
+            },
+            {
+              accountCode: revAcc.code,
+              accountName: revAcc.name,
+              debit: 0,
+              credit: entry.amount + matchedDpAmount,
+            },
+          ];
+        } else {
+          const { debitCode, creditCode } = mapEntryToAccounts(entry);
+          const debitAcc = getAccount(debitCode);
+          const creditAcc = getAccount(creditCode);
+          lines = [
+            {
+              accountCode: debitAcc.code,
+              accountName: debitAcc.name,
+              debit: entry.amount,
+              credit: 0,
+            },
+            {
+              accountCode: creditAcc.code,
+              accountName: creditAcc.name,
+              debit: 0,
+              credit: entry.amount,
+            },
+          ];
+        }
       }
 
       const txDebitTotal = lines.reduce((s, l) => s + l.debit, 0);
