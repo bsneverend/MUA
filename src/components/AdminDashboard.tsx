@@ -2757,6 +2757,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             periodSummaries={periodSummaries}
             receivables={receivables}
             totalReceivables={totalReceivables}
+            totalKitValue={totalKitValue}
             formatBookingCode={formatBookingCode}
             openMenuId={openMenuId}
             onToggleMenu={setOpenMenuId}

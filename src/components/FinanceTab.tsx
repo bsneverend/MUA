@@ -14,8 +14,10 @@ import {
   PPN_KELUARAN_CODE,
   PPN_MASUKAN_CODE,
   buildClientLedger,
+  buildFinancialStatements,
   buildGeneralJournal,
   buildGeneralLedger,
+  buildTaxFiscalReport,
   buildTrialBalance,
 } from '../utils/accounting';
 import {
@@ -54,6 +56,17 @@ interface ReceivableRow {
   remaining: number;
 }
 
+type AccountingViewMode =
+  | 'jurnal-umum'
+  | 'neraca-keuangan'
+  | 'laba-rugi'
+  | 'arus-kas'
+  | 'buku-besar-umum'
+  | 'buku-besar-klien'
+  | 'neraca-saldo'
+  | 'pajak-fiskal'
+  | 'faktur-pajak';
+
 interface FinanceTabProps {
   labels: AdminSectionLabel;
   bookings: BookingItem[];
@@ -84,6 +97,7 @@ interface FinanceTabProps {
   periodSummaries: PeriodSummaryRow[];
   receivables: ReceivableRow[];
   totalReceivables: number;
+  totalKitValue?: number;
   formatBookingCode: (b: BookingItem) => string;
   openMenuId: string | null;
   onToggleMenu: (id: string | null) => void;
@@ -122,6 +136,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   periodSummaries,
   receivables,
   totalReceivables,
+  totalKitValue = 0,
   formatBookingCode,
   openMenuId,
   onToggleMenu,
@@ -133,9 +148,8 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   onExportCustomPdf,
 }) => {
   const [chartType, setChartType] = useState<FinanceChartType>('donut');
-  const [accountingTab, setAccountingTab] = useState<
-    'jurnal-umum' | 'buku-besar-umum' | 'buku-besar-klien'
-  >('jurnal-umum');
+  const [accountingTab, setAccountingTab] =
+    useState<AccountingViewMode>('jurnal-umum');
   const [selectedAccountCode, setSelectedAccountCode] = useState<string>('all');
 
   // Bottom Print Selector State (3 Menu Groups + Custom Print Range + Chart)
@@ -172,6 +186,22 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
     [bookings, formatBookingCode]
   );
 
+  const statements = useMemo(
+    () =>
+      buildFinancialStatements(
+        generalJournal,
+        generalLedger,
+        clientLedger.totalReceivables,
+        totalKitValue
+      ),
+    [generalJournal, generalLedger, clientLedger.totalReceivables, totalKitValue]
+  );
+
+  const taxReport = useMemo(
+    () => buildTaxFiscalReport(filteredLedger, bookings, formatBookingCode),
+    [filteredLedger, bookings, formatBookingCode]
+  );
+
   const visibleLedgerAccounts = useMemo(() => {
     if (selectedAccountCode === 'all') return generalLedger;
     return generalLedger.filter((g) => g.account.code === selectedAccountCode);
@@ -204,19 +234,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
     [generalJournal]
   );
 
-  const ppnFakturCount = useMemo(
-    () =>
-      generalJournal.reduce((count, tx) => {
-        const hasOut = tx.lines.some(
-          (l) => l.accountCode === PPN_KELUARAN_CODE && (l.credit > 0 || l.debit > 0)
-        );
-        const hasIn = tx.lines.some(
-          (l) => l.accountCode === PPN_MASUKAN_CODE && (l.debit > 0 || l.credit > 0)
-        );
-        return count + (hasOut ? 1 : 0) + (hasIn ? 1 : 0);
-      }, 0),
-    [generalJournal]
-  );
+  const ppnFakturCount = taxReport.taxInvoices.length;
 
   const canPrint =
     printNeraca ||
@@ -374,37 +392,47 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         />
       </div>
 
-      {/* 4. PANEL AKUNTANSI TERINTEGRASI (Jurnal Umum | Buku Besar Umum | Buku Besar Klien) */}
+      {/* 4. PANEL AKUNTANSI TERINTEGRASI (Menu Pilihan Lengkap seperti PDF) */}
       <div className="panel">
-        <div className="panel-header">
-          <div className="portfolio-filters" role="tablist" aria-label="Pilih buku akuntansi">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={accountingTab === 'jurnal-umum'}
-              className={`filter-btn ${accountingTab === 'jurnal-umum' ? 'active' : ''}`}
-              onClick={() => setAccountingTab('jurnal-umum')}
+        <div className="panel-header accounting-panel-header">
+          <div className="accounting-select-wrap">
+            <label htmlFor="accounting-view-select" className="accounting-select-label">
+              Tampilkan Laporan / Buku:
+            </label>
+            <select
+              id="accounting-view-select"
+              className="form-select accounting-view-select"
+              value={accountingTab}
+              onChange={(e) => setAccountingTab(e.target.value as AccountingViewMode)}
             >
-              Jurnal Umum ({generalJournal.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={accountingTab === 'buku-besar-umum'}
-              className={`filter-btn ${accountingTab === 'buku-besar-umum' ? 'active' : ''}`}
-              onClick={() => setAccountingTab('buku-besar-umum')}
-            >
-              Buku Besar Umum ({generalLedger.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={accountingTab === 'buku-besar-klien'}
-              className={`filter-btn ${accountingTab === 'buku-besar-klien' ? 'active' : ''}`}
-              onClick={() => setAccountingTab('buku-besar-klien')}
-            >
-              Buku Besar Klien ({clientLedger.rows.length})
-            </button>
+              <optgroup label="Buku Harian & Entri">
+                <option value="jurnal-umum">
+                  Jurnal Umum ({generalJournal.length} transaksi)
+                </option>
+              </optgroup>
+              <optgroup label="01 · Laporan Statement">
+                <option value="neraca-keuangan">Neraca Keuangan (Posisi Keuangan)</option>
+                <option value="laba-rugi">Laba dan Rugi</option>
+                <option value="arus-kas">Laporan Alur Kas</option>
+              </optgroup>
+              <optgroup label="02 · Buku Besar">
+                <option value="buku-besar-umum">
+                  Buku Besar Umum ({generalLedger.length} akun)
+                </option>
+                <option value="buku-besar-klien">
+                  Buku Besar Klien ({clientLedger.rows.length} klien)
+                </option>
+                <option value="neraca-saldo">
+                  Neraca Saldo ({trialBalance.rows.length} akun)
+                </option>
+              </optgroup>
+              <optgroup label="03 · Pajak & Fiskal">
+                <option value="pajak-fiskal">Laporan Pajak &amp; Fiskal (PP 55/2022)</option>
+                <option value="faktur-pajak">
+                  Data Faktur Pajak · Coretax ({taxReport.taxInvoices.length})
+                </option>
+              </optgroup>
+            </select>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -421,7 +449,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             {accountingTab === 'buku-besar-umum' && (
               <select
                 className="form-select"
-                style={{ width: 'auto', minWidth: 210, padding: '6px 10px', fontSize: '0.8rem' }}
+                style={{ width: 'auto', minWidth: 200, padding: '7px 10px', fontSize: '0.8rem' }}
                 value={selectedAccountCode}
                 onChange={(e) => setSelectedAccountCode(e.target.value)}
               >
@@ -436,6 +464,43 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             {accountingTab === 'buku-besar-klien' && (
               <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#7a5c36', whiteSpace: 'nowrap' }}>
                 Total Piutang: {formatIDR(clientLedger.totalReceivables)}
+              </span>
+            )}
+            {accountingTab === 'neraca-keuangan' && (
+              <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#111111', whiteSpace: 'nowrap' }}>
+                Total Aset: {formatIDR(statements.balanceSheet.totalAssets)}
+              </span>
+            )}
+            {accountingTab === 'laba-rugi' && (
+              <span
+                style={{
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  color: statements.incomeStatement.netProfit >= 0 ? '#2f6b47' : '#8c2f2f',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Laba Bersih: {formatIDR(statements.incomeStatement.netProfit)}
+              </span>
+            )}
+            {accountingTab === 'arus-kas' && (
+              <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#2f6b47', whiteSpace: 'nowrap' }}>
+                Kas &amp; Bank: {formatIDR(statements.cashFlow.totalCashAndBank)}
+              </span>
+            )}
+            {accountingTab === 'neraca-saldo' && (
+              <span className={`badge ${trialBalance.isBalanced ? 'badge-ok' : 'badge-danger'}`}>
+                {trialBalance.isBalanced ? 'Seimbang' : 'Selisih'}
+              </span>
+            )}
+            {accountingTab === 'pajak-fiskal' && (
+              <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#7a5c36', whiteSpace: 'nowrap' }}>
+                Est. PPh 0,5%: {formatIDR(taxReport.pphFinalAmount)}
+              </span>
+            )}
+            {accountingTab === 'faktur-pajak' && (
+              <span className={`badge ${taxReport.taxInvoices.length > 0 ? 'badge-success' : 'badge-neutral'}`}>
+                {taxReport.taxInvoices.length} Faktur PPN
               </span>
             )}
           </div>
@@ -974,6 +1039,538 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
           ))}
         </div>
           </>
+        )}
+
+        {/* 01A. NERACA KEUANGAN (POSISI KEUANGAN SAK EMKM) */}
+        {accountingTab === 'neraca-keuangan' && (
+          <div className="stmt-wrap">
+            <div className="stmt-banner">
+              <strong>NERACA KEUANGAN (LAPORAN POSISI KEUANGAN · SAK EMKM)</strong>
+              <span>Periode: {activePeriodLabel}</span>
+            </div>
+
+            <div className="stmt-grid-2">
+              {/* Kolom ASET */}
+              <div className="stmt-box">
+                <div className="stmt-sec-head">ASET LANCAR</div>
+                {statements.balanceSheet.currentAssets.length === 0 ? (
+                  <div className="stmt-row stmt-muted">
+                    <span>Belum ada saldo aset lancar</span>
+                    <span>{formatIDR(0)}</span>
+                  </div>
+                ) : (
+                  statements.balanceSheet.currentAssets.map((a) => (
+                    <div key={a.code} className="stmt-row">
+                      <span>
+                        <code className="stmt-code">{a.code}</code> {a.name}
+                      </span>
+                      <strong>{formatIDR(a.amount)}</strong>
+                    </div>
+                  ))
+                )}
+
+                {statements.balanceSheet.fixedAssets.length > 0 && (
+                  <>
+                    <div className="stmt-sec-head" style={{ marginTop: 8 }}>
+                      ASET TETAP
+                    </div>
+                    {statements.balanceSheet.fixedAssets.map((a) => (
+                      <div key={a.code} className="stmt-row">
+                        <span>
+                          <code className="stmt-code">{a.code}</code> {a.name}
+                        </span>
+                        <strong>{formatIDR(a.amount)}</strong>
+                      </div>
+                    ))}
+                  </>
+                )}
+
+                <div className="stmt-row stmt-grand">
+                  <span>TOTAL ASET</span>
+                  <strong>{formatIDR(statements.balanceSheet.totalAssets)}</strong>
+                </div>
+              </div>
+
+              {/* Kolom LIABILITAS & EKUITAS */}
+              <div className="stmt-box">
+                <div className="stmt-sec-head">LIABILITAS (KEWAJIBAN)</div>
+                {statements.balanceSheet.liabilities.length === 0 ? (
+                  <div className="stmt-row stmt-muted">
+                    <span>Tidak ada saldo liabilitas</span>
+                    <span>{formatIDR(0)}</span>
+                  </div>
+                ) : (
+                  statements.balanceSheet.liabilities.map((l) => (
+                    <div key={l.code} className="stmt-row">
+                      <span>
+                        <code className="stmt-code">{l.code}</code> {l.name}
+                      </span>
+                      <strong>{formatIDR(l.amount)}</strong>
+                    </div>
+                  ))
+                )}
+                <div className="stmt-row stmt-subtotal">
+                  <span>Total Liabilitas</span>
+                  <strong>{formatIDR(statements.balanceSheet.totalLiabilities)}</strong>
+                </div>
+
+                <div className="stmt-sec-head" style={{ marginTop: 8 }}>
+                  EKUITAS
+                </div>
+                {statements.balanceSheet.equity.map((eq) => (
+                  <div key={eq.code} className="stmt-row">
+                    <span>
+                      <code className="stmt-code">{eq.code}</code> {eq.name}
+                    </span>
+                    <strong style={{ color: eq.amount >= 0 ? '#111111' : '#8c2f2f' }}>
+                      {formatIDR(eq.amount)}
+                    </strong>
+                  </div>
+                ))}
+                <div className="stmt-row stmt-subtotal">
+                  <span>Total Ekuitas</span>
+                  <strong>{formatIDR(statements.balanceSheet.totalEquity)}</strong>
+                </div>
+
+                <div className="stmt-row stmt-grand">
+                  <span>TOTAL LIABILITAS &amp; EKUITAS</span>
+                  <strong>{formatIDR(statements.balanceSheet.totalLiabilitiesAndEquity)}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 01B. LAPORAN LABA DAN RUGI */}
+        {accountingTab === 'laba-rugi' && (
+          <div className="stmt-wrap">
+            <div className="stmt-banner">
+              <strong>LAPORAN LABA DAN RUGI (SAK EMKM)</strong>
+              <span>Periode: {activePeriodLabel}</span>
+            </div>
+
+            <div className="stmt-box">
+              <div className="stmt-sec-head">PENDAPATAN USAHA</div>
+              {statements.incomeStatement.revenues.length === 0 ? (
+                <div className="stmt-row stmt-muted">
+                  <span>Belum ada pendapatan tercatat pada periode ini</span>
+                  <span>{formatIDR(0)}</span>
+                </div>
+              ) : (
+                statements.incomeStatement.revenues.map((r) => (
+                  <div key={r.code} className="stmt-row">
+                    <span>
+                      <code className="stmt-code">{r.code}</code> {r.name}
+                    </span>
+                    <strong style={{ color: '#2f6b47' }}>{formatIDR(r.amount)}</strong>
+                  </div>
+                ))
+              )}
+              <div className="stmt-row stmt-subtotal">
+                <span>Total Pendapatan</span>
+                <strong style={{ color: '#2f6b47' }}>
+                  {formatIDR(statements.incomeStatement.totalRevenue)}
+                </strong>
+              </div>
+
+              <div className="stmt-sec-head" style={{ marginTop: 10 }}>
+                BEBAN OPERASIONAL
+              </div>
+              {statements.incomeStatement.expenses.length === 0 ? (
+                <div className="stmt-row stmt-muted">
+                  <span>Belum ada beban tercatat pada periode ini</span>
+                  <span>{formatIDR(0)}</span>
+                </div>
+              ) : (
+                statements.incomeStatement.expenses.map((e) => (
+                  <div key={e.code} className="stmt-row">
+                    <span>
+                      <code className="stmt-code">{e.code}</code> {e.name}
+                    </span>
+                    <strong>{formatIDR(e.amount)}</strong>
+                  </div>
+                ))
+              )}
+              <div className="stmt-row stmt-subtotal">
+                <span>Total Beban Operasional</span>
+                <strong>{formatIDR(statements.incomeStatement.totalExpenses)}</strong>
+              </div>
+
+              <div
+                className={`stmt-row stmt-grand ${
+                  statements.incomeStatement.netProfit >= 0 ? 'is-positive' : 'is-negative'
+                }`}
+              >
+                <span>
+                  LABA / (RUGI) BERSIH (Margin {statements.incomeStatement.profitMargin}%)
+                </span>
+                <strong>{formatIDR(statements.incomeStatement.netProfit)}</strong>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 01C. LAPORAN ALUR KAS */}
+        {accountingTab === 'arus-kas' && (
+          <div className="stmt-wrap">
+            <div className="stmt-banner">
+              <strong>LAPORAN ALUR KAS (KAS TUNAI &amp; BANK MANDIRI TERPISAH)</strong>
+              <span>Periode: {activePeriodLabel}</span>
+            </div>
+
+            <div className="stmt-box">
+              <div className="stmt-sec-head">ARUS KAS DARI AKTIVITAS OPERASI</div>
+              <div className="stmt-row">
+                <span>Penerimaan Kas dari Klien &amp; Operasional</span>
+                <strong style={{ color: '#2f6b47' }}>
+                  {formatIDR(statements.cashFlow.operatingInflows)}
+                </strong>
+              </div>
+              <div className="stmt-row">
+                <span>Pengeluaran Kas untuk Beban &amp; Restock</span>
+                <strong>({formatIDR(statements.cashFlow.operatingOutflows)})</strong>
+              </div>
+              <div className="stmt-row stmt-subtotal">
+                <span>Arus Kas Bersih Aktivitas Operasi</span>
+                <strong
+                  style={{
+                    color: statements.cashFlow.netOperating >= 0 ? '#2f6b47' : '#8c2f2f',
+                  }}
+                >
+                  {formatIDR(statements.cashFlow.netOperating)}
+                </strong>
+              </div>
+
+              <div className="stmt-sec-head" style={{ marginTop: 10 }}>
+                AKTIVITAS INVESTASI &amp; PENDANAAN
+              </div>
+              <div className="stmt-row">
+                <span>Arus Kas Bersih Aktivitas Investasi (Peralatan / Aset Tetap)</span>
+                <strong>{formatIDR(statements.cashFlow.investingNet)}</strong>
+              </div>
+              <div className="stmt-row">
+                <span>Arus Kas Bersih Aktivitas Pendanaan (Modal / Prive / Pinjaman)</span>
+                <strong>{formatIDR(statements.cashFlow.financingNet)}</strong>
+              </div>
+              <div className="stmt-row stmt-subtotal">
+                <span>Kenaikan / (Penurunan) Kas Bersih Periode</span>
+                <strong>{formatIDR(statements.cashFlow.netCashChange)}</strong>
+              </div>
+
+              <div className="stmt-sec-head" style={{ marginTop: 10 }}>
+                RINCIAN SALDO KAS &amp; BANK (TERPISAH)
+              </div>
+              <div className="stmt-row">
+                <span>
+                  <code className="stmt-code">1-101</code> Kas Tunai Studio
+                </span>
+                <strong>{formatIDR(statements.cashFlow.cashTunaiBalance)}</strong>
+              </div>
+              <div className="stmt-row">
+                <span>
+                  <code className="stmt-code">1-102</code> Bank Mandiri (Rekening Usaha)
+                </span>
+                <strong>{formatIDR(statements.cashFlow.bankMandiriBalance)}</strong>
+              </div>
+              <div className="stmt-row stmt-grand is-positive">
+                <span>TOTAL SALDO KAS &amp; BANK</span>
+                <strong>{formatIDR(statements.cashFlow.totalCashAndBank)}</strong>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 02C. NERACA SALDO */}
+        {accountingTab === 'neraca-saldo' && (
+          <>
+            <div className="desktop-only-table">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 96 }}>Kode</th>
+                    <th>Nama Akun (SAK EMKM)</th>
+                    <th style={{ width: 110 }}>Kelompok</th>
+                    <th style={{ textAlign: 'right', width: 140 }}>Debit</th>
+                    <th style={{ textAlign: 'right', width: 140 }}>Kredit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {trialBalance.rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} style={{ textAlign: 'center', padding: '24px 16px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                        Belum ada saldo akun pada periode {activePeriodLabel}.
+                      </td>
+                    </tr>
+                  ) : (
+                    trialBalance.rows.map((r) => (
+                      <tr key={r.account.code}>
+                        <td style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.78rem' }}>
+                          {r.account.code}
+                        </td>
+                        <td style={{ fontWeight: 500 }}>{r.account.name}</td>
+                        <td>
+                          <span className="badge badge-neutral">{r.account.group}</span>
+                        </td>
+                        <td style={{ textAlign: 'right', color: r.debit > 0 ? '#2f6b47' : 'var(--text-muted)', fontWeight: r.debit > 0 ? 600 : 400 }}>
+                          {r.debit > 0 ? formatIDR(r.debit) : '—'}
+                        </td>
+                        <td style={{ textAlign: 'right', color: r.credit > 0 ? '#111111' : 'var(--text-muted)', fontWeight: r.credit > 0 ? 600 : 400 }}>
+                          {r.credit > 0 ? formatIDR(r.credit) : '—'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+                <tfoot>
+                  <tr className="ledger-total-row">
+                    <td colSpan={3}>
+                      TOTAL NERACA SALDO ({trialBalance.isBalanced ? 'Seimbang' : 'Selisih'})
+                    </td>
+                    <td style={{ textAlign: 'right', color: '#2f6b47' }}>
+                      {formatIDR(trialBalance.totalDebit)}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      {formatIDR(trialBalance.totalCredit)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            <div className="mobile-exp-list">
+              {trialBalance.rows.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '18px 12px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                  Belum ada saldo akun pada periode {activePeriodLabel}.
+                </div>
+              ) : (
+                trialBalance.rows.map((r) => (
+                  <div key={r.account.code} className="alert-item" style={{ justifyContent: 'space-between', gap: 10 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.72rem', fontFamily: 'monospace', fontWeight: 700, color: '#555555' }}>
+                        {r.account.code} · {r.account.group}
+                      </div>
+                      <strong style={{ fontSize: '0.84rem' }}>{r.account.name}</strong>
+                    </div>
+                    <strong style={{ whiteSpace: 'nowrap', fontSize: '0.84rem', color: r.debit > 0 ? '#2f6b47' : '#111111' }}>
+                      {r.debit > 0 ? `D ${formatIDR(r.debit)}` : `K ${formatIDR(r.credit)}`}
+                    </strong>
+                  </div>
+                ))
+              )}
+              <div className="mobile-ledger-totals">
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Total Debit</span>
+                  <strong style={{ color: '#2f6b47' }}>{formatIDR(trialBalance.totalDebit)}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Total Kredit</span>
+                  <strong>{formatIDR(trialBalance.totalCredit)}</strong>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* 03A. LAPORAN PAJAK & FISKAL */}
+        {accountingTab === 'pajak-fiskal' && (
+          <div className="stmt-wrap">
+            <div className="stmt-banner">
+              <strong>LAPORAN PAJAK &amp; FISKAL (PP 55/2022 UMKM)</strong>
+              <span>Periode: {activePeriodLabel}</span>
+            </div>
+
+            <div className="stmt-box">
+              <div className="stmt-sec-head">REKAPITULASI PPH FINAL UMKM</div>
+              <div className="stmt-row">
+                <span>Peredaran Bruto / Omzet Kena Pajak (tidak termasuk PPN)</span>
+                <strong>{formatIDR(taxReport.grossRevenue)}</strong>
+              </div>
+              <div className="stmt-row">
+                <span>Total Beban Operasional Komersial</span>
+                <strong>({formatIDR(taxReport.commercialExpenses)})</strong>
+              </div>
+              <div className="stmt-row stmt-subtotal">
+                <span>Laba / (Rugi) Komersial Sebelum Pajak</span>
+                <strong>{formatIDR(taxReport.commercialProfit)}</strong>
+              </div>
+              <div className="stmt-row">
+                <span>Estimasi PPh Final UMKM ({taxReport.pphFinalRatePct}% × Peredaran Bruto)</span>
+                <strong style={{ color: '#7a5c36' }}>{formatIDR(taxReport.pphFinalAmount)}</strong>
+              </div>
+              <div
+                className={`stmt-row stmt-grand ${
+                  taxReport.netProfitAfterTax >= 0 ? 'is-positive' : 'is-negative'
+                }`}
+              >
+                <span>LABA BERSIH SETELAH ESTIMASI PPH FINAL</span>
+                <strong>{formatIDR(taxReport.netProfitAfterTax)}</strong>
+              </div>
+
+              {(taxReport.totalPpnKeluaran > 0 || taxReport.totalPpnMasukan > 0) && (
+                <>
+                  <div className="stmt-sec-head" style={{ marginTop: 10 }}>
+                    POSISI PPN (CORETAX)
+                  </div>
+                  <div className="stmt-row">
+                    <span>
+                      <code className="stmt-code">2-105</code> Total PPN Keluaran
+                    </span>
+                    <strong>{formatIDR(taxReport.totalPpnKeluaran)}</strong>
+                  </div>
+                  <div className="stmt-row">
+                    <span>
+                      <code className="stmt-code">1-107</code> Total PPN Masukan
+                    </span>
+                    <strong>{formatIDR(taxReport.totalPpnMasukan)}</strong>
+                  </div>
+                  <div className="stmt-row stmt-subtotal">
+                    <span>
+                      {taxReport.ppnNetPayable >= 0
+                        ? 'PPN Kurang Bayar (Disetor)'
+                        : 'PPN Lebih Bayar (Kompensasi)'}
+                    </span>
+                    <strong style={{ color: taxReport.ppnNetPayable >= 0 ? '#7a5c36' : '#2f6b47' }}>
+                      {formatIDR(Math.abs(taxReport.ppnNetPayable))}
+                    </strong>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="stmt-note">
+              Catatan Fiskal: Mengacu pada PP No. 55 Tahun 2022 (PPh Final 0,5% atas peredaran bruto UMKM, tidak termasuk PPN). Wajib Pajak Orang Pribadi berhak atas batas omzet tidak kena pajak Rp500 juta/tahun kumulatif.
+            </div>
+          </div>
+        )}
+
+        {/* 03B. DATA FAKTUR PAJAK (ARSIP CORETAX) */}
+        {accountingTab === 'faktur-pajak' && (
+          <div className="stmt-wrap">
+            <div className="stmt-banner">
+              <strong>DATA FAKTUR PAJAK · ARSIP CORETAX</strong>
+              <span>{taxReport.taxInvoices.length} Faktur PPN · {activePeriodLabel}</span>
+            </div>
+
+            {taxReport.taxInvoices.length === 0 ? (
+              <div className="stmt-empty-coretax">
+                <strong>Tidak ada arsip Faktur Pajak pada periode ini.</strong>
+                <p>
+                  Daftar Faktur Pajak (Coretax) hanya terisi apabila terdapat transaksi yang menggunakan akun{' '}
+                  <strong>1-107 (PPN Masukan)</strong> atau <strong>2-105 (PPN Keluaran)</strong> pada Jurnal Umum.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="desktop-only-table">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>No. Faktur</th>
+                        <th>Tanggal</th>
+                        <th>Jenis</th>
+                        <th>Lawan Transaksi / Ket.</th>
+                        <th style={{ textAlign: 'right' }}>DPP</th>
+                        <th style={{ textAlign: 'right' }}>PPN</th>
+                        <th style={{ textAlign: 'right' }}>Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {taxReport.taxInvoices.map((row, idx) => (
+                        <tr key={`${row.fakturNo}-${idx}`}>
+                          <td style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.76rem' }}>
+                            {row.fakturNo}
+                          </td>
+                          <td style={{ whiteSpace: 'nowrap', fontSize: '0.78rem' }}>{row.date}</td>
+                          <td>
+                            <span
+                              className={`badge ${
+                                row.jenis === 'PPN Keluaran' ? 'badge-ok' : 'badge-gold'
+                              }`}
+                            >
+                              {row.jenis === 'PPN Keluaran' ? 'Keluaran' : 'Masukan'}
+                            </span>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: 600, fontSize: '0.82rem' }}>{row.counterparty}</div>
+                            <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                              {row.description}
+                            </div>
+                          </td>
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{formatIDR(row.dpp)}</td>
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: '#7a5c36', fontWeight: 600 }}>
+                            {formatIDR(row.ppnAmount)}
+                          </td>
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 700 }}>
+                            {formatIDR(row.total)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="mobile-exp-list" style={{ padding: 0 }}>
+                  {taxReport.taxInvoices.map((row, idx) => (
+                    <div key={`${row.fakturNo}-${idx}`} className="inv-card">
+                      <div className="inv-card-top">
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontFamily: 'monospace', fontSize: '0.72rem', fontWeight: 700 }}>
+                            {row.fakturNo}
+                          </div>
+                          <strong style={{ fontSize: '0.86rem' }}>{row.counterparty}</strong>
+                          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                            {row.date} · {row.description}
+                          </div>
+                        </div>
+                        <span
+                          className={`badge ${
+                            row.jenis === 'PPN Keluaran' ? 'badge-ok' : 'badge-gold'
+                          }`}
+                        >
+                          {row.jenis === 'PPN Keluaran' ? 'Keluaran' : 'Masukan'}
+                        </span>
+                      </div>
+                      <div className="inv-card-bottom">
+                        <div>
+                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>
+                            DPP / PPN
+                          </span>
+                          <strong style={{ fontSize: '0.8rem' }}>
+                            {formatIDR(row.dpp)} + {formatIDR(row.ppnAmount)}
+                          </strong>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>
+                            Total
+                          </span>
+                          <strong style={{ fontSize: '0.88rem' }}>{formatIDR(row.total)}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="stmt-box" style={{ marginTop: 12 }}>
+                  <div className="stmt-row">
+                    <span>Rekap PPN Keluaran (2-105)</span>
+                    <strong>{formatIDR(taxReport.totalPpnKeluaran)}</strong>
+                  </div>
+                  <div className="stmt-row">
+                    <span>Rekap PPN Masukan (1-107)</span>
+                    <strong>{formatIDR(taxReport.totalPpnMasukan)}</strong>
+                  </div>
+                  <div className="stmt-row stmt-grand is-positive">
+                    <span>
+                      {taxReport.ppnNetPayable >= 0
+                        ? 'PPN Kurang Bayar (Coretax)'
+                        : 'PPN Lebih Bayar (Coretax)'}
+                    </span>
+                    <strong>{formatIDR(Math.abs(taxReport.ppnNetPayable))}</strong>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         )}
       </div>
 
