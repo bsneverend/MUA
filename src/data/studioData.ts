@@ -476,7 +476,7 @@ export const TESTIMONIALS: TestimonialItem[] = [
 ];
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
-  brandName: 'Makeupartist.byagnayu',
+  brandName: 'Make Up Artist Byagnayu',
   brandSub: 'Professional - Certificated',
   heroEyebrow: 'Jakarta · Bali · Destination',
   heroTitleStart: 'Keindahan abadi, ',
