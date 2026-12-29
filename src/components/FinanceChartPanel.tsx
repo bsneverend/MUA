@@ -57,25 +57,17 @@ export const FinanceChartPanel: React.FC<FinanceChartPanelProps> = ({
           <div className="finance-mini-chart-title">Grafik Posisi</div>
           <div className="finance-mini-chart-sub">{periodLabel}</div>
         </div>
-        <div className="finance-mini-chart-tabs" role="group" aria-label="Pilih model grafik">
-          {(
-            [
-              ['donut', 'Lingkaran'],
-              ['bar', 'Batang'],
-              ['line', 'Garis'],
-              ['none', 'Off'],
-            ] as const
-          ).map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              className={`mini-chart-tab ${chartType === val ? 'active' : ''}`}
-              onClick={() => onChangeChartType(val)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <select
+          className="form-select mini-chart-select"
+          aria-label="Pilih model grafik"
+          value={chartType}
+          onChange={(e) => onChangeChartType(e.target.value as FinanceChartType)}
+        >
+          <option value="donut">Lingkaran</option>
+          <option value="bar">Batang</option>
+          <option value="line">Garis</option>
+          <option value="none">Tanpa Grafik</option>
+        </select>
       </div>
 
       {chartType === 'none' ? (

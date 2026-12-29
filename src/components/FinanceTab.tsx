@@ -269,30 +269,28 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
 
   return (
     <>
-      {/* 1. Filter Periode & Custom Tanggal */}
+      {/* 1. Filter Periode & Custom Tanggal (Menu Pilihan Ringkas) */}
       <div className="finance-period-bar">
-        <div className="portfolio-filters">
-          {(
-            [
-              ['week', 'Mingguan'],
-              ['month', 'Bulanan'],
-              ['year', 'Tahunan'],
-              ['custom', 'Custom Tanggal'],
-              ['all', 'Semua'],
-            ] as const
-          ).map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              className={`filter-btn ${financePeriod === val ? 'active' : ''}`}
-              onClick={() => onChangeFinancePeriod(val)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <div className="accounting-select-wrap">
+          <label htmlFor="finance-period-mode" className="accounting-select-label">
+            Periode:
+          </label>
+          <select
+            id="finance-period-mode"
+            className="form-select finance-period-mode-select"
+            aria-label="Pilih mode periode laporan keuangan"
+            value={financePeriod}
+            onChange={(e) =>
+              onChangeFinancePeriod(e.target.value as FinancePeriodMode)
+            }
+          >
+            <option value="week">Mingguan</option>
+            <option value="month">Bulanan</option>
+            <option value="year">Tahunan</option>
+            <option value="custom">Custom Tanggal</option>
+            <option value="all">Semua Periode</option>
+          </select>
 
-        <div className="finance-period-controls">
           {financePeriod === 'custom' ? (
             <div className="custom-date-range">
               <input
@@ -325,10 +323,11 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               ))}
             </select>
           ) : null}
-          <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-            {periodEntriesCount} transaksi
-          </span>
         </div>
+
+        <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+          {periodEntriesCount} transaksi
+        </span>
       </div>
 
       {/* 2. REKAPITULASI (Kiri) + GRAFIK KECIL & FITURNYA (Kanan) */}
