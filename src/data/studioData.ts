@@ -386,7 +386,7 @@ export interface PrintSettings {
 export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
   invoice: {
     docTitle: 'INVOICE',
-    studioTagline: 'Luxury Bridal & Editorial Makeup Studio',
+    studioTagline: 'Professional - Certificated',
     billedToLabel: 'Billed To',
     scheduleLabel: 'Booking ID & Schedule',
     serviceColLabel: 'Service Description',
@@ -477,7 +477,7 @@ export const TESTIMONIALS: TestimonialItem[] = [
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
   brandName: 'Makeupartist.byagnayu',
-  brandSub: 'Luxury Makeup Artistry',
+  brandSub: 'Professional - Certificated',
   heroEyebrow: 'Jakarta · Bali · Destination',
   heroTitleStart: 'Keindahan abadi, ',
   heroTitleAccent: 'disempurnakan',

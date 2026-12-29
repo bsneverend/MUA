@@ -488,7 +488,7 @@ export async function downloadPricelistPdf(content: SiteContent): Promise<void> 
     doc.setFont('times', 'italic');
     doc.setFontSize(10.5);
     doc.setTextColor(95, 95, 95);
-    doc.text(content.brandSub || 'Luxury Makeup Artistry', marginX, yStart + 14.5);
+    doc.text(content.brandSub || 'Professional - Certificated', marginX, yStart + 14.5);
 
     // Right column studio meta
     const rx = pageW - marginX - 66;
