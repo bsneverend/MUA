@@ -16,6 +16,13 @@ import {
   formatIDR,
   type SiteContent,
 } from '../data/studioData';
+import {
+  WEBSITE_COPY,
+  getInitialWebsiteLang,
+  localizeCmsText,
+  saveWebsiteLang,
+  type WebsiteLang,
+} from '../utils/websiteI18n';
 
 interface PublicWebsiteProps {
   content: SiteContent;
@@ -28,12 +35,21 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   content,
   onOpenAdmin,
 }) => {
+  const [lang, setLang] = useState<WebsiteLang>(getInitialWebsiteLang);
   const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]>('Semua');
   const [selectedPkgId, setSelectedPkgId] = useState<string>(
     () => content.packages.find((p) => p.featured)?.id || content.packages[0]?.id || ''
   );
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [bookingSubmitted, setBookingSubmitted] = useState(false);
+
+  const t = WEBSITE_COPY[lang];
+  const loc = (text: string | undefined) => localizeCmsText(text, lang);
+
+  const handleSelectLang = (next: WebsiteLang) => {
+    setLang(next);
+    saveWebsiteLang(next);
+  };
 
   const defaultPkg = content.packages[0]?.name || 'Signature Bridal';
   const activePkg =
@@ -74,17 +90,19 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
     const waNumber = rawPhone.startsWith('0') ? `62${rawPhone.slice(1)}` : rawPhone;
     const pkg =
       content.packages.find((p) => p.name === formData.service) || content.packages[0];
-    const message = [
-      `Halo ${content.brandName}, saya ingin reservasi jadwal makeup:`,
-      ``,
-      `Nama: ${formData.clientName}`,
-      `No. WhatsApp: ${formData.phone}`,
-      `Paket: ${pkg?.name || formData.service}${pkg?.price ? ` (${formatIDR(pkg.price)})` : ''}`,
-      `Tanggal Acara: ${formData.eventDate}`,
-      `Jam Mulai: ${formData.eventTime} WIB`,
-      `Lokasi / Venue: ${formData.location || content.footerAddress}`,
-      `Catatan Look: ${formData.lookNotes || '-'}`,
-    ].join('\n');
+    const serviceLabel = `${pkg?.name || formData.service}${
+      pkg?.price ? ` (${formatIDR(pkg.price)})` : ''
+    }`;
+    const message = t.bookingWaMessage({
+      brandName: content.brandName,
+      clientName: formData.clientName,
+      phone: formData.phone,
+      serviceLabel,
+      eventDate: formData.eventDate,
+      eventTime: formData.eventTime,
+      location: formData.location || content.footerAddress,
+      lookNotes: formData.lookNotes,
+    });
     return `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
   };
 
@@ -97,6 +115,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
     setBookingSubmitted(true);
   };
 
+  const artistCredentials = Array.isArray(artistProfile.credentials)
+    ? artistProfile.credentials.filter(Boolean)
+    : [];
+
   return (
     <div className="public-site">
       {/* Navigation */}
@@ -107,13 +129,34 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             <span className="brand-sub">{content.brandSub}</span>
           </a>
 
-          <nav className="nav-links" aria-label="Navigasi utama">
-            <a href="#profile">Profile</a>
-            <a href="#portofolio">Portofolio</a>
-            <a href="#filosofi">Pro Kit</a>
-            <a href="#layanan">Layanan</a>
-            <a href="#testimoni">Testimoni</a>
-          </nav>
+          <div className="site-nav-right">
+            <nav className="nav-links" aria-label={t.navAriaLabel}>
+              <a href="#portofolio">{t.navPortfolio}</a>
+              <a href="#filosofi">{t.navProKit}</a>
+              <a href="#layanan">{t.navServices}</a>
+              <a href="#testimoni">{t.navReviews}</a>
+              <a href="#profile">{t.navProfile}</a>
+            </nav>
+
+            <div className="lang-switch" role="group" aria-label={t.langSwitchAria}>
+              <button
+                type="button"
+                className={`lang-switch-btn ${lang === 'id' ? 'is-active' : ''}`}
+                aria-pressed={lang === 'id'}
+                onClick={() => handleSelectLang('id')}
+              >
+                ID
+              </button>
+              <button
+                type="button"
+                className={`lang-switch-btn ${lang === 'en' ? 'is-active' : ''}`}
+                aria-pressed={lang === 'en'}
+                onClick={() => handleSelectLang('en')}
+              >
+                EN
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -127,13 +170,13 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         <div className="hero-overlay" />
         <div className="container">
           <div className="hero-content">
-            <span className="eyebrow">{content.heroEyebrow}</span>
+            <span className="eyebrow">{loc(content.heroEyebrow)}</span>
             <h1 className="hero-title">
-              {content.heroTitleStart}
-              <em>{content.heroTitleAccent}</em>
-              {content.heroTitleEnd}
+              {loc(content.heroTitleStart)}
+              <em>{loc(content.heroTitleAccent)}</em>
+              {loc(content.heroTitleEnd)}
             </h1>
-            <p className="hero-desc">{content.heroDesc}</p>
+            <p className="hero-desc">{loc(content.heroDesc)}</p>
             <div className="hero-cta-row">
               <button
                 type="button"
@@ -141,73 +184,24 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 className="btn-primary"
                 onClick={() => openBookingWithPackage(defaultPkg)}
               >
-                Cek Jadwal &amp; Reservasi
+                {t.heroCta}
                 <ArrowRight size={15} />
               </button>
             </div>
 
             <div className="hero-meta">
               <div>
-                <div className="hero-meta-value">{content.heroStat1Value}</div>
-                <div className="hero-meta-label">{content.heroStat1Label}</div>
+                <div className="hero-meta-value">{loc(content.heroStat1Value)}</div>
+                <div className="hero-meta-label">{loc(content.heroStat1Label)}</div>
               </div>
               <div>
-                <div className="hero-meta-value">{content.heroStat2Value}</div>
-                <div className="hero-meta-label">{content.heroStat2Label}</div>
+                <div className="hero-meta-value">{loc(content.heroStat2Value)}</div>
+                <div className="hero-meta-label">{loc(content.heroStat2Label)}</div>
               </div>
               <div>
-                <div className="hero-meta-value">{content.heroStat3Value}</div>
-                <div className="hero-meta-label">{content.heroStat3Label}</div>
+                <div className="hero-meta-value">{loc(content.heroStat3Value)}</div>
+                <div className="hero-meta-label">{loc(content.heroStat3Label)}</div>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Artist Profile */}
-      <section id="profile" className="section artist-profile-section">
-        <div className="container">
-          <div
-            className={`artist-profile-grid ${
-              artistProfile.image && artistProfile.image.trim() ? '' : 'no-photo'
-            }`}
-          >
-            {artistProfile.image && artistProfile.image.trim() && (
-              <div className="artist-profile-media">
-                <img
-                  src={artistProfile.image}
-                  alt={artistProfile.name}
-                  loading="lazy"
-                />
-              </div>
-            )}
-            <div>
-              <span className="atelier-pkg-eyebrow">
-                <span className="atelier-pkg-dot" />
-                {artistProfile.eyebrow || 'Profile Artist'}
-              </span>
-              <h2 className="section-title" style={{ marginBottom: 8 }}>
-                {artistProfile.name}
-              </h2>
-              {artistProfile.role && (
-                <div className="artist-profile-role">{artistProfile.role}</div>
-              )}
-              {artistProfile.bio1 && (
-                <p className="artist-profile-bio">{artistProfile.bio1}</p>
-              )}
-              {artistProfile.bio2 && (
-                <p className="artist-profile-bio">{artistProfile.bio2}</p>
-              )}
-              {Array.isArray(artistProfile.credentials) &&
-                artistProfile.credentials.filter(Boolean).length > 0 && (
-                  <div className="artist-profile-creds">
-                    {artistProfile.credentials.filter(Boolean).map((cred) => (
-                      <span key={cred} className="artist-profile-cred">
-                        {cred}
-                      </span>
-                    ))}
-                  </div>
-                )}
             </div>
           </div>
         </div>
@@ -219,18 +213,18 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           <div className="split-image-wrap">
             <img
               src={content.kitImage}
-              alt={`Kurasi peralatan dan produk makeup luxury ${content.brandName}`}
+              alt={`Luxury makeup pro-kit ${content.brandName}`}
             />
           </div>
           <div>
-            <span className="eyebrow">{content.kitEyebrow}</span>
+            <span className="eyebrow">{loc(content.kitEyebrow)}</span>
             <h2 className="section-title" style={{ marginBottom: 18 }}>
-              {content.kitTitle}
+              {loc(content.kitTitle)}
             </h2>
             <p style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>
-              {content.kitDesc1}
+              {loc(content.kitDesc1)}
             </p>
-            <p style={{ color: 'var(--text-secondary)' }}>{content.kitDesc2}</p>
+            <p style={{ color: 'var(--text-secondary)' }}>{loc(content.kitDesc2)}</p>
             <div className="brand-pills">
               {content.kitBrands.map((brand) => (
                 <span key={brand} className="brand-pill">
@@ -247,8 +241,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         <div className="container">
           <div className="section-header">
             <div>
-              <span className="eyebrow">The Lookbook</span>
-              <h2 className="section-title">Portofolio Pilihan</h2>
+              <span className="eyebrow">{t.portfolioEyebrow}</span>
+              <h2 className="section-title">{t.portfolioTitle}</h2>
             </div>
             <div className="portfolio-filters">
               {CATEGORIES.map((cat) => (
@@ -258,7 +252,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   className={`filter-btn ${activeCategory === cat ? 'active' : ''}`}
                   onClick={() => setActiveCategory(cat)}
                 >
-                  {cat}
+                  {cat === 'Semua' ? t.categoryAll : cat}
                 </button>
               ))}
             </div>
@@ -273,7 +267,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 <div className="look-body">
                   <div className="look-cat">{look.category}</div>
                   <h3 className="look-title">{look.title}</h3>
-                  <p className="look-note">{look.note}</p>
+                  <p className="look-note">{loc(look.note)}</p>
                   <p
                     style={{
                       fontSize: '0.72rem',
@@ -299,14 +293,11 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             <div>
               <span className="atelier-pkg-eyebrow">
                 <span className="atelier-pkg-dot" />
-                Services &amp; Rate Card
+                {t.servicesEyebrow}
               </span>
-              <h2 className="section-title">Layanan &amp; Paket</h2>
+              <h2 className="section-title">{t.servicesTitle}</h2>
             </div>
-            <p className="section-subtitle">
-              Pilih paket untuk melihat rincian layanan. Setiap sesi dapat disesuaikan
-              dengan lokasi home service dan pendamping keluarga.
-            </p>
+            <p className="section-subtitle">{t.servicesSubtitle}</p>
           </div>
 
           {activePkg && (
@@ -315,7 +306,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               <div
                 className="atelier-pkg-index"
                 role="tablist"
-                aria-label="Daftar Paket Layanan"
+                aria-label={t.servicesListAria}
               >
                 {content.packages.map((pkg, idx) => {
                   const num = String(idx + 1).padStart(2, '0');
@@ -334,9 +325,13 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                         <div className="atelier-pkg-tab-text">
                           <div className="atelier-pkg-tab-name">{pkg.name}</div>
                           <div className="atelier-pkg-tab-sub">
-                            <span className="atelier-pkg-tab-sub-price">{formatIDR(pkg.price)}</span>
+                            <span className="atelier-pkg-tab-sub-price">
+                              {formatIDR(pkg.price)}
+                            </span>
                             {pkg.duration && (
-                              <span className="atelier-pkg-tab-sub-desk">{pkg.duration}</span>
+                              <span className="atelier-pkg-tab-sub-desk">
+                                {loc(pkg.duration)}
+                              </span>
                             )}
                           </div>
                         </div>
@@ -373,11 +368,11 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 <div className="atelier-pkg-stage-body">
                   <div className="atelier-pkg-pills">
                     <span className="atelier-pill">
-                      Paket {String(activePkgIndex + 1).padStart(2, '0')}
+                      {t.packageBadgePrefix} {String(activePkgIndex + 1).padStart(2, '0')}
                     </span>
                     {activePkg.duration && (
                       <span className="atelier-pill is-outline">
-                        {activePkg.duration}
+                        {loc(activePkg.duration)}
                       </span>
                     )}
                   </div>
@@ -385,16 +380,16 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   <div className="atelier-pkg-stage-head">
                     <h3 className="atelier-pkg-stage-title">{activePkg.name}</h3>
                     <div className="atelier-pkg-stage-price-wrap">
-                      <span className="atelier-pkg-stage-price-label">Investasi</span>
+                      <span className="atelier-pkg-stage-price-label">
+                        {t.investmentLabel}
+                      </span>
                       <div className="atelier-pkg-stage-price">
                         {formatIDR(activePkg.price)}
                       </div>
                     </div>
                   </div>
 
-                  <div className="atelier-pkg-inc-label">
-                    Yang Termasuk Dalam Paket
-                  </div>
+                  <div className="atelier-pkg-inc-label">{t.inclusionsLabel}</div>
 
                   <ul className="atelier-pkg-features">
                     {activePkg.features.filter(Boolean).map((feat, fIdx) => (
@@ -402,22 +397,20 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                         <span className="atelier-pkg-feat-idx">
                           {String(fIdx + 1).padStart(2, '0')}
                         </span>
-                        <span>{feat}</span>
+                        <span>{loc(feat)}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
                 <div className="atelier-pkg-stage-bar">
-                  <p className="atelier-pkg-note">
-                    DP 50% untuk mengunci slot jadwal · Tersedia layanan home service &amp; tambahan makeup keluarga.
-                  </p>
+                  <p className="atelier-pkg-note">{t.packageFooterNote}</p>
                   <button
                     type="button"
                     className="atelier-pkg-cta"
                     onClick={() => openBookingWithPackage(activePkg.name)}
                   >
-                    <span>Reservasi Paket Ini</span>
+                    <span>{t.bookPackageCta}</span>
                     <span className="atelier-pkg-cta-circle" aria-hidden="true">
                       <ArrowRight size={14} />
                     </span>
@@ -434,8 +427,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         <div className="container">
           <div className="section-header">
             <div>
-              <span className="eyebrow">Kata Mereka</span>
-              <h2 className="section-title">Kepercayaan Klien Kami</h2>
+              <span className="eyebrow">{t.testimonialsEyebrow}</span>
+              <h2 className="section-title">{t.testimonialsTitle}</h2>
             </div>
           </div>
 
@@ -449,7 +442,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 .join('');
               return (
                 <article key={item.id} className="testimonial-card">
-                  <p className="testimonial-quote">“{item.quote}”</p>
+                  <p className="testimonial-quote">“{loc(item.quote)}”</p>
                   <div className="testimonial-person">
                     {item.avatar ? (
                       <img
@@ -475,30 +468,70 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="site-footer">
+      {/* Unified Bottom Profile, Certifications, Studio Address & Contact */}
+      <footer id="profile" className="site-footer profile-footer">
         <div className="container">
+          <div
+            className={`footer-profile-band ${
+              artistProfile.image && artistProfile.image.trim() ? '' : 'no-photo'
+            }`}
+          >
+            {artistProfile.image && artistProfile.image.trim() && (
+              <div className="footer-profile-photo">
+                <img
+                  src={artistProfile.image}
+                  alt={artistProfile.name}
+                  loading="lazy"
+                />
+              </div>
+            )}
+            <div className="footer-profile-copy">
+              <div className="footer-profile-eyebrow">
+                <span className="footer-profile-dot" />
+                {t.profileSectionEyebrow}
+              </div>
+              <h2 className="footer-profile-name">{artistProfile.name}</h2>
+              {artistProfile.role && (
+                <div className="footer-profile-role">{loc(artistProfile.role)}</div>
+              )}
+              {artistProfile.bio1 && (
+                <p className="footer-profile-bio">{loc(artistProfile.bio1)}</p>
+              )}
+              {artistProfile.bio2 && (
+                <p className="footer-profile-bio">{loc(artistProfile.bio2)}</p>
+              )}
+              {artistCredentials.length > 0 && (
+                <div
+                  className="footer-profile-creds"
+                  aria-label={t.credentialsLabel}
+                >
+                  {artistCredentials.map((cred) => (
+                    <span key={cred} className="footer-profile-cred">
+                      {cred}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
           <div className="footer-grid">
             <div>
               <div className="brand-name" style={{ color: '#f5f5f5', marginBottom: 8 }}>
                 {content.brandName}
               </div>
-              <p style={{ fontSize: '0.86rem', color: 'rgba(245,245,245,0.68)', maxWidth: 340 }}>
-                {content.footerDesc}
+              <p
+                style={{
+                  fontSize: '0.86rem',
+                  color: 'rgba(245,245,245,0.68)',
+                  maxWidth: 340,
+                }}
+              >
+                {loc(content.footerDesc)}
               </p>
             </div>
             <div>
-              <div
-                style={{
-                  fontSize: '0.72rem',
-                  letterSpacing: '0.18em',
-                  textTransform: 'uppercase',
-                  color: 'rgba(245, 245, 245, 0.5)',
-                  marginBottom: 14,
-                }}
-              >
-                Studio
-              </div>
+              <div className="footer-col-heading">{t.studioColTitle}</div>
               {content.footerAddress && (
                 <div>
                   <a
@@ -512,7 +545,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     target="_blank"
                     rel="noopener noreferrer"
                     className="footer-link"
-                    title="Buka lokasi studio di Google Maps"
+                    title={t.mapTooltip}
                   >
                     <MapPin size={15} style={{ flexShrink: 0, marginTop: 3 }} />
                     <span className="footer-link-text">{content.footerAddress}</span>
@@ -526,7 +559,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     type="button"
                     className="footer-link"
                     onClick={() => openBookingWithPackage(defaultPkg)}
-                    title="Klik untuk reservasi jadwal"
+                    title={t.hoursTooltip}
                   >
                     <Calendar size={15} style={{ flexShrink: 0, marginTop: 3 }} />
                     <span className="footer-link-text">{content.footerHours}</span>
@@ -536,30 +569,20 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               )}
             </div>
             <div>
-              <div
-                style={{
-                  fontSize: '0.72rem',
-                  letterSpacing: '0.18em',
-                  textTransform: 'uppercase',
-                  color: 'rgba(245, 245, 245, 0.5)',
-                  marginBottom: 14,
-                }}
-              >
-                Kontak
-              </div>
+              <div className="footer-col-heading">{t.contactColTitle}</div>
               {content.footerPhone && (
                 <div>
                   <a
                     href={(() => {
                       const raw = content.footerPhone.replace(/\D/g, '');
                       const waNum = raw.startsWith('0') ? `62${raw.slice(1)}` : raw;
-                      const greeting = `Halo ${content.brandName}, saya ingin bertanya mengenai layanan & jadwal makeup.`;
+                      const greeting = t.waGreeting(content.brandName);
                       return `https://wa.me/${waNum}?text=${encodeURIComponent(greeting)}`;
                     })()}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="footer-link"
-                    title="Chat langsung via WhatsApp"
+                    title={t.waTooltip}
                   >
                     <Phone size={15} style={{ flexShrink: 0, marginTop: 3 }} />
                     <span className="footer-link-text">{content.footerPhone}</span>
@@ -580,7 +603,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     target="_blank"
                     rel="noopener noreferrer"
                     className="footer-link"
-                    title="Buka profil Instagram"
+                    title={t.igTooltip}
                   >
                     <Camera size={15} style={{ flexShrink: 0, marginTop: 3 }} />
                     <span className="footer-link-text">{content.footerInstagram}</span>
@@ -593,7 +616,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   <a
                     href={`mailto:${content.footerEmail.trim()}`}
                     className="footer-link"
-                    title="Kirim email"
+                    title={t.emailTooltip}
                   >
                     <Mail size={15} style={{ flexShrink: 0, marginTop: 3 }} />
                     <span className="footer-link-text">{content.footerEmail}</span>
@@ -603,8 +626,9 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               )}
             </div>
           </div>
+
           <div className="footer-bottom">
-            <span>{content.footerCopyright}</span>
+            <span>{loc(content.footerCopyright)}</span>
             <button
               type="button"
               id="btn-switch-admin"
@@ -629,8 +653,12 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         <div className="modal-backdrop" onClick={() => setBookingModalOpen(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="modal-title">Reservasi Jadwal</h3>
-              <button type="button" onClick={() => setBookingModalOpen(false)} aria-label="Tutup">
+              <h3 className="modal-title">{t.modalTitle}</h3>
+              <button
+                type="button"
+                onClick={() => setBookingModalOpen(false)}
+                aria-label={t.modalCloseAria}
+              >
                 <X size={20} />
               </button>
             </div>
@@ -653,19 +681,33 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     <Check size={24} />
                   </div>
                   <h4 style={{ fontSize: '1.6rem', marginBottom: 8 }}>
-                    Permintaan Reservasi Siap Dikirim
+                    {t.modalSuccessTitle}
                   </h4>
-                  <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: 22 }}>
-                    Terima kasih, <strong>{formData.clientName}</strong>. Silakan lanjutkan
-                    konfirmasi jadwal dan ketersediaan slot melalui WhatsApp studio kami.
+                  <p
+                    style={{
+                      fontSize: '0.9rem',
+                      color: 'var(--text-secondary)',
+                      marginBottom: 22,
+                    }}
+                  >
+                    {t.modalSuccessPrefix}
+                    <strong>{formData.clientName}</strong>
+                    {t.modalSuccessSuffix}
                   </p>
-                  <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: 10,
+                      justifyContent: 'center',
+                      flexWrap: 'wrap',
+                    }}
+                  >
                     <button
                       type="button"
                       className="btn-outline btn-sm"
                       onClick={() => setBookingModalOpen(false)}
                     >
-                      Tutup
+                      {t.modalCloseBtn}
                     </button>
                     {getStudioWhatsAppUrl() && (
                       <a
@@ -674,7 +716,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                         rel="noopener noreferrer"
                         className="btn-primary btn-sm"
                       >
-                        Kirim via WhatsApp
+                        {t.modalSendWaBtn}
                       </a>
                     )}
                   </div>
@@ -683,11 +725,11 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 <form onSubmit={handleSubmitBooking}>
                   <div className="form-grid">
                     <div className="form-group">
-                      <label className="form-label">Nama Lengkap</label>
+                      <label className="form-label">{t.fieldFullName}</label>
                       <input
                         className="form-input"
                         required
-                        placeholder="mis. Amanda Wijaya"
+                        placeholder={t.fieldFullNamePlaceholder}
                         value={formData.clientName}
                         onChange={(e) =>
                           setFormData({ ...formData, clientName: e.target.value })
@@ -695,7 +737,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                       />
                     </div>
                     <div className="form-group">
-                      <label className="form-label">No. WhatsApp</label>
+                      <label className="form-label">{t.fieldWhatsapp}</label>
                       <input
                         className="form-input"
                         required
@@ -709,7 +751,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Pilih Paket Layanan</label>
+                    <label className="form-label">{t.fieldPackage}</label>
                     <select
                       className="form-select"
                       value={formData.service}
@@ -727,7 +769,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
 
                   <div className="form-grid">
                     <div className="form-group">
-                      <label className="form-label">Tanggal Acara</label>
+                      <label className="form-label">{t.fieldEventDate}</label>
                       <input
                         type="date"
                         className="form-input"
@@ -739,7 +781,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                       />
                     </div>
                     <div className="form-group">
-                      <label className="form-label">Jam Mulai</label>
+                      <label className="form-label">{t.fieldStartTime}</label>
                       <input
                         type="time"
                         className="form-input"
@@ -753,10 +795,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Lokasi / Venue</label>
+                    <label className="form-label">{t.fieldLocation}</label>
                     <input
                       className="form-input"
-                      placeholder="Hotel / Rumah / Studio"
+                      placeholder={t.fieldLocationPlaceholder}
                       value={formData.location}
                       onChange={(e) =>
                         setFormData({ ...formData, location: e.target.value })
@@ -765,11 +807,11 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Catatan Makeup / Referensi Look</label>
+                    <label className="form-label">{t.fieldNotes}</label>
                     <textarea
                       className="form-textarea"
                       rows={3}
-                      placeholder="Warna busana, jenis kulit, atau referensi look yang diinginkan..."
+                      placeholder={t.fieldNotesPlaceholder}
                       value={formData.lookNotes}
                       onChange={(e) =>
                         setFormData({ ...formData, lookNotes: e.target.value })
@@ -778,7 +820,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   </div>
 
                   <button type="submit" className="btn-primary" style={{ width: '100%' }}>
-                    Kirim Permintaan Reservasi
+                    {t.modalSubmitBtn}
                   </button>
                 </form>
               )}
