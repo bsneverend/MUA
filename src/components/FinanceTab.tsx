@@ -276,7 +276,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   // Parse activePeriodKey into separate Year + Sub-period parts
   const yearList = useMemo(() => {
     if (availableYears && availableYears.length > 0) return availableYears;
-    return ['2030', '2029', '2028', '2027', '2026', '2025', '2024', '2023'];
+    return Array.from({ length: 81 }, (_, i) => String(2026 + i));
   }, [availableYears]);
 
   const parsedYear = useMemo(() => {

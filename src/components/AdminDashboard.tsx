@@ -1230,14 +1230,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const availableYears = useMemo(() => {
     const years = new Set<string>();
-    const currentYear = parseInt(getTodayIso().slice(0, 4), 10) || 2026;
-    for (let y = Math.min(2023, currentYear - 3); y <= Math.max(2030, currentYear + 4); y++) {
+    const startYear = 2026;
+    const endYear = startYear + 80;
+    for (let y = startYear; y <= endYear; y++) {
       years.add(String(y));
     }
     for (const row of ledgerEntries) {
-      if (row.date && /^\d{4}/.test(row.date)) years.add(row.date.slice(0, 4));
+      if (row.date && /^\d{4}/.test(row.date)) {
+        const y = parseInt(row.date.slice(0, 4), 10);
+        if (y >= startYear) years.add(String(y));
+      }
     }
-    return Array.from(years).sort((a, b) => b.localeCompare(a));
+    return Array.from(years).sort((a, b) => a.localeCompare(b));
   }, [ledgerEntries]);
 
   const availablePeriodOptions = useMemo(() => {
