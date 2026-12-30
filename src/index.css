@@ -23,8 +23,8 @@
   --status-danger: #9e3d3d;
   --status-danger-bg: #faecec;
 
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-serif: var(--font-sans);
 
   --radius-sm: 4px;
   --radius-md: 10px;
@@ -64,6 +64,22 @@ h2,
 h3,
 h4,
 .font-serif {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+/* Studio Admin keeps a single unified Plus Jakarta Sans typography */
+.admin-shell {
+  --font-serif: var(--font-sans);
+}
+
+.admin-shell h1,
+.admin-shell h2,
+.admin-shell h3,
+.admin-shell h4,
+.admin-shell .font-serif {
   font-family: var(--font-sans);
   font-weight: 600;
   line-height: 1.2;
