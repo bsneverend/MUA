@@ -453,6 +453,79 @@ export const DEFAULT_ARTIST_PROFILE: ArtistProfile = {
   certificates: [],
 };
 
+export type MusicPresetId =
+  | 'piano-serenade'
+  | 'bridal-harp'
+  | 'paris-lounge'
+  | 'zen-spa'
+  | 'custom-audio';
+
+export interface WebsiteMusicConfig {
+  enabled: boolean;
+  autoplay: boolean;
+  preset: MusicPresetId;
+  customAudioUrl?: string;
+  customTrackName?: string;
+  volume: number;
+}
+
+export const DEFAULT_MUSIC_CONFIG: WebsiteMusicConfig = {
+  enabled: true,
+  autoplay: true,
+  preset: 'piano-serenade',
+  customAudioUrl: '',
+  customTrackName: '',
+  volume: 0.7,
+};
+
+export interface WebsiteLangOverrides {
+  navPortfolio?: string;
+  navProKit?: string;
+  navServices?: string;
+  navReviews?: string;
+  navProfile?: string;
+  heroCta?: string;
+  heroEyebrow?: string;
+  heroTitleStart?: string;
+  heroTitleAccent?: string;
+  heroTitleEnd?: string;
+  heroDesc?: string;
+  kitEyebrow?: string;
+  kitTitle?: string;
+  kitDesc1?: string;
+  kitDesc2?: string;
+  portfolioEyebrow?: string;
+  portfolioTitle?: string;
+  servicesEyebrow?: string;
+  servicesTitle?: string;
+  servicesSubtitle?: string;
+  bookPackageCta?: string;
+  testimonialsEyebrow?: string;
+  testimonialsTitle?: string;
+  profileSectionEyebrow?: string;
+  profileTitle?: string;
+  profileVerifiedBadge?: string;
+  certificatesHeading?: string;
+  artistRole?: string;
+  artistBio1?: string;
+  artistBio2?: string;
+  footerDesc?: string;
+}
+
+export interface WebsiteI18nConfig {
+  defaultLang: 'id' | 'en';
+  showSwitcher: boolean;
+  id?: WebsiteLangOverrides;
+  en?: WebsiteLangOverrides;
+}
+
+export const DEFAULT_I18N_CONFIG: WebsiteI18nConfig = {
+  defaultLang: 'id',
+  showSwitcher: true,
+  id: {},
+  en: {},
+};
+
 export interface SiteContent {
   brandName: string;
   brandSub: string;
@@ -486,6 +559,8 @@ export interface SiteContent {
   testimonials: TestimonialItem[];
   adminLabels?: AdminLabels;
   artistProfile?: ArtistProfile;
+  musicConfig?: WebsiteMusicConfig;
+  i18nConfig?: WebsiteI18nConfig;
 }
 
 export const TESTIMONIALS: TestimonialItem[] = [

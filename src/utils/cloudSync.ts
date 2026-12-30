@@ -281,6 +281,83 @@ export async function sanitizeSiteContentForCloud(
         })
       : undefined;
 
+  const validPresets = new Set([
+    'piano-serenade',
+    'bridal-harp',
+    'paris-lounge',
+    'zen-spa',
+    'custom-audio',
+  ]);
+  const buildMusicConfig = () => {
+    const mc = merged.musicConfig;
+    if (!mc || typeof mc !== 'object') return undefined;
+    const rawAudioUrl = clampStr(mc.customAudioUrl, 450_000);
+    return stripUndefinedDeep({
+      enabled: Boolean(mc.enabled),
+      autoplay: Boolean(mc.autoplay),
+      preset: validPresets.has(mc.preset) ? mc.preset : 'piano-serenade',
+      customAudioUrl: rawAudioUrl,
+      customTrackName: clampStr(mc.customTrackName, 120),
+      volume: Math.min(1, Math.max(0.05, safeNonNegNum(mc.volume, 0.7))),
+    });
+  };
+
+  const sanitizeLangMap = (obj: unknown): Record<string, string> => {
+    if (!obj || typeof obj !== 'object') return {};
+    const allowedKeys = [
+      'navPortfolio',
+      'navProKit',
+      'navServices',
+      'navReviews',
+      'navProfile',
+      'heroCta',
+      'heroEyebrow',
+      'heroTitleStart',
+      'heroTitleAccent',
+      'heroTitleEnd',
+      'heroDesc',
+      'kitEyebrow',
+      'kitTitle',
+      'kitDesc1',
+      'kitDesc2',
+      'portfolioEyebrow',
+      'portfolioTitle',
+      'servicesEyebrow',
+      'servicesTitle',
+      'servicesSubtitle',
+      'bookPackageCta',
+      'testimonialsEyebrow',
+      'testimonialsTitle',
+      'profileSectionEyebrow',
+      'profileTitle',
+      'profileVerifiedBadge',
+      'certificatesHeading',
+      'artistRole',
+      'artistBio1',
+      'artistBio2',
+      'footerDesc',
+    ];
+    const src = obj as Record<string, unknown>;
+    const out: Record<string, string> = {};
+    for (const k of allowedKeys) {
+      if (typeof src[k] === 'string' && src[k].trim()) {
+        out[k] = clampStr(src[k], 1500);
+      }
+    }
+    return out;
+  };
+
+  const buildI18nConfig = () => {
+    const ic = merged.i18nConfig;
+    if (!ic || typeof ic !== 'object') return undefined;
+    return stripUndefinedDeep({
+      defaultLang: ic.defaultLang === 'en' ? 'en' : 'id',
+      showSwitcher: ic.showSwitcher !== false,
+      id: sanitizeLangMap(ic.id),
+      en: sanitizeLangMap(ic.en),
+    });
+  };
+
   const buildPayload = () =>
     stripUndefinedDeep({
       brandName: clampStr(merged.brandName, 150),
@@ -315,6 +392,8 @@ export async function sanitizeSiteContentForCloud(
       testimonials,
       ...(cleanAdminLabels ? { adminLabels: cleanAdminLabels } : {}),
       ...(buildArtistProfile() ? { artistProfile: buildArtistProfile() } : {}),
+      ...(buildMusicConfig() ? { musicConfig: buildMusicConfig() } : {}),
+      ...(buildI18nConfig() ? { i18nConfig: buildI18nConfig() } : {}),
     });
 
   let payload = buildPayload();

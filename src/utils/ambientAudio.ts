@@ -1,51 +1,211 @@
+import {
+  DEFAULT_MUSIC_CONFIG,
+  type MusicPresetId,
+  type WebsiteMusicConfig,
+} from '../data/studioData';
+
 /**
- * Luxury Atelier Ambient Instrumental Engine (Web Audio API)
- * Generates a warm, spa/salon-grade felt-piano & airy strings pad loop
- * with algorithmic stereo reverb — zero external audio dependencies, instant playback.
+ * Luxury Atelier Ambient Instrumental Engine (Web Audio API + Custom Audio File/URL)
+ * Supports 4 built-in studio-grade instrumental presets AND custom uploaded/linked MP3/audio tracks.
  */
 
 export type AmbientAudioState = 'playing' | 'muted' | 'blocked';
 
 type StateListener = (state: AmbientAudioState) => void;
 
-// Lush quiet-luxury chord progression in C Major / A Minor 9th (Hz)
-// Cmaj9 -> Am9 -> Fmaj9 -> G6/9
-const CHORDS: {
-  pad: number[];
-  arp: number[];
-  bass: number;
-}[] = [
+export interface MusicPresetMeta {
+  id: MusicPresetId;
+  name: string;
+  mood: string;
+  description: string;
+}
+
+export const MUSIC_PRESETS: MusicPresetMeta[] = [
   {
-    bass: 130.81, // C3
-    pad: [261.63, 329.63, 392.0, 493.88], // C4 E4 G4 B4
-    arp: [523.25, 587.33, 659.25, 783.99, 659.25, 587.33], // C5 D5 E5 G5 E5 D5
+    id: 'piano-serenade',
+    name: 'Atelier Felt Piano & Strings',
+    mood: 'Soft · Romantis',
+    description: 'Alunan felt piano lembut berpadu warm strings untuk nuansa bridal & luxury.',
   },
   {
-    bass: 110.0, // A2
-    pad: [220.0, 261.63, 329.63, 493.88], // A3 C4 E4 B4
-    arp: [440.0, 523.25, 659.25, 587.33, 523.25, 493.88], // A4 C5 E5 D5 C5 B4
+    id: 'bridal-harp',
+    name: 'Bridal Harp & Warm Pad',
+    mood: 'Anggun · Cerah',
+    description: 'Petikan harpa halus bernuansa G Major yang sakral, tenang, dan elegan.',
   },
   {
-    bass: 87.31, // F2
-    pad: [174.61, 261.63, 329.63, 392.0], // F3 C4 E4 G4
-    arp: [523.25, 659.25, 783.99, 659.25, 587.33, 523.25], // C5 E5 G5 E5 D5 C5
+    id: 'paris-lounge',
+    name: 'Parisian Velvet Rhodes',
+    mood: 'Editorial · Modern',
+    description: 'Sentuhan electric piano hangat ala butik fashion Paris untuk tampilan modern.',
   },
   {
-    bass: 98.0, // G2
-    pad: [196.0, 293.66, 329.63, 440.0], // G3 D4 E4 A4
-    arp: [493.88, 587.33, 659.25, 587.33, 493.88, 440.0], // B4 D5 E5 D5 B4 A4
+    id: 'zen-spa',
+    name: 'Minimalist Zen Chimes',
+    mood: 'Tenang · Spa',
+    description: 'Harmoni lonceng kristal pentatonik yang menenangkan dan minimalis.',
+  },
+  {
+    id: 'custom-audio',
+    name: 'Lagu Custom (URL / Upload MP3)',
+    mood: 'Pilihan Sendiri',
+    description: 'Gunakan lagu pilihan Anda sendiri via link audio (.mp3/.m4a) atau upload file kecil.',
   },
 ];
 
-const MASTER_VOLUME = 0.28;
-const STEP_SECONDS = 0.92; // Gentle ~65 BPM meditative pulse
+interface ChordSpec {
+  bass: number;
+  pad: number[];
+  arp: number[];
+}
+
+interface PresetSynthProfile {
+  stepSeconds: number;
+  osc1Type: OscillatorType;
+  osc2Type: OscillatorType;
+  filterStart: number;
+  filterEnd: number;
+  noteDuration: number;
+  attack: number;
+  chords: ChordSpec[];
+}
+
+const SYNTH_PROFILES: Record<Exclude<MusicPresetId, 'custom-audio'>, PresetSynthProfile> = {
+  'piano-serenade': {
+    stepSeconds: 0.92,
+    osc1Type: 'sine',
+    osc2Type: 'triangle',
+    filterStart: 1450,
+    filterEnd: 420,
+    noteDuration: 3.4,
+    attack: 0.025,
+    chords: [
+      {
+        bass: 130.81,
+        pad: [261.63, 329.63, 392.0, 493.88],
+        arp: [523.25, 587.33, 659.25, 783.99, 659.25, 587.33],
+      },
+      {
+        bass: 110.0,
+        pad: [220.0, 261.63, 329.63, 493.88],
+        arp: [440.0, 523.25, 659.25, 587.33, 523.25, 493.88],
+      },
+      {
+        bass: 87.31,
+        pad: [174.61, 261.63, 329.63, 392.0],
+        arp: [523.25, 659.25, 783.99, 659.25, 587.33, 523.25],
+      },
+      {
+        bass: 98.0,
+        pad: [196.0, 293.66, 329.63, 440.0],
+        arp: [493.88, 587.33, 659.25, 587.33, 493.88, 440.0],
+      },
+    ],
+  },
+  'bridal-harp': {
+    stepSeconds: 0.72,
+    osc1Type: 'triangle',
+    osc2Type: 'sine',
+    filterStart: 2200,
+    filterEnd: 680,
+    noteDuration: 2.8,
+    attack: 0.012,
+    chords: [
+      {
+        bass: 98.0, // G2
+        pad: [196.0, 246.94, 293.66, 369.99], // Gmaj7
+        arp: [392.0, 493.88, 587.33, 739.99, 783.99, 587.33],
+      },
+      {
+        bass: 82.41, // E2
+        pad: [164.81, 246.94, 293.66, 369.99], // Em9
+        arp: [329.63, 493.88, 587.33, 659.25, 587.33, 493.88],
+      },
+      {
+        bass: 130.81, // C3
+        pad: [261.63, 329.63, 392.0, 493.88], // Cmaj7
+        arp: [523.25, 659.25, 783.99, 987.77, 783.99, 659.25],
+      },
+      {
+        bass: 146.83, // D3
+        pad: [293.66, 369.99, 440.0, 587.33], // Dadd9
+        arp: [587.33, 659.25, 739.99, 880.0, 739.99, 659.25],
+      },
+    ],
+  },
+  'paris-lounge': {
+    stepSeconds: 0.86,
+    osc1Type: 'sine',
+    osc2Type: 'sine',
+    filterStart: 1200,
+    filterEnd: 380,
+    noteDuration: 3.1,
+    attack: 0.035,
+    chords: [
+      {
+        bass: 87.31, // F2
+        pad: [174.61, 220.0, 261.63, 329.63], // Fmaj9
+        arp: [349.23, 440.0, 523.25, 659.25, 587.33, 523.25],
+      },
+      {
+        bass: 73.42, // D2
+        pad: [146.83, 220.0, 261.63, 329.63], // Dm9
+        arp: [440.0, 523.25, 659.25, 587.33, 440.0, 392.0],
+      },
+      {
+        bass: 116.54, // Bb2
+        pad: [233.08, 293.66, 349.23, 440.0], // Bbmaj7
+        arp: [466.16, 587.33, 698.46, 659.25, 587.33, 466.16],
+      },
+      {
+        bass: 130.81, // C3
+        pad: [261.63, 329.63, 392.0, 466.16], // C9sus
+        arp: [523.25, 587.33, 659.25, 587.33, 523.25, 440.0],
+      },
+    ],
+  },
+  'zen-spa': {
+    stepSeconds: 1.18,
+    osc1Type: 'sine',
+    osc2Type: 'sine',
+    filterStart: 1800,
+    filterEnd: 650,
+    noteDuration: 4.5,
+    attack: 0.04,
+    chords: [
+      {
+        bass: 146.83, // D3
+        pad: [293.66, 329.63, 440.0, 587.33],
+        arp: [587.33, 659.25, 739.99, 880.0, 739.99, 659.25],
+      },
+      {
+        bass: 110.0, // A2
+        pad: [220.0, 293.66, 329.63, 440.0],
+        arp: [659.25, 739.99, 880.0, 1174.66, 880.0, 739.99],
+      },
+      {
+        bass: 98.0, // G2
+        pad: [196.0, 293.66, 369.99, 440.0],
+        arp: [587.33, 739.99, 880.0, 739.99, 659.25, 587.33],
+      },
+      {
+        bass: 123.47, // B2
+        pad: [246.94, 293.66, 369.99, 440.0],
+        arp: [587.33, 659.25, 880.0, 659.25, 587.33, 493.88],
+      },
+    ],
+  },
+};
+
 const STEPS_PER_CHORD = 6;
+const BASE_SYNTH_GAIN = 0.38;
 
 class AmbientAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private dryGain: GainNode | null = null;
   private convolver: ConvolverNode | null = null;
+  private htmlAudio: HTMLAudioElement | null = null;
   private timerId: number | null = null;
   private chordIndex = 0;
   private stepInChord = 0;
@@ -53,9 +213,14 @@ class AmbientAudioEngine {
   private isRunning = false;
   private state: AmbientAudioState = 'blocked';
   private listeners = new Set<StateListener>();
+  private config: WebsiteMusicConfig = { ...DEFAULT_MUSIC_CONFIG };
 
   public getState(): AmbientAudioState {
     return this.state;
+  }
+
+  public getConfig(): WebsiteMusicConfig {
+    return this.config;
   }
 
   public subscribe(listener: StateListener): () => void {
@@ -72,6 +237,46 @@ class AmbientAudioEngine {
     this.listeners.forEach((fn) => fn(next));
   }
 
+  public configure(nextConfig: Partial<WebsiteMusicConfig>) {
+    const prev = this.config;
+    const merged: WebsiteMusicConfig = {
+      ...DEFAULT_MUSIC_CONFIG,
+      ...nextConfig,
+      volume: Math.min(1, Math.max(0.05, Number(nextConfig.volume ?? prev.volume ?? 0.7))),
+    };
+    const trackChanged =
+      prev.preset !== merged.preset ||
+      (prev.customAudioUrl || '') !== (merged.customAudioUrl || '');
+
+    this.config = merged;
+
+    // Live volume update
+    if (this.masterGain && this.ctx && this.state === 'playing') {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.linearRampToValueAtTime(
+        BASE_SYNTH_GAIN * this.config.volume,
+        now + 0.2
+      );
+    }
+    if (this.htmlAudio) {
+      this.htmlAudio.volume = Math.min(1, Math.max(0.05, this.config.volume));
+    }
+
+    if (!merged.enabled) {
+      this.stopAndRelease();
+      this.setState('muted');
+      return;
+    }
+
+    if (trackChanged && this.state === 'playing') {
+      this.stopCurrentPlayback();
+      this.chordIndex = 0;
+      this.stepInChord = 0;
+      void this.tryStart(true);
+    }
+  }
+
   private createImpulseResponse(ctx: AudioContext, duration = 2.6, decay = 2.8): AudioBuffer {
     const sampleRate = ctx.sampleRate;
     const length = Math.floor(sampleRate * duration);
@@ -81,7 +286,6 @@ class AmbientAudioEngine {
       let prev = 0;
       for (let i = 0; i < length; i++) {
         const env = Math.pow(1 - i / length, decay);
-        // Smooth warm low-passed noise for silky room ambience
         const white = Math.random() * 2 - 1;
         prev = prev * 0.72 + white * 0.28;
         data[i] = prev * env;
@@ -125,14 +329,28 @@ class AmbientAudioEngine {
     return ctx;
   }
 
-  private playFeltPianoNote(freq: number, startTime: number, velocity = 0.22, duration = 3.4) {
+  private getActiveSynthProfile(): PresetSynthProfile {
+    if (this.config.preset !== 'custom-audio' && SYNTH_PROFILES[this.config.preset]) {
+      return SYNTH_PROFILES[this.config.preset];
+    }
+    return SYNTH_PROFILES['piano-serenade'];
+  }
+
+  private playSynthNote(
+    freq: number,
+    startTime: number,
+    velocity: number,
+    profile: PresetSynthProfile,
+    durationOverride?: number
+  ) {
     if (!this.ctx || !this.dryGain || !this.convolver) return;
     const ctx = this.ctx;
+    const duration = durationOverride ?? profile.noteDuration;
 
     const osc1 = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
-    osc1.type = 'sine';
-    osc2.type = 'triangle';
+    osc1.type = profile.osc1Type;
+    osc2.type = profile.osc2Type;
     osc1.frequency.setValueAtTime(freq, startTime);
     osc2.frequency.setValueAtTime(freq * 2, startTime);
 
@@ -141,12 +359,12 @@ class AmbientAudioEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1450, startTime);
-    filter.frequency.exponentialRampToValueAtTime(420, startTime + duration);
+    filter.frequency.setValueAtTime(profile.filterStart, startTime);
+    filter.frequency.exponentialRampToValueAtTime(profile.filterEnd, startTime + duration);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, startTime);
-    env.gain.linearRampToValueAtTime(velocity, startTime + 0.025);
+    env.gain.linearRampToValueAtTime(velocity, startTime + profile.attack);
     env.gain.exponentialRampToValueAtTime(0.0008, startTime + duration);
 
     osc1.connect(filter);
@@ -173,7 +391,7 @@ class AmbientAudioEngine {
       oscA.type = idx === 0 ? 'sine' : 'triangle';
       oscB.type = 'sine';
       oscA.frequency.setValueAtTime(freq, startTime);
-      oscB.frequency.setValueAtTime(freq * 1.0025, startTime); // Warm subtle chorus detune
+      oscB.frequency.setValueAtTime(freq * 1.0025, startTime);
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
@@ -201,45 +419,43 @@ class AmbientAudioEngine {
 
   private scheduleTick() {
     if (!this.ctx || !this.isRunning || this.ctx.state !== 'running') return;
+    const profile = this.getActiveSynthProfile();
     const now = this.ctx.currentTime + 0.04;
-    const chord = CHORDS[this.chordIndex];
+    const chord = profile.chords[this.chordIndex % profile.chords.length];
 
-    // On first beat of each bar, swell the warm luxury string pad
     if (this.stepInChord === 0) {
-      this.playWarmPadChord(chord.pad, chord.bass, now, STEP_SECONDS * STEPS_PER_CHORD);
-      // Soft warm bass piano touch
-      this.playFeltPianoNote(chord.bass * 2, now, 0.14, 4.2);
+      this.playWarmPadChord(chord.pad, chord.bass, now, profile.stepSeconds * STEPS_PER_CHORD);
+      this.playSynthNote(chord.bass * 2, now, 0.14, profile, 4.2);
     }
 
-    // Play delicate felt-piano arpeggio note with slight musical breathing
     const arpFreq = chord.arp[this.stepInChord % chord.arp.length];
     if (this.stepInChord !== 4 || this.chordIndex % 2 === 0) {
       const velocity = this.stepInChord === 0 ? 0.21 : this.stepInChord === 2 ? 0.17 : 0.13;
-      this.playFeltPianoNote(arpFreq, now, velocity, 3.3);
+      this.playSynthNote(arpFreq, now, velocity, profile);
     }
 
-    // Occasional high shimmer harmonic on beat 3
     if (this.stepInChord === 3 && this.chordIndex % 2 === 1) {
-      this.playFeltPianoNote(arpFreq * 2, now + 0.12, 0.065, 3.8);
+      this.playSynthNote(arpFreq * 2, now + 0.12, 0.065, profile, 3.8);
     }
 
     this.stepInChord += 1;
     if (this.stepInChord >= STEPS_PER_CHORD) {
       this.stepInChord = 0;
-      this.chordIndex = (this.chordIndex + 1) % CHORDS.length;
+      this.chordIndex = (this.chordIndex + 1) % profile.chords.length;
     }
   }
 
-  private startLoop() {
+  private startSynthLoop() {
     if (this.timerId !== null) return;
+    const profile = this.getActiveSynthProfile();
     this.isRunning = true;
     this.scheduleTick();
     this.timerId = window.setInterval(() => {
       this.scheduleTick();
-    }, STEP_SECONDS * 1000);
+    }, profile.stepSeconds * 1000);
   }
 
-  private stopLoop() {
+  private stopSynthLoop() {
     this.isRunning = false;
     if (this.timerId !== null) {
       window.clearInterval(this.timerId);
@@ -247,24 +463,77 @@ class AmbientAudioEngine {
     }
   }
 
-  /**
-   * Attempts to start ambient music automatically.
-   * Returns true if playing immediately, or false if browser autoplay policy requires a gesture.
-   */
+  private stopHtmlAudio() {
+    if (this.htmlAudio) {
+      try {
+        this.htmlAudio.pause();
+        this.htmlAudio.currentTime = 0;
+      } catch {
+        // Ignore
+      }
+      this.htmlAudio = null;
+    }
+  }
+
+  private stopCurrentPlayback() {
+    this.stopSynthLoop();
+    this.stopHtmlAudio();
+    if (this.ctx && this.masterGain) {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setValueAtTime(0.0001, now);
+    }
+  }
+
+  private async tryStartCustomAudio(url: string): Promise<boolean> {
+    if (typeof window === 'undefined' || !url.trim()) return false;
+    this.stopSynthLoop();
+    this.stopHtmlAudio();
+
+    const audio = new Audio(url.trim());
+    audio.loop = true;
+    audio.volume = Math.min(1, Math.max(0.05, this.config.volume));
+    audio.preload = 'auto';
+    this.htmlAudio = audio;
+
+    try {
+      await audio.play();
+      this.setState('playing');
+      return true;
+    } catch {
+      this.setState('blocked');
+      return false;
+    }
+  }
+
   public async tryStart(fromUserGesture = false): Promise<boolean> {
-    if (this.isMutedByUser && !fromUserGesture) {
+    if (!this.config.enabled && !fromUserGesture) {
       this.setState('muted');
       return false;
     }
-
-    const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) {
+    if (this.isMutedByUser && !fromUserGesture) {
       this.setState('muted');
       return false;
     }
 
     if (fromUserGesture) {
       this.isMutedByUser = false;
+    }
+
+    // Custom MP3 / audio URL mode
+    if (
+      this.config.preset === 'custom-audio' &&
+      this.config.customAudioUrl &&
+      this.config.customAudioUrl.trim()
+    ) {
+      return this.tryStartCustomAudio(this.config.customAudioUrl);
+    }
+
+    this.stopHtmlAudio();
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) {
+      this.setState('muted');
+      return false;
     }
 
     try {
@@ -280,8 +549,11 @@ class AmbientAudioEngine {
       const now = ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-      this.masterGain.gain.linearRampToValueAtTime(MASTER_VOLUME, now + 1.2);
-      this.startLoop();
+      this.masterGain.gain.linearRampToValueAtTime(
+        BASE_SYNTH_GAIN * this.config.volume,
+        now + 1.0
+      );
+      this.startSynthLoop();
       this.setState('playing');
       return true;
     }
@@ -292,13 +564,14 @@ class AmbientAudioEngine {
 
   public mute(): void {
     this.isMutedByUser = true;
+    this.stopHtmlAudio();
     if (this.ctx && this.masterGain) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
       this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.35);
     }
-    this.stopLoop();
+    this.stopSynthLoop();
     this.setState('muted');
   }
 
@@ -310,16 +583,10 @@ class AmbientAudioEngine {
     }
   }
 
-  /**
-   * Cleanly pauses audio when leaving the public website (e.g., entering Studio Admin).
-   */
   public stopAndRelease(): void {
-    this.stopLoop();
-    if (this.ctx && this.masterGain) {
+    this.stopCurrentPlayback();
+    if (this.ctx) {
       try {
-        const now = this.ctx.currentTime;
-        this.masterGain.gain.cancelScheduledValues(now);
-        this.masterGain.gain.setValueAtTime(0.0001, now);
         void this.ctx.suspend();
       } catch {
         // Ignore suspend errors

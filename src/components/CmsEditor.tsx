@@ -1,8 +1,41 @@
-import React, { useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Plus, Printer, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
-import { DEFAULT_ARTIST_PROFILE, formatIDR, type ArtistProfile, type PrintSettings, type SiteContent, type PortfolioLook, type TestimonialItem } from '../data/studioData';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Globe,
+  Music,
+  Play,
+  Plus,
+  Printer,
+  RotateCcw,
+  Save,
+  Square,
+  Trash2,
+  Upload,
+  Volume2,
+} from 'lucide-react';
+import {
+  DEFAULT_ARTIST_PROFILE,
+  DEFAULT_I18N_CONFIG,
+  DEFAULT_MUSIC_CONFIG,
+  formatIDR,
+  type ArtistProfile,
+  type MusicPresetId,
+  type PrintSettings,
+  type SiteContent,
+  type PortfolioLook,
+  type TestimonialItem,
+  type WebsiteI18nConfig,
+  type WebsiteLangOverrides,
+  type WebsiteMusicConfig,
+} from '../data/studioData';
 import { PrintSettingsPanel } from './PrintSettingsPanel';
 import { buildPricelistPrintHtml, downloadPricelistPdf } from '../utils/pricelistPdf';
+import { MUSIC_PRESETS, ambientAudio } from '../utils/ambientAudio';
 
 interface CmsEditorProps {
   content: SiteContent;
@@ -12,7 +45,16 @@ interface CmsEditorProps {
   onReset: () => void;
 }
 
-type CmsSection = 'hero' | 'kit' | 'portfolio' | 'packages' | 'testimonials' | 'profile' | 'print';
+type CmsSection =
+  | 'hero'
+  | 'portfolio'
+  | 'kit'
+  | 'packages'
+  | 'testimonials'
+  | 'profile'
+  | 'language'
+  | 'music'
+  | 'print';
 
 import { compressFileToDataUrl } from '../utils/cloudSync';
 
@@ -119,10 +161,31 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
   const [savedNotice, setSavedNotice] = useState(false);
   const [expandedPkgId, setExpandedPkgId] = useState<string | null>(null);
   const [downloadingPricelistPdf, setDownloadingPricelistPdf] = useState(false);
+  const [editLangTab, setEditLangTab] = useState<'id' | 'en'>('en');
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [audioUploadError, setAudioUploadError] = useState('');
+
+  useEffect(() => {
+    return () => {
+      ambientAudio.stopAndRelease();
+    };
+  }, []);
 
   const artistProfileDraft: ArtistProfile = {
     ...DEFAULT_ARTIST_PROFILE,
     ...(draft.artistProfile || {}),
+  };
+
+  const musicDraft: WebsiteMusicConfig = {
+    ...DEFAULT_MUSIC_CONFIG,
+    ...(draft.musicConfig || {}),
+  };
+
+  const i18nDraft: WebsiteI18nConfig = {
+    ...DEFAULT_I18N_CONFIG,
+    ...(draft.i18nConfig || {}),
+    id: { ...(draft.i18nConfig?.id || {}) },
+    en: { ...(draft.i18nConfig?.en || {}) },
   };
 
   const updateArtistProfile = (patch: Partial<ArtistProfile>) => {
@@ -134,6 +197,67 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
         ...patch,
       },
     }));
+  };
+
+  const updateMusicConfig = (patch: Partial<WebsiteMusicConfig>) => {
+    const nextMusic: WebsiteMusicConfig = {
+      ...DEFAULT_MUSIC_CONFIG,
+      ...(draft.musicConfig || {}),
+      ...patch,
+    };
+    setDraft((prev) => ({
+      ...prev,
+      musicConfig: nextMusic,
+    }));
+    if (previewPlaying) {
+      ambientAudio.configure(nextMusic);
+      if (!nextMusic.enabled) {
+        setPreviewPlaying(false);
+      }
+    }
+  };
+
+  const updateI18nConfig = (patch: Partial<WebsiteI18nConfig>) => {
+    setDraft((prev) => ({
+      ...prev,
+      i18nConfig: {
+        ...DEFAULT_I18N_CONFIG,
+        ...(prev.i18nConfig || {}),
+        ...patch,
+      },
+    }));
+  };
+
+  const updateLangOverride = (
+    langKey: 'id' | 'en',
+    field: keyof WebsiteLangOverrides,
+    value: string
+  ) => {
+    setDraft((prev) => {
+      const current = prev.i18nConfig || DEFAULT_I18N_CONFIG;
+      return {
+        ...prev,
+        i18nConfig: {
+          ...DEFAULT_I18N_CONFIG,
+          ...current,
+          [langKey]: {
+            ...(current[langKey] || {}),
+            [field]: value,
+          },
+        },
+      };
+    });
+  };
+
+  const handleToggleMusicPreview = async () => {
+    if (previewPlaying) {
+      ambientAudio.stopAndRelease();
+      setPreviewPlaying(false);
+      return;
+    }
+    ambientAudio.configure({ ...musicDraft, enabled: true });
+    const ok = await ambientAudio.tryStart(true);
+    setPreviewPlaying(ok);
   };
 
   const handleSaveAll = () => {
@@ -150,6 +274,8 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
           .map((s) => s.trim())
           .filter(Boolean),
       },
+      musicConfig: musicDraft,
+      i18nConfig: i18nDraft,
     };
     onSave(updated);
     onSavePrintSettings(draftPrint);
@@ -297,11 +423,13 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
           {(
             [
               ['hero', 'Header & Hero'],
-              ['kit', 'Pro-Kit & Narasi'],
               ['portfolio', 'Foto Portofolio'],
+              ['kit', 'Pro-Kit & Narasi'],
               ['packages', 'Paket & Harga'],
               ['testimonials', 'Ulasan & Testimoni'],
               ['profile', 'Profile & Kontak'],
+              ['language', 'Bahasa (ID / EN)'],
+              ['music', 'Musik & Lagu'],
               ['print', 'Format Cetak'],
             ] as const
           ).map(([id, label]) => (
@@ -1601,6 +1729,616 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
             </div>
           </div>
         </>
+      )}
+
+      {/* LANGUAGE (ID / EN) CUSTOM EDITOR */}
+      {section === 'language' && (
+        <>
+          <div className="panel">
+            <div className="panel-header">
+              <div>
+                <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Globe size={18} /> Pengaturan 2 Bahasa (Indonesia &amp; English)
+                </h2>
+                <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                  Atur bahasa utama website, tombol pilihan bahasa di header, dan ubah teks kustom untuk Bahasa Indonesia maupun Bahasa Inggris.
+                </p>
+              </div>
+            </div>
+            <div className="panel-body">
+              <div className="form-grid">
+                <div className="form-group">
+                  <label className="form-label">Bahasa Default Website</label>
+                  <select
+                    className="form-select"
+                    value={i18nDraft.defaultLang}
+                    onChange={(e) =>
+                      updateI18nConfig({
+                        defaultLang: e.target.value === 'en' ? 'en' : 'id',
+                      })
+                    }
+                  >
+                    <option value="id">Indonesia (ID)</option>
+                    <option value="en">English (EN)</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Tombol Ganti Bahasa (ID / EN)</label>
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '10px 12px',
+                      border: '1px solid var(--border-strong)',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--bg-ivory)',
+                      cursor: 'pointer',
+                      fontSize: '0.84rem',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={i18nDraft.showSwitcher !== false}
+                      onChange={(e) =>
+                        updateI18nConfig({ showSwitcher: e.target.checked })
+                      }
+                    />
+                    <span>Tampilkan tombol ID / EN di pojok kanan atas website</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="panel">
+            <div className="panel-header" style={{ flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <h2 className="panel-title">Custom Teks Website per Bahasa</h2>
+                <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                  Kosongkan kolom jika ingin menggunakan teks bawaan otomatis.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className={`filter-btn ${editLangTab === 'id' ? 'active' : ''}`}
+                  onClick={() => setEditLangTab('id')}
+                >
+                  Indonesia (ID)
+                </button>
+                <button
+                  type="button"
+                  className={`filter-btn ${editLangTab === 'en' ? 'active' : ''}`}
+                  onClick={() => setEditLangTab('en')}
+                >
+                  English (EN)
+                </button>
+              </div>
+            </div>
+            <div className="panel-body">
+              {(() => {
+                const cur = (editLangTab === 'en' ? i18nDraft.en : i18nDraft.id) || {};
+                const isEn = editLangTab === 'en';
+                const setF = (key: keyof WebsiteLangOverrides) => (
+                  e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+                ) => updateLangOverride(editLangTab, key, e.target.value);
+
+                return (
+                  <>
+                    <div
+                      style={{
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        letterSpacing: '0.12em',
+                        textTransform: 'uppercase',
+                        color: 'var(--text-muted)',
+                        marginBottom: 10,
+                      }}
+                    >
+                      1. Menu Navigasi Atas &amp; Tombol Hero ({isEn ? 'English' : 'Indonesia'})
+                    </div>
+                    <div className="form-grid">
+                      <div className="form-group">
+                        <label className="form-label">Menu Portofolio</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'Portfolio' : 'Portofolio'}
+                          value={cur.navPortfolio || ''}
+                          onChange={setF('navPortfolio')}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Menu Pro Kit</label>
+                        <input
+                          className="form-input"
+                          placeholder="Pro Kit"
+                          value={cur.navProKit || ''}
+                          onChange={setF('navProKit')}
+                        />
+                      </div>
+                    </div>
+                    <div className="form-grid">
+                      <div className="form-group">
+                        <label className="form-label">Menu Layanan</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'Services' : 'Layanan'}
+                          value={cur.navServices || ''}
+                          onChange={setF('navServices')}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Menu Testimoni</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'Reviews' : 'Testimoni'}
+                          value={cur.navReviews || ''}
+                          onChange={setF('navReviews')}
+                        />
+                      </div>
+                    </div>
+                    <div className="form-grid">
+                      <div className="form-group">
+                        <label className="form-label">Menu Profile</label>
+                        <input
+                          className="form-input"
+                          placeholder="Profile"
+                          value={cur.navProfile || ''}
+                          onChange={setF('navProfile')}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Tombol Reservasi Hero</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'Check Availability & Book' : 'Cek Jadwal & Reservasi'}
+                          value={cur.heroCta || ''}
+                          onChange={setF('heroCta')}
+                        />
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        letterSpacing: '0.12em',
+                        textTransform: 'uppercase',
+                        color: 'var(--text-muted)',
+                        margin: '16px 0 10px',
+                        paddingTop: 14,
+                        borderTop: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      2. Hero &amp; Pro Kit ({isEn ? 'English' : 'Indonesia'})
+                    </div>
+                    <div className="form-grid">
+                      <div className="form-group">
+                        <label className="form-label">Headline Awal Hero</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'Timeless beauty, ' : draft.heroTitleStart}
+                          value={cur.heroTitleStart || ''}
+                          onChange={setF('heroTitleStart')}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Kata Aksen Hero</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'perfected' : draft.heroTitleAccent}
+                          value={cur.heroTitleAccent || ''}
+                          onChange={setF('heroTitleAccent')}
+                        />
+                      </div>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Headline Akhir Hero</label>
+                      <input
+                        className="form-input"
+                        placeholder={isEn ? ' for your most memorable day.' : draft.heroTitleEnd}
+                        value={cur.heroTitleEnd || ''}
+                        onChange={setF('heroTitleEnd')}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Deskripsi Hero</label>
+                      <textarea
+                        className="form-textarea"
+                        rows={2}
+                        placeholder={isEn ? 'Editorial makeup artistry...' : draft.heroDesc}
+                        value={cur.heroDesc || ''}
+                        onChange={setF('heroDesc')}
+                      />
+                    </div>
+                    <div className="form-grid">
+                      <div className="form-group">
+                        <label className="form-label">Judul Pro Kit</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'Healthy, radiant skin...' : draft.kitTitle}
+                          value={cur.kitTitle || ''}
+                          onChange={setF('kitTitle')}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Eyebrow Pro Kit</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'World-Class Standard' : draft.kitEyebrow}
+                          value={cur.kitEyebrow || ''}
+                          onChange={setF('kitEyebrow')}
+                        />
+                      </div>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Narasi Pro Kit 1</label>
+                      <textarea
+                        className="form-textarea"
+                        rows={2}
+                        value={cur.kitDesc1 || ''}
+                        onChange={setF('kitDesc1')}
+                      />
+                    </div>
+
+                    <div
+                      style={{
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        letterSpacing: '0.12em',
+                        textTransform: 'uppercase',
+                        color: 'var(--text-muted)',
+                        margin: '16px 0 10px',
+                        paddingTop: 14,
+                        borderTop: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      3. Judul Portofolio, Layanan, Testimoni &amp; Profile ({isEn ? 'English' : 'Indonesia'})
+                    </div>
+                    <div className="form-grid">
+                      <div className="form-group">
+                        <label className="form-label">Judul Portofolio</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'Selected Portfolio' : 'Portofolio Pilihan'}
+                          value={cur.portfolioTitle || ''}
+                          onChange={setF('portfolioTitle')}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Judul Layanan &amp; Paket</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'Services & Packages' : 'Layanan & Paket'}
+                          value={cur.servicesTitle || ''}
+                          onChange={setF('servicesTitle')}
+                        />
+                      </div>
+                    </div>
+                    <div className="form-grid">
+                      <div className="form-group">
+                        <label className="form-label">Tombol Reservasi Paket</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'Book This Package' : 'Reservasi Paket Ini'}
+                          value={cur.bookPackageCta || ''}
+                          onChange={setF('bookPackageCta')}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Judul Testimoni</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'Trusted by Our Clients' : 'Kepercayaan Klien Kami'}
+                          value={cur.testimonialsTitle || ''}
+                          onChange={setF('testimonialsTitle')}
+                        />
+                      </div>
+                    </div>
+                    <div className="form-grid">
+                      <div className="form-group">
+                        <label className="form-label">Judul Bagian Profile</label>
+                        <input
+                          className="form-input"
+                          placeholder="Profile"
+                          value={cur.profileTitle || ''}
+                          onChange={setF('profileTitle')}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Judul Area Sertifikat</label>
+                        <input
+                          className="form-input"
+                          placeholder={isEn ? 'Certificates' : 'Sertifikat'}
+                          value={cur.certificatesHeading || ''}
+                          onChange={setF('certificatesHeading')}
+                        />
+                      </div>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Bio Artist Paragraf 1 ({isEn ? 'EN' : 'ID'})</label>
+                      <textarea
+                        className="form-textarea"
+                        rows={2}
+                        placeholder={artistProfileDraft.bio1}
+                        value={cur.artistBio1 || ''}
+                        onChange={setF('artistBio1')}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Bio Artist Paragraf 2 ({isEn ? 'EN' : 'ID'})</label>
+                      <textarea
+                        className="form-textarea"
+                        rows={2}
+                        placeholder={artistProfileDraft.bio2}
+                        value={cur.artistBio2 || ''}
+                        onChange={setF('artistBio2')}
+                      />
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Deskripsi Singkat Studio ({isEn ? 'EN' : 'ID'})</label>
+                      <textarea
+                        className="form-textarea"
+                        rows={2}
+                        placeholder={draft.footerDesc}
+                        value={cur.footerDesc || ''}
+                        onChange={setF('footerDesc')}
+                      />
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* BACKGROUND MUSIC & SONG SWITCHER */}
+      {section === 'music' && (
+        <div className="panel">
+          <div className="panel-header" style={{ flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Music size={18} /> Musik Latar &amp; Ganti Lagu Website
+              </h2>
+              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                Pilih instrumen musik bawaan atau ganti dengan lagu pilihan Anda sendiri. Klik &ldquo;Tes Lagu&rdquo; untuk mendengarkan langsung.
+              </p>
+            </div>
+            <button
+              type="button"
+              className={previewPlaying ? 'btn-primary btn-sm' : 'btn-outline btn-sm'}
+              onClick={() => void handleToggleMusicPreview()}
+            >
+              {previewPlaying ? <Square size={13} /> : <Play size={13} />}
+              {previewPlaying ? 'Hentikan Tes' : 'Tes Lagu'}
+            </button>
+          </div>
+          <div className="panel-body">
+            <div className="form-grid" style={{ marginBottom: 16 }}>
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '12px 14px',
+                  border: '1px solid var(--border-strong)',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--bg-ivory)',
+                  cursor: 'pointer',
+                  fontSize: '0.84rem',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={musicDraft.enabled}
+                  onChange={(e) => updateMusicConfig({ enabled: e.target.checked })}
+                />
+                <span>Aktifkan musik latar di website publik</span>
+              </label>
+
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '12px 14px',
+                  border: '1px solid var(--border-strong)',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--bg-ivory)',
+                  cursor: 'pointer',
+                  fontSize: '0.84rem',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={musicDraft.autoplay}
+                  disabled={!musicDraft.enabled}
+                  onChange={(e) => updateMusicConfig({ autoplay: e.target.checked })}
+                />
+                <span>Putar otomatis saat pengunjung membuka website</span>
+              </label>
+            </div>
+
+            <div className="form-group">
+              <label
+                className="form-label"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Volume2 size={13} /> Volume Musik
+                </span>
+                <span>{Math.round((musicDraft.volume || 0.7) * 100)}%</span>
+              </label>
+              <input
+                type="range"
+                min={10}
+                max={100}
+                step={5}
+                value={Math.round((musicDraft.volume || 0.7) * 100)}
+                onChange={(e) =>
+                  updateMusicConfig({ volume: Number(e.target.value) / 100 })
+                }
+                style={{ width: '100%', accentColor: '#141414' }}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Pilih Lagu / Instrumen</label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                {MUSIC_PRESETS.map((preset) => {
+                  const selected = musicDraft.preset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => updateMusicConfig({ preset: preset.id as MusicPresetId })}
+                      style={{
+                        textAlign: 'left',
+                        padding: '13px 14px',
+                        borderRadius: 'var(--radius-sm)',
+                        border: selected ? '1.5px solid #141414' : '1px solid var(--border-subtle)',
+                        background: selected ? '#141414' : 'var(--bg-ivory)',
+                        color: selected ? '#ffffff' : 'var(--text-primary)',
+                        cursor: 'pointer',
+                        transition: 'all 0.18s ease',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+                        <strong style={{ fontSize: '0.84rem' }}>{preset.name}</strong>
+                        {selected && <Check size={14} />}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: '0.68rem',
+                          letterSpacing: '0.08em',
+                          textTransform: 'uppercase',
+                          opacity: selected ? 0.72 : 0.6,
+                          marginBottom: 5,
+                        }}
+                      >
+                        {preset.mood}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: '0.74rem',
+                          lineHeight: 1.45,
+                          opacity: selected ? 0.85 : 0.72,
+                        }}
+                      >
+                        {preset.description}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {musicDraft.preset === 'custom-audio' && (
+              <div
+                style={{
+                  padding: 16,
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-strong)',
+                  background: 'var(--bg-ivory)',
+                  marginTop: 12,
+                }}
+              >
+                <div className="form-group">
+                  <label className="form-label">Nama Lagu (Opsional)</label>
+                  <input
+                    className="form-input"
+                    placeholder="mis. Piano Bridal Instrumental"
+                    value={musicDraft.customTrackName || ''}
+                    onChange={(e) =>
+                      updateMusicConfig({ customTrackName: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Link Audio Langsung (URL .mp3 / .m4a / .ogg)</label>
+                  <input
+                    className="form-input"
+                    placeholder="https://.../lagu-pilihan.mp3"
+                    value={
+                      (musicDraft.customAudioUrl || '').startsWith('data:')
+                        ? ''
+                        : musicDraft.customAudioUrl || ''
+                    }
+                    onChange={(e) => {
+                      setAudioUploadError('');
+                      updateMusicConfig({ customAudioUrl: e.target.value });
+                    }}
+                  />
+                  <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 6 }}>
+                    Atau unggah file audio ringan (.mp3 / .m4a maks. 300 KB) di bawah ini. Untuk lagu berdurasi panjang (&gt; 300 KB), gunakan Link Audio URL agar sinkronisasi cloud tetap cepat.
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <label
+                    className="btn-outline btn-sm"
+                    style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  >
+                    <Upload size={13} /> Upload File Audio (.mp3 / .m4a)
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setAudioUploadError('');
+                        if (file.size > 310_000) {
+                          setAudioUploadError(
+                            `Ukuran file ${(file.size / 1024).toFixed(0)} KB melebihi batas 300 KB untuk penyimpanan cloud langsung. Gunakan Link Audio URL (.mp3) atau potong/kompres audio di bawah 300 KB.`
+                          );
+                          e.target.value = '';
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          updateMusicConfig({
+                            customAudioUrl: String(reader.result || ''),
+                            customTrackName:
+                              musicDraft.customTrackName || file.name.replace(/\.[^.]+$/, ''),
+                          });
+                        };
+                        reader.readAsDataURL(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  {musicDraft.customAudioUrl && (
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      style={{ color: 'var(--status-danger)' }}
+                      onClick={() => {
+                        setAudioUploadError('');
+                        updateMusicConfig({ customAudioUrl: '', customTrackName: '' });
+                      }}
+                    >
+                      <Trash2 size={13} /> Hapus Lagu Custom
+                    </button>
+                  )}
+                  {(musicDraft.customAudioUrl || '').startsWith('data:') && (
+                    <span className="badge badge-ok">
+                      <Check size={12} /> File audio siap disimpan ({musicDraft.customTrackName || 'Audio Custom'})
+                    </span>
+                  )}
+                </div>
+
+                {audioUploadError && (
+                  <p style={{ fontSize: '0.76rem', color: 'var(--status-danger)', marginTop: 10, marginBottom: 0 }}>
+                    {audioUploadError}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {/* PRINT & REPORT FORMAT SETTINGS */}

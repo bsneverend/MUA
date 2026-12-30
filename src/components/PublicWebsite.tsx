@@ -16,12 +16,16 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_ARTIST_PROFILE,
+  DEFAULT_I18N_CONFIG,
+  DEFAULT_MUSIC_CONFIG,
   formatIDR,
   type ArtistCertificate,
   type SiteContent,
+  type WebsiteLangOverrides,
 } from '../data/studioData';
 import {
   WEBSITE_COPY,
+  WEBSITE_LANG_STORAGE_KEY,
   getInitialWebsiteLang,
   localizeCmsText,
   saveWebsiteLang,
@@ -40,7 +44,26 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   content,
   onOpenAdmin,
 }) => {
-  const [lang, setLang] = useState<WebsiteLang>(getInitialWebsiteLang);
+  const i18nConfig = {
+    ...DEFAULT_I18N_CONFIG,
+    ...(content.i18nConfig || {}),
+  };
+  const musicConfig = {
+    ...DEFAULT_MUSIC_CONFIG,
+    ...(content.musicConfig || {}),
+  };
+
+  const [lang, setLang] = useState<WebsiteLang>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = window.localStorage.getItem(WEBSITE_LANG_STORAGE_KEY);
+        if (saved === 'id' || saved === 'en') return saved;
+      } catch {
+        // ignore
+      }
+    }
+    return i18nConfig.defaultLang === 'en' ? 'en' : getInitialWebsiteLang();
+  });
   const [audioState, setAudioState] = useState<AmbientAudioState>(() =>
     ambientAudio.getState()
   );
@@ -52,16 +75,47 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   const [bookingSubmitted, setBookingSubmitted] = useState(false);
   const [previewCert, setPreviewCert] = useState<ArtistCertificate | null>(null);
 
-  const t = WEBSITE_COPY[lang];
-  const loc = (text: string | undefined) => localizeCmsText(text, lang);
+  const langOverrides: WebsiteLangOverrides =
+    (lang === 'en' ? i18nConfig.en : i18nConfig.id) || {};
+  const baseCopy = WEBSITE_COPY[lang];
+  const t = {
+    ...baseCopy,
+    navPortfolio: langOverrides.navPortfolio || baseCopy.navPortfolio,
+    navProKit: langOverrides.navProKit || baseCopy.navProKit,
+    navServices: langOverrides.navServices || baseCopy.navServices,
+    navReviews: langOverrides.navReviews || baseCopy.navReviews,
+    navProfile: langOverrides.navProfile || baseCopy.navProfile,
+    heroCta: langOverrides.heroCta || baseCopy.heroCta,
+    portfolioEyebrow: langOverrides.portfolioEyebrow || baseCopy.portfolioEyebrow,
+    portfolioTitle: langOverrides.portfolioTitle || baseCopy.portfolioTitle,
+    servicesEyebrow: langOverrides.servicesEyebrow || baseCopy.servicesEyebrow,
+    servicesTitle: langOverrides.servicesTitle || baseCopy.servicesTitle,
+    servicesSubtitle: langOverrides.servicesSubtitle || baseCopy.servicesSubtitle,
+    bookPackageCta: langOverrides.bookPackageCta || baseCopy.bookPackageCta,
+    testimonialsEyebrow: langOverrides.testimonialsEyebrow || baseCopy.testimonialsEyebrow,
+    testimonialsTitle: langOverrides.testimonialsTitle || baseCopy.testimonialsTitle,
+    profileSectionEyebrow:
+      langOverrides.profileSectionEyebrow || baseCopy.profileSectionEyebrow,
+    profileTitle: langOverrides.profileTitle || langOverrides.navProfile || baseCopy.navProfile,
+    profileVerifiedBadge:
+      langOverrides.profileVerifiedBadge || baseCopy.profileVerifiedBadge,
+    certificatesHeading:
+      langOverrides.certificatesHeading || baseCopy.certificatesHeading,
+  };
+  const loc = (text: string | undefined, overrideKey?: keyof WebsiteLangOverrides) => {
+    if (overrideKey && langOverrides[overrideKey]?.trim()) {
+      return langOverrides[overrideKey]!;
+    }
+    return localizeCmsText(text, lang);
+  };
 
   useEffect(() => {
+    ambientAudio.configure(musicConfig);
     const unsubscribe = ambientAudio.subscribe(setAudioState);
     let unlocked = false;
 
     const unlockOnInteraction = (ev: Event) => {
       if (unlocked) return;
-      // Do not auto-resume if user explicitly clicked the mute button
       const target = ev.target as HTMLElement | null;
       if (target?.closest?.('.sound-toggle-btn')) {
         unlocked = true;
@@ -79,22 +133,32 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       window.removeEventListener('keydown', unlockOnInteraction);
     };
 
-    void ambientAudio.tryStart(false).then((started) => {
-      if (started) {
-        unlocked = true;
-      } else {
-        window.addEventListener('pointerdown', unlockOnInteraction, { passive: true });
-        window.addEventListener('touchstart', unlockOnInteraction, { passive: true });
-        window.addEventListener('keydown', unlockOnInteraction, { passive: true });
-      }
-    });
+    if (musicConfig.enabled && musicConfig.autoplay) {
+      void ambientAudio.tryStart(false).then((started) => {
+        if (started) {
+          unlocked = true;
+        } else {
+          window.addEventListener('pointerdown', unlockOnInteraction, { passive: true });
+          window.addEventListener('touchstart', unlockOnInteraction, { passive: true });
+          window.addEventListener('keydown', unlockOnInteraction, { passive: true });
+        }
+      });
+    } else if (!musicConfig.enabled) {
+      ambientAudio.stopAndRelease();
+    }
 
     return () => {
       removeUnlockListeners();
       unsubscribe();
       ambientAudio.stopAndRelease();
     };
-  }, []);
+  }, [
+    musicConfig.enabled,
+    musicConfig.autoplay,
+    musicConfig.preset,
+    musicConfig.customAudioUrl,
+    musicConfig.volume,
+  ]);
 
   const handleSelectLang = (next: WebsiteLang) => {
     setLang(next);
@@ -199,48 +263,54 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               <a href="#profile">{t.navProfile}</a>
             </nav>
 
-            <div className="nav-utility-controls">
-              <button
-                type="button"
-                className={`sound-toggle-btn ${
-                  audioState === 'playing' ? 'is-playing' : ''
-                }`}
-                onClick={() => void ambientAudio.toggle()}
-                aria-label={
-                  audioState === 'playing' ? t.soundOnAria : t.soundOffAria
-                }
-                title={audioState === 'playing' ? t.soundOnAria : t.soundOffAria}
-              >
-                {audioState === 'playing' ? (
-                  <span className="sound-eq" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                  </span>
-                ) : (
-                  <VolumeX size={14} />
+            {(musicConfig.enabled || i18nConfig.showSwitcher !== false) && (
+              <div className="nav-utility-controls">
+                {musicConfig.enabled && (
+                  <button
+                    type="button"
+                    className={`sound-toggle-btn ${
+                      audioState === 'playing' ? 'is-playing' : ''
+                    }`}
+                    onClick={() => void ambientAudio.toggle()}
+                    aria-label={
+                      audioState === 'playing' ? t.soundOnAria : t.soundOffAria
+                    }
+                    title={audioState === 'playing' ? t.soundOnAria : t.soundOffAria}
+                  >
+                    {audioState === 'playing' ? (
+                      <span className="sound-eq" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                    ) : (
+                      <VolumeX size={14} />
+                    )}
+                  </button>
                 )}
-              </button>
 
-              <div className="lang-switch" role="group" aria-label={t.langSwitchAria}>
-                <button
-                  type="button"
-                  className={`lang-switch-btn ${lang === 'id' ? 'is-active' : ''}`}
-                  aria-pressed={lang === 'id'}
-                  onClick={() => handleSelectLang('id')}
-                >
-                  ID
-                </button>
-                <button
-                  type="button"
-                  className={`lang-switch-btn ${lang === 'en' ? 'is-active' : ''}`}
-                  aria-pressed={lang === 'en'}
-                  onClick={() => handleSelectLang('en')}
-                >
-                  EN
-                </button>
+                {i18nConfig.showSwitcher !== false && (
+                  <div className="lang-switch" role="group" aria-label={t.langSwitchAria}>
+                    <button
+                      type="button"
+                      className={`lang-switch-btn ${lang === 'id' ? 'is-active' : ''}`}
+                      aria-pressed={lang === 'id'}
+                      onClick={() => handleSelectLang('id')}
+                    >
+                      ID
+                    </button>
+                    <button
+                      type="button"
+                      className={`lang-switch-btn ${lang === 'en' ? 'is-active' : ''}`}
+                      aria-pressed={lang === 'en'}
+                      onClick={() => handleSelectLang('en')}
+                    >
+                      EN
+                    </button>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
           </div>
         </div>
       </header>
@@ -255,13 +325,13 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         <div className="hero-overlay" />
         <div className="container">
           <div className="hero-content">
-            <span className="eyebrow">{loc(content.heroEyebrow)}</span>
+            <span className="eyebrow">{loc(content.heroEyebrow, 'heroEyebrow')}</span>
             <h1 className="hero-title">
-              {loc(content.heroTitleStart)}
-              <em>{loc(content.heroTitleAccent)}</em>
-              {loc(content.heroTitleEnd)}
+              {loc(content.heroTitleStart, 'heroTitleStart')}
+              <em>{loc(content.heroTitleAccent, 'heroTitleAccent')}</em>
+              {loc(content.heroTitleEnd, 'heroTitleEnd')}
             </h1>
-            <p className="hero-desc">{loc(content.heroDesc)}</p>
+            <p className="hero-desc">{loc(content.heroDesc, 'heroDesc')}</p>
             <div className="hero-cta-row">
               <button
                 type="button"
@@ -352,14 +422,16 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             />
           </div>
           <div>
-            <span className="eyebrow">{loc(content.kitEyebrow)}</span>
+            <span className="eyebrow">{loc(content.kitEyebrow, 'kitEyebrow')}</span>
             <h2 className="section-title" style={{ marginBottom: 18 }}>
-              {loc(content.kitTitle)}
+              {loc(content.kitTitle, 'kitTitle')}
             </h2>
             <p style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>
-              {loc(content.kitDesc1)}
+              {loc(content.kitDesc1, 'kitDesc1')}
             </p>
-            <p style={{ color: 'var(--text-secondary)' }}>{loc(content.kitDesc2)}</p>
+            <p style={{ color: 'var(--text-secondary)' }}>
+              {loc(content.kitDesc2, 'kitDesc2')}
+            </p>
             <div className="brand-pills">
               {content.kitBrands.map((brand) => (
                 <span key={brand} className="brand-pill">
@@ -556,7 +628,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           <div className="section-header profile-section-header">
             <div>
               <span className="eyebrow is-inverse">{t.profileSectionEyebrow}</span>
-              <h2 className="section-title is-inverse">{t.navProfile}</h2>
+              <h2 className="section-title is-inverse">{t.profileTitle}</h2>
             </div>
             <div className="profile-footer-tagline">{content.brandSub}</div>
           </div>
@@ -586,7 +658,9 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   </div>
                   <h3 className="footer-profile-name">{artistProfile.name}</h3>
                   {artistProfile.role && (
-                    <div className="footer-profile-role">{loc(artistProfile.role)}</div>
+                    <div className="footer-profile-role">
+                      {loc(artistProfile.role, 'artistRole')}
+                    </div>
                   )}
                 </div>
               </div>
@@ -596,10 +670,14 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   <div className="profile-identity-divider" />
                   <div>
                     {artistProfile.bio1 && (
-                      <p className="footer-profile-bio">{loc(artistProfile.bio1)}</p>
+                      <p className="footer-profile-bio">
+                        {loc(artistProfile.bio1, 'artistBio1')}
+                      </p>
                     )}
                     {artistProfile.bio2 && (
-                      <p className="footer-profile-bio">{loc(artistProfile.bio2)}</p>
+                      <p className="footer-profile-bio">
+                        {loc(artistProfile.bio2, 'artistBio2')}
+                      </p>
                     )}
                   </div>
                 </>
@@ -678,7 +756,9 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             <div className="profile-connect-col">
               <div className="profile-studio-intro">
                 <div className="profile-studio-brand">{content.brandName}</div>
-                <p className="profile-studio-desc">{loc(content.footerDesc)}</p>
+                <p className="profile-studio-desc">
+                  {loc(content.footerDesc, 'footerDesc')}
+                </p>
               </div>
 
               <div className="profile-contact-tiles">
@@ -825,7 +905,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </div>
       </footer>
 
-      {audioState === 'blocked' && (
+      {musicConfig.enabled && musicConfig.autoplay && audioState === 'blocked' && (
         <button
           type="button"
           className="sound-unlock-pill"
