@@ -395,6 +395,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
 
         <FinanceChartPanel
           compact
+          adminLang={adminLang}
           chartType={chartType}
           onChangeChartType={setChartType}
           income={periodIncome}
@@ -1888,28 +1889,25 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
 
           {/* Chart Selection for PDF */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, borderTop: '1px solid var(--border-subtle)', paddingTop: 14 }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-              Cantumkan Grafik di PDF:
-            </span>
-            <div className="portfolio-filters">
-              {(
-                [
-                  ['donut', 'Lingkaran'],
-                  ['bar', 'Batang'],
-                  ['line', 'Garis'],
-                  ['none', 'Tanpa Grafik'],
-                ] as const
-              ).map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  className={`filter-btn ${printChartType === val ? 'active' : ''}`}
-                  onClick={() => setPrintChartType(val)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <label
+              htmlFor="print-chart-type-select"
+              style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}
+            >
+              {isEn ? 'Include Chart in PDF:' : 'Cantumkan Grafik di PDF:'}
+            </label>
+            <select
+              id="print-chart-type-select"
+              className="form-select mini-chart-select"
+              aria-label={isEn ? 'Select chart type for PDF' : 'Pilih model grafik untuk PDF'}
+              value={printChartType}
+              onChange={(e) => setPrintChartType(e.target.value as FinanceChartType)}
+              style={{ minWidth: 165 }}
+            >
+              <option value="donut">{isEn ? 'Donut / Pie Chart' : 'Lingkaran'}</option>
+              <option value="bar">{isEn ? 'Bar Chart' : 'Batang'}</option>
+              <option value="line">{isEn ? 'Line Chart' : 'Garis'}</option>
+              <option value="none">{isEn ? 'No Chart' : 'Tanpa Grafik'}</option>
+            </select>
           </div>
         </div>
       </div>

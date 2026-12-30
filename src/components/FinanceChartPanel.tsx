@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatIDR } from '../data/studioData';
+import type { AdminLang } from '../utils/adminI18n';
 
 export type FinanceChartType = 'donut' | 'bar' | 'line' | 'none';
 
@@ -17,6 +18,7 @@ interface FinanceChartPanelProps {
   periodLabel: string;
   seriesPoints: ChartSeriesPoint[];
   compact?: boolean;
+  adminLang?: AdminLang;
 }
 
 export const FinanceChartPanel: React.FC<FinanceChartPanelProps> = ({
@@ -27,7 +29,9 @@ export const FinanceChartPanel: React.FC<FinanceChartPanelProps> = ({
   periodLabel,
   seriesPoints,
   compact = true,
+  adminLang = 'id',
 }) => {
+  const isEn = adminLang === 'en';
   const total = income + expense;
   const net = income - expense;
   const incomePct = total > 0 ? Math.round((income / total) * 100) : 0;
@@ -54,25 +58,29 @@ export const FinanceChartPanel: React.FC<FinanceChartPanelProps> = ({
     <div className="finance-mini-chart-card">
       <div className="finance-mini-chart-head">
         <div>
-          <div className="finance-mini-chart-title">Grafik Posisi</div>
+          <div className="finance-mini-chart-title">
+            {isEn ? 'Financial Chart' : 'Grafik Posisi'}
+          </div>
           <div className="finance-mini-chart-sub">{periodLabel}</div>
         </div>
         <select
           className="form-select mini-chart-select"
-          aria-label="Pilih model grafik"
+          aria-label={isEn ? 'Select chart type' : 'Pilih model grafik'}
           value={chartType}
           onChange={(e) => onChangeChartType(e.target.value as FinanceChartType)}
         >
-          <option value="donut">Lingkaran</option>
-          <option value="bar">Batang</option>
-          <option value="line">Garis</option>
-          <option value="none">Tanpa Grafik</option>
+          <option value="donut">{isEn ? 'Donut / Pie' : 'Lingkaran'}</option>
+          <option value="bar">{isEn ? 'Bar' : 'Batang'}</option>
+          <option value="line">{isEn ? 'Line' : 'Garis'}</option>
+          <option value="none">{isEn ? 'No Chart' : 'Tanpa Grafik'}</option>
         </select>
       </div>
 
       {chartType === 'none' ? (
         <div className="finance-mini-chart-off">
-          Grafik disembunyikan. Pilih model di atas untuk menampilkan.
+          {isEn
+            ? 'Chart hidden. Select a chart type above to display.'
+            : 'Grafik disembunyikan. Pilih model di atas untuk menampilkan.'}
         </div>
       ) : (
         <div className="finance-mini-chart-body">
