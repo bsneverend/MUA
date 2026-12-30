@@ -450,7 +450,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   fontSize: '0.72rem',
                   letterSpacing: '0.18em',
                   textTransform: 'uppercase',
-                  color: 'var(--accent-gold)',
+                  color: 'rgba(245, 245, 245, 0.5)',
                   marginBottom: 14,
                 }}
               >
@@ -477,9 +477,20 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   </a>
                 </div>
               )}
-              <p style={{ fontSize: '0.85rem', color: 'rgba(245,245,245,0.75)', display: 'flex', gap: 8 }}>
-                <Calendar size={15} style={{ flexShrink: 0, marginTop: 3 }} /> {content.footerHours}
-              </p>
+              {content.footerHours && (
+                <div>
+                  <button
+                    type="button"
+                    className="footer-link"
+                    onClick={() => openBookingWithPackage(defaultPkg)}
+                    title="Klik untuk reservasi jadwal"
+                  >
+                    <Calendar size={15} style={{ flexShrink: 0, marginTop: 3 }} />
+                    <span className="footer-link-text">{content.footerHours}</span>
+                    <ArrowUpRight size={13} className="footer-link-arrow" />
+                  </button>
+                </div>
+              )}
             </div>
             <div>
               <div
@@ -487,7 +498,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   fontSize: '0.72rem',
                   letterSpacing: '0.18em',
                   textTransform: 'uppercase',
-                  color: 'var(--accent-gold)',
+                  color: 'rgba(245, 245, 245, 0.5)',
                   marginBottom: 14,
                 }}
               >
@@ -543,6 +554,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   >
                     <Mail size={15} style={{ flexShrink: 0, marginTop: 3 }} />
                     <span className="footer-link-text">{content.footerEmail}</span>
+                    <ArrowUpRight size={13} className="footer-link-arrow" />
                   </a>
                 </div>
               )}

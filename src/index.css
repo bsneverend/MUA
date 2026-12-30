@@ -2996,6 +2996,12 @@ img {
   align-items: flex-start;
   gap: 8px;
   font-size: 0.85rem;
+  font-family: inherit;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
   color: rgba(245, 245, 245, 0.78);
   text-decoration: none;
   margin-bottom: 8px;
