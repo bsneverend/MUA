@@ -57,6 +57,15 @@ export interface WebsiteCopy {
   studioColTitle: string;
   contactColTitle: string;
   credentialsLabel: string;
+  tileLocationLabel: string;
+  tileHoursLabel: string;
+  tileWaLabel: string;
+  tileIgLabel: string;
+  tileEmailLabel: string;
+  profileVerifiedBadge: string;
+  soundOnAria: string;
+  soundOffAria: string;
+  soundTapToPlay: string;
   mapTooltip: string;
   hoursTooltip: string;
   waTooltip: string;
@@ -121,8 +130,17 @@ export const WEBSITE_COPY: Record<WebsiteLang, WebsiteCopy> = {
     testimonialsTitle: 'Kepercayaan Klien Kami',
     profileSectionEyebrow: 'Profile & Kontak',
     studioColTitle: 'Studio & Alamat',
-    contactColTitle: 'Kontak',
+    contactColTitle: 'Hubungi Langsung',
     credentialsLabel: 'Sertifikasi & Keahlian',
+    tileLocationLabel: 'Lokasi Studio',
+    tileHoursLabel: 'Jadwal & Reservasi',
+    tileWaLabel: 'WhatsApp',
+    tileIgLabel: 'Instagram',
+    tileEmailLabel: 'Email',
+    profileVerifiedBadge: 'Certified Artist',
+    soundOnAria: 'Matikan instrumen musik latar',
+    soundOffAria: 'Nyalakan instrumen musik latar',
+    soundTapToPlay: 'Aktifkan Musik',
     mapTooltip: 'Buka lokasi studio di Google Maps',
     hoursTooltip: 'Klik untuk reservasi jadwal',
     waTooltip: 'Chat langsung via WhatsApp',
@@ -190,8 +208,17 @@ export const WEBSITE_COPY: Record<WebsiteLang, WebsiteCopy> = {
     testimonialsTitle: 'Trusted by Our Clients',
     profileSectionEyebrow: 'Profile & Contact',
     studioColTitle: 'Studio & Address',
-    contactColTitle: 'Contact',
+    contactColTitle: 'Direct Contact',
     credentialsLabel: 'Certifications & Specialties',
+    tileLocationLabel: 'Studio Location',
+    tileHoursLabel: 'Schedule & Booking',
+    tileWaLabel: 'WhatsApp',
+    tileIgLabel: 'Instagram',
+    tileEmailLabel: 'Email',
+    profileVerifiedBadge: 'Certified Artist',
+    soundOnAria: 'Mute background instrumental music',
+    soundOffAria: 'Play background instrumental music',
+    soundTapToPlay: 'Enable Sound',
     mapTooltip: 'Open studio location in Google Maps',
     hoursTooltip: 'Click to book an appointment',
     waTooltip: 'Chat directly via WhatsApp',

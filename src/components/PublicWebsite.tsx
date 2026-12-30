@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
+  Award,
   Check,
   Calendar,
   MapPin,
   Camera,
   Mail,
   Phone,
+  Volume2,
+  VolumeX,
   X,
   LayoutDashboard,
 } from 'lucide-react';
@@ -23,6 +26,7 @@ import {
   saveWebsiteLang,
   type WebsiteLang,
 } from '../utils/websiteI18n';
+import { ambientAudio, type AmbientAudioState } from '../utils/ambientAudio';
 
 interface PublicWebsiteProps {
   content: SiteContent;
@@ -36,6 +40,9 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   onOpenAdmin,
 }) => {
   const [lang, setLang] = useState<WebsiteLang>(getInitialWebsiteLang);
+  const [audioState, setAudioState] = useState<AmbientAudioState>(() =>
+    ambientAudio.getState()
+  );
   const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]>('Semua');
   const [selectedPkgId, setSelectedPkgId] = useState<string>(
     () => content.packages.find((p) => p.featured)?.id || content.packages[0]?.id || ''
@@ -45,6 +52,47 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
 
   const t = WEBSITE_COPY[lang];
   const loc = (text: string | undefined) => localizeCmsText(text, lang);
+
+  useEffect(() => {
+    const unsubscribe = ambientAudio.subscribe(setAudioState);
+    let unlocked = false;
+
+    const unlockOnInteraction = (ev: Event) => {
+      if (unlocked) return;
+      // Do not auto-resume if user explicitly clicked the mute button
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest?.('.sound-toggle-btn')) {
+        unlocked = true;
+        removeUnlockListeners();
+        return;
+      }
+      unlocked = true;
+      removeUnlockListeners();
+      void ambientAudio.tryStart(true);
+    };
+
+    const removeUnlockListeners = () => {
+      window.removeEventListener('pointerdown', unlockOnInteraction);
+      window.removeEventListener('touchstart', unlockOnInteraction);
+      window.removeEventListener('keydown', unlockOnInteraction);
+    };
+
+    void ambientAudio.tryStart(false).then((started) => {
+      if (started) {
+        unlocked = true;
+      } else {
+        window.addEventListener('pointerdown', unlockOnInteraction, { passive: true });
+        window.addEventListener('touchstart', unlockOnInteraction, { passive: true });
+        window.addEventListener('keydown', unlockOnInteraction, { passive: true });
+      }
+    });
+
+    return () => {
+      removeUnlockListeners();
+      unsubscribe();
+      ambientAudio.stopAndRelease();
+    };
+  }, []);
 
   const handleSelectLang = (next: WebsiteLang) => {
     setLang(next);
@@ -119,6 +167,13 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
     ? artistProfile.credentials.filter(Boolean)
     : [];
 
+  const artistInitials = (artistProfile.name || content.brandName || 'BA')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || '')
+    .join('');
+
   return (
     <div className="public-site">
       {/* Navigation */}
@@ -138,23 +193,47 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               <a href="#profile">{t.navProfile}</a>
             </nav>
 
-            <div className="lang-switch" role="group" aria-label={t.langSwitchAria}>
+            <div className="nav-utility-controls">
               <button
                 type="button"
-                className={`lang-switch-btn ${lang === 'id' ? 'is-active' : ''}`}
-                aria-pressed={lang === 'id'}
-                onClick={() => handleSelectLang('id')}
+                className={`sound-toggle-btn ${
+                  audioState === 'playing' ? 'is-playing' : ''
+                }`}
+                onClick={() => void ambientAudio.toggle()}
+                aria-label={
+                  audioState === 'playing' ? t.soundOnAria : t.soundOffAria
+                }
+                title={audioState === 'playing' ? t.soundOnAria : t.soundOffAria}
               >
-                ID
+                {audioState === 'playing' ? (
+                  <span className="sound-eq" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                ) : (
+                  <VolumeX size={14} />
+                )}
               </button>
-              <button
-                type="button"
-                className={`lang-switch-btn ${lang === 'en' ? 'is-active' : ''}`}
-                aria-pressed={lang === 'en'}
-                onClick={() => handleSelectLang('en')}
-              >
-                EN
-              </button>
+
+              <div className="lang-switch" role="group" aria-label={t.langSwitchAria}>
+                <button
+                  type="button"
+                  className={`lang-switch-btn ${lang === 'id' ? 'is-active' : ''}`}
+                  aria-pressed={lang === 'id'}
+                  onClick={() => handleSelectLang('id')}
+                >
+                  ID
+                </button>
+                <button
+                  type="button"
+                  className={`lang-switch-btn ${lang === 'en' ? 'is-active' : ''}`}
+                  aria-pressed={lang === 'en'}
+                  onClick={() => handleSelectLang('en')}
+                >
+                  EN
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -468,38 +547,61 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </div>
       </section>
 
-      {/* Unified Bottom Profile, Certifications, Studio Address & Contact */}
+      {/* Redesigned Modern Luxury Editorial Profile, Certifications & Contact Footer */}
       <footer id="profile" className="site-footer profile-footer">
         <div className="container">
-          <div
-            className={`footer-profile-band ${
-              artistProfile.image && artistProfile.image.trim() ? '' : 'no-photo'
-            }`}
-          >
-            {artistProfile.image && artistProfile.image.trim() && (
-              <div className="footer-profile-photo">
-                <img
-                  src={artistProfile.image}
-                  alt={artistProfile.name}
-                  loading="lazy"
-                />
+          <div className="profile-footer-topbar">
+            <div className="footer-profile-eyebrow">
+              <span className="footer-profile-dot" />
+              {t.profileSectionEyebrow}
+            </div>
+            <div className="profile-footer-tagline">{content.brandSub}</div>
+          </div>
+
+          <div className="profile-showcase">
+            {/* Left: Editorial Artist Identity Card */}
+            <div className="profile-identity-card">
+              <div className="profile-identity-head">
+                {artistProfile.image && artistProfile.image.trim() ? (
+                  <div className="profile-portrait-frame">
+                    <img
+                      src={artistProfile.image}
+                      alt={artistProfile.name}
+                      loading="lazy"
+                    />
+                  </div>
+                ) : (
+                  <div className="profile-monogram-seal" aria-hidden="true">
+                    {artistInitials || 'BA'}
+                  </div>
+                )}
+
+                <div style={{ minWidth: 0 }}>
+                  <div className="profile-verified-pill">
+                    <Award size={12} />
+                    <span>{t.profileVerifiedBadge}</span>
+                  </div>
+                  <h2 className="footer-profile-name">{artistProfile.name}</h2>
+                  {artistProfile.role && (
+                    <div className="footer-profile-role">{loc(artistProfile.role)}</div>
+                  )}
+                </div>
               </div>
-            )}
-            <div className="footer-profile-copy">
-              <div className="footer-profile-eyebrow">
-                <span className="footer-profile-dot" />
-                {t.profileSectionEyebrow}
-              </div>
-              <h2 className="footer-profile-name">{artistProfile.name}</h2>
-              {artistProfile.role && (
-                <div className="footer-profile-role">{loc(artistProfile.role)}</div>
+
+              {(artistProfile.bio1 || artistProfile.bio2) && (
+                <>
+                  <div className="profile-identity-divider" />
+                  <div>
+                    {artistProfile.bio1 && (
+                      <p className="footer-profile-bio">{loc(artistProfile.bio1)}</p>
+                    )}
+                    {artistProfile.bio2 && (
+                      <p className="footer-profile-bio">{loc(artistProfile.bio2)}</p>
+                    )}
+                  </div>
+                </>
               )}
-              {artistProfile.bio1 && (
-                <p className="footer-profile-bio">{loc(artistProfile.bio1)}</p>
-              )}
-              {artistProfile.bio2 && (
-                <p className="footer-profile-bio">{loc(artistProfile.bio2)}</p>
-              )}
+
               {artistCredentials.length > 0 && (
                 <div
                   className="footer-profile-creds"
@@ -507,33 +609,23 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 >
                   {artistCredentials.map((cred) => (
                     <span key={cred} className="footer-profile-cred">
-                      {cred}
+                      <Check size={11} />
+                      <span>{cred}</span>
                     </span>
                   ))}
                 </div>
               )}
             </div>
-          </div>
 
-          <div className="footer-grid">
-            <div>
-              <div className="brand-name" style={{ color: '#f5f5f5', marginBottom: 8 }}>
-                {content.brandName}
+            {/* Right: Studio Statement & Interactive Contact Tiles */}
+            <div className="profile-connect-col">
+              <div className="profile-studio-intro">
+                <div className="profile-studio-brand">{content.brandName}</div>
+                <p className="profile-studio-desc">{loc(content.footerDesc)}</p>
               </div>
-              <p
-                style={{
-                  fontSize: '0.86rem',
-                  color: 'rgba(245,245,245,0.68)',
-                  maxWidth: 340,
-                }}
-              >
-                {loc(content.footerDesc)}
-              </p>
-            </div>
-            <div>
-              <div className="footer-col-heading">{t.studioColTitle}</div>
-              {content.footerAddress && (
-                <div>
+
+              <div className="profile-contact-tiles">
+                {content.footerAddress && (
                   <a
                     href={
                       /^https?:\/\//i.test(content.footerAddress.trim())
@@ -544,34 +636,43 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     }
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="footer-link"
+                    className="profile-contact-tile is-wide"
                     title={t.mapTooltip}
                   >
-                    <MapPin size={15} style={{ flexShrink: 0, marginTop: 3 }} />
-                    <span className="footer-link-text">{content.footerAddress}</span>
-                    <ArrowUpRight size={13} className="footer-link-arrow" />
+                    <div className="profile-tile-left">
+                      <span className="profile-tile-icon" aria-hidden="true">
+                        <MapPin size={15} />
+                      </span>
+                      <div className="profile-tile-copy">
+                        <div className="profile-tile-label">{t.tileLocationLabel}</div>
+                        <div className="profile-tile-value">{content.footerAddress}</div>
+                      </div>
+                    </div>
+                    <ArrowUpRight size={15} className="profile-tile-arrow" />
                   </a>
-                </div>
-              )}
-              {content.footerHours && (
-                <div>
+                )}
+
+                {content.footerHours && (
                   <button
                     type="button"
-                    className="footer-link"
+                    className="profile-contact-tile is-wide"
                     onClick={() => openBookingWithPackage(defaultPkg)}
                     title={t.hoursTooltip}
                   >
-                    <Calendar size={15} style={{ flexShrink: 0, marginTop: 3 }} />
-                    <span className="footer-link-text">{content.footerHours}</span>
-                    <ArrowUpRight size={13} className="footer-link-arrow" />
+                    <div className="profile-tile-left">
+                      <span className="profile-tile-icon" aria-hidden="true">
+                        <Calendar size={15} />
+                      </span>
+                      <div className="profile-tile-copy">
+                        <div className="profile-tile-label">{t.tileHoursLabel}</div>
+                        <div className="profile-tile-value">{content.footerHours}</div>
+                      </div>
+                    </div>
+                    <ArrowUpRight size={15} className="profile-tile-arrow" />
                   </button>
-                </div>
-              )}
-            </div>
-            <div>
-              <div className="footer-col-heading">{t.contactColTitle}</div>
-              {content.footerPhone && (
-                <div>
+                )}
+
+                {content.footerPhone && (
                   <a
                     href={(() => {
                       const raw = content.footerPhone.replace(/\D/g, '');
@@ -581,17 +682,23 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     })()}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="footer-link"
+                    className="profile-contact-tile"
                     title={t.waTooltip}
                   >
-                    <Phone size={15} style={{ flexShrink: 0, marginTop: 3 }} />
-                    <span className="footer-link-text">{content.footerPhone}</span>
-                    <ArrowUpRight size={13} className="footer-link-arrow" />
+                    <div className="profile-tile-left">
+                      <span className="profile-tile-icon" aria-hidden="true">
+                        <Phone size={15} />
+                      </span>
+                      <div className="profile-tile-copy">
+                        <div className="profile-tile-label">{t.tileWaLabel}</div>
+                        <div className="profile-tile-value">{content.footerPhone}</div>
+                      </div>
+                    </div>
+                    <ArrowUpRight size={15} className="profile-tile-arrow" />
                   </a>
-                </div>
-              )}
-              {content.footerInstagram && (
-                <div>
+                )}
+
+                {content.footerInstagram && (
                   <a
                     href={
                       /^https?:\/\//i.test(content.footerInstagram.trim())
@@ -602,28 +709,41 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     }
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="footer-link"
+                    className="profile-contact-tile"
                     title={t.igTooltip}
                   >
-                    <Camera size={15} style={{ flexShrink: 0, marginTop: 3 }} />
-                    <span className="footer-link-text">{content.footerInstagram}</span>
-                    <ArrowUpRight size={13} className="footer-link-arrow" />
+                    <div className="profile-tile-left">
+                      <span className="profile-tile-icon" aria-hidden="true">
+                        <Camera size={15} />
+                      </span>
+                      <div className="profile-tile-copy">
+                        <div className="profile-tile-label">{t.tileIgLabel}</div>
+                        <div className="profile-tile-value">{content.footerInstagram}</div>
+                      </div>
+                    </div>
+                    <ArrowUpRight size={15} className="profile-tile-arrow" />
                   </a>
-                </div>
-              )}
-              {content.footerEmail && (
-                <div>
+                )}
+
+                {content.footerEmail && (
                   <a
                     href={`mailto:${content.footerEmail.trim()}`}
-                    className="footer-link"
+                    className={`profile-contact-tile ${!content.footerPhone ? '' : 'is-wide'}`}
                     title={t.emailTooltip}
                   >
-                    <Mail size={15} style={{ flexShrink: 0, marginTop: 3 }} />
-                    <span className="footer-link-text">{content.footerEmail}</span>
-                    <ArrowUpRight size={13} className="footer-link-arrow" />
+                    <div className="profile-tile-left">
+                      <span className="profile-tile-icon" aria-hidden="true">
+                        <Mail size={15} />
+                      </span>
+                      <div className="profile-tile-copy">
+                        <div className="profile-tile-label">{t.tileEmailLabel}</div>
+                        <div className="profile-tile-value">{content.footerEmail}</div>
+                      </div>
+                    </div>
+                    <ArrowUpRight size={15} className="profile-tile-arrow" />
                   </a>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
 
@@ -632,21 +752,26 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             <button
               type="button"
               id="btn-switch-admin"
-              style={{
-                color: '#e5e5e5',
-                fontSize: '0.78rem',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
+              className="footer-admin-pill"
               onClick={onOpenAdmin}
             >
               <LayoutDashboard size={13} />
-              Studio Admin →
+              <span>Studio Admin →</span>
             </button>
           </div>
         </div>
       </footer>
+
+      {audioState === 'blocked' && (
+        <button
+          type="button"
+          className="sound-unlock-pill"
+          onClick={() => void ambientAudio.tryStart(true)}
+        >
+          <Volume2 size={14} />
+          <span>{t.soundTapToPlay}</span>
+        </button>
+      )}
 
       {/* Booking Modal */}
       {bookingModalOpen && (
