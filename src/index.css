@@ -3396,4 +3396,70 @@ img {
   }
 }
 
+/* AI Receipt Auto-Scan Box */
+.journal-scan-box {
+  background: #ffffff;
+  border: 1px dashed #bdbdbd;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journal-scan-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.journal-scan-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.journal-scan-btn.is-disabled {
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.journal-autopost-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.journal-autopost-toggle input {
+  accent-color: #2f6b47;
+}
+
+.journal-ai-error {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  background: #faf2f2;
+  border: 1px solid #e0c1c1;
+  color: #8c2f2f;
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 0.74rem;
+  line-height: 1.45;
+}
+
+.journal-ai-error button {
+  background: none;
+  border: none;
+  color: #8c2f2f;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
 

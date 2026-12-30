@@ -157,6 +157,11 @@ const COA_PROMPT_LIST = [
   '5-110 Beban Operasional Lain-lain (Beban, Debit)',
 ].join('\n');
 
+const VALID_COA_SET = new Set(
+  COA_PROMPT_LIST.split('\n').map((line) => line.split(' ')[0].trim())
+);
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 async function handleSuggestJournal(req, res) {
   let body;
   try {
@@ -173,26 +178,40 @@ async function handleSuggestJournal(req, res) {
 
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
-    // Kembalikan 204/fallback signal agar klien langsung memakai Smart SAK EMKM Engine lokal
+    if (receiptImage && !prompt) {
+      return sendJson(res, 200, {
+        fallback: true,
+        needsVisionApiKey: true,
+        error:
+          'Scan bukti foto otomatis membutuhkan GEMINI_API_KEY di server Cloud Run. Bukti tetap terlampir—silakan aktifkan GEMINI_API_KEY atau ketik keterangan transaksi di kolom AI.',
+      });
+    }
     return sendJson(res, 200, { fallback: true });
   }
 
-  const systemInstruction = `Kamu adalah akuntan profesional Indonesia (standar SAK EMKM & Coretax PPN) untuk studio Make-Up Artist "Makeupartist.byagnayu".
-Tugasmu: ubah keterangan transaksi atau foto nota/struk menjadi Jurnal Umum berpasangan (boleh majemuk >2 baris) yang SEIMBANG (Total Debit = Total Kredit).
+  const systemInstruction = `Kamu adalah akuntan profesional Indonesia (standar SAK EMKM & Coretax PPN) untuk studio Make-Up Artist "Make Up Artist Byagnayu".
+Tugasmu: baca foto bukti transaksi / struk / nota / bukti transfer / faktur pajak atau keterangan teks, lalu ubah menjadi Jurnal Umum berpasangan (boleh majemuk >2 baris) yang SEIMBANG (Total Debit = Total Kredit).
 Aturan ketat:
 1. HANYA gunakan kode akun dari daftar COA berikut:
 ${COA_PROMPT_LIST}
-2. Pisahkan Kas Tunai (1-101) dan Bank Mandiri (1-102). Jika tidak disebutkan tunai/cash, default gunakan Bank Mandiri (1-102).
-3. HANYA gunakan 1-107 (PPN Masukan) atau 2-105 (PPN Keluaran) jika transaksi secara eksplisit menyebut PPN / Faktur Pajak.
-4. Setiap baris hanya boleh mengisi debit > 0 ATAU credit > 0 (salah satu 0). Total debit HARUS sama persis dengan total credit.
-5. Balas HANYA JSON valid tanpa markdown fence dengan struktur:
-{"description":"ringkasan transaksi singkat","lines":[{"accountCode":"5-101","debit":100000,"credit":0},{"accountCode":"1-102","debit":0,"credit":100000}],"explanation":"penjelasan singkat 1-2 kalimat dalam bahasa Indonesia","taxInvoiceNumber":"","taxCounterparty":""}`;
+2. Ekstrak tanggal transaksi dari bukti ke format ISO "YYYY-MM-DD" (contoh: "29 Des 2026" -> "2026-12-29"). Jika tanggal tidak terlihat jelas di bukti, isi "".
+3. Pisahkan Kas Tunai (1-101) dan Bank Mandiri (1-102). Jika bukti adalah transfer bank/QRIS/debit/rekening, gunakan 1-102; jika struk tunai/cash, gunakan 1-101; default jika tidak jelas: 1-102.
+4. HANYA gunakan 1-107 (PPN Masukan) atau 2-105 (PPN Keluaran) jika di bukti/teks tertulis secara eksplisit ada PPN / VAT / Faktur Pajak.
+5. Semua nominal harus bilangan bulat Rupiah (tanpa koma/simbol). Setiap baris hanya boleh mengisi debit > 0 ATAU credit > 0 (salah satunya 0). Total debit HARUS sama persis dengan total credit.
+6. Balas HANYA JSON valid tanpa markdown fence dengan struktur:
+{"date":"2026-12-29","description":"ringkasan singkat nama toko/klien & item","lines":[{"accountCode":"5-101","debit":100000,"credit":0},{"accountCode":"1-102","debit":0,"credit":100000}],"explanation":"penjelasan singkat 1-2 kalimat dalam bahasa Indonesia","taxInvoiceNumber":"","taxCounterparty":""}`;
 
   const parts = [];
-  if (prompt) {
-    parts.push({ text: `Transaksi: ${prompt}` });
+  if (prompt && receiptImage) {
+    parts.push({
+      text: `Analisa bukti foto transaksi ini bersama keterangan tambahan berikut dan buat jurnal umum seimbang: ${prompt}`,
+    });
+  } else if (receiptImage) {
+    parts.push({
+      text: 'Baca foto bukti transaksi / struk / bukti transfer ini dengan teliti (tanggal, nama toko/lawan transaksi, rincian barang/jasa, PPN jika ada, metode bayar, dan total nominal) lalu buat entri jurnal umumnya yang seimbang.',
+    });
   } else {
-    parts.push({ text: 'Analisa bukti transaksi/nota pada gambar ini dan buatkan entri jurnal umumnya.' });
+    parts.push({ text: `Transaksi: ${prompt}` });
   }
 
   const imgMatch = receiptImage.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
@@ -207,7 +226,7 @@ ${COA_PROMPT_LIST}
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
+    const timer = setTimeout(() => controller.abort(), 20000);
     const geminiRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
@@ -227,7 +246,12 @@ ${COA_PROMPT_LIST}
     clearTimeout(timer);
 
     if (!geminiRes.ok) {
-      return sendJson(res, 200, { fallback: true });
+      return sendJson(res, 200, {
+        fallback: true,
+        ...(receiptImage && !prompt
+          ? { error: 'Gagal membaca foto bukti dari layanan AI. Silakan coba foto lebih jelas atau isi manual.' }
+          : {}),
+      });
     }
 
     const geminiJson = await geminiRes.json();
@@ -237,17 +261,39 @@ ${COA_PROMPT_LIST}
       return sendJson(res, 200, { fallback: true });
     }
 
+    const cleanLines = parsed.lines
+      .filter((l) => l && typeof l.accountCode === 'string' && VALID_COA_SET.has(l.accountCode))
+      .map((l) => ({
+        accountCode: l.accountCode,
+        debit: Math.max(0, Math.round(Number(l.debit) || 0)),
+        credit: Math.max(0, Math.round(Number(l.credit) || 0)),
+      }))
+      .filter((l) => l.debit > 0 || l.credit > 0);
+
+    if (cleanLines.length < 2) {
+      return sendJson(res, 200, { fallback: true });
+    }
+
+    const rawDate = String(parsed.date || '').trim();
+    const cleanDate = ISO_DATE_RE.test(rawDate) ? rawDate : '';
+
     return sendJson(res, 200, {
-      description: String(parsed.description || prompt || 'Transaksi Jurnal'),
-      lines: parsed.lines,
+      date: cleanDate,
+      description: String(parsed.description || prompt || 'Transaksi Jurnal').trim(),
+      lines: cleanLines,
       explanation: String(parsed.explanation || 'Rekomendasi akun SAK EMKM dari Asisten AI.'),
-      taxInvoiceNumber: parsed.taxInvoiceNumber ? String(parsed.taxInvoiceNumber) : '',
-      taxCounterparty: parsed.taxCounterparty ? String(parsed.taxCounterparty) : '',
+      taxInvoiceNumber: parsed.taxInvoiceNumber ? String(parsed.taxInvoiceNumber).trim() : '',
+      taxCounterparty: parsed.taxCounterparty ? String(parsed.taxCounterparty).trim() : '',
       source: 'gemini',
     });
   } catch (err) {
     console.error('AI journal suggestion fallback:', err);
-    return sendJson(res, 200, { fallback: true });
+    return sendJson(res, 200, {
+      fallback: true,
+      ...(receiptImage && !prompt
+        ? { error: 'Koneksi analisis foto bukti gagal. Coba unggah ulang atau ketik manual.' }
+        : {}),
+    });
   }
 }
 

@@ -7,12 +7,15 @@ import {
 } from './accounting';
 
 export interface JournalAiSuggestion {
+  date?: string;
   description: string;
   lines: StoredJournalLine[];
   explanation: string;
   taxInvoiceNumber?: string;
   taxCounterparty?: string;
   source: 'gemini' | 'smart-engine';
+  needsVisionApiKey?: boolean;
+  error?: string;
 }
 
 /**
@@ -493,10 +496,70 @@ export function suggestJournalLocally(promptText: string): JournalAiSuggestion {
   };
 }
 
+const ID_MONTH_MAP: Record<string, string> = {
+  jan: '01',
+  januari: '01',
+  feb: '02',
+  februari: '02',
+  mar: '03',
+  maret: '03',
+  apr: '04',
+  april: '04',
+  mei: '05',
+  may: '05',
+  jun: '06',
+  juni: '06',
+  jul: '07',
+  juli: '07',
+  agu: '08',
+  agt: '08',
+  agustus: '08',
+  aug: '08',
+  sep: '09',
+  sept: '09',
+  september: '09',
+  okt: '10',
+  oktober: '10',
+  oct: '10',
+  nov: '11',
+  november: '11',
+  des: '12',
+  desember: '12',
+  dec: '12',
+};
+
+export function extractIsoDateFromText(text: string): string | undefined {
+  const iso = text.match(/\b(20\d{2})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/);
+  if (iso) return iso[0];
+
+  const dmy = text.match(/\b(0?[1-9]|[12]\d|3[01])[/-](0?[1-9]|1[0-2])[/-](20\d{2})\b/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  }
+
+  const named = text.match(
+    /\b(0?[1-9]|[12]\d|3[01])\s+(januari|jan|februari|feb|maret|mar|april|apr|mei|may|juni|jun|juli|jul|agustus|agu|agt|aug|september|sept|sep|oktober|okt|oct|november|nov|desember|des|dec)\s+(20\d{2})\b/i
+  );
+  if (named) {
+    const mm = ID_MONTH_MAP[named[2].toLowerCase()];
+    if (mm) return `${named[3]}-${mm}-${named[1].padStart(2, '0')}`;
+  }
+
+  if (/\bkemarin\b/i.test(text)) {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+  }
+  return undefined;
+}
+
 /**
  * Meminta saran jurnal ke endpoint AI server (/api/suggest-journal).
- * Jika server menggunakan Gemini API, akan dipakai hasil AI LLM;
- * jika belum dikonfigurasi atau offline, otomatis fallback ke mesin SAK EMKM lokal tanpa error.
+ * Jika server menggunakan Gemini Vision API, foto bukti/nota otomatis dibaca
+ * (tanggal, keterangan, akun Debit/Kredit, nominal, & PPN).
+ * Jika belum dikonfigurasi untuk teks, otomatis fallback ke mesin SAK EMKM lokal.
  */
 export async function requestJournalAiSuggestion(
   prompt: string,
@@ -514,6 +577,18 @@ export async function requestJournalAiSuggestion(
     });
     if (res.ok) {
       const data = await res.json();
+      if (data?.needsVisionApiKey && !cleanPrompt) {
+        return {
+          description: '',
+          lines: [],
+          explanation: '',
+          source: 'smart-engine',
+          needsVisionApiKey: true,
+          error:
+            data.error ||
+            'Scan foto bukti otomatis membutuhkan GEMINI_API_KEY aktif di server.',
+        };
+      }
       if (data && Array.isArray(data.lines) && data.lines.length >= 2) {
         const validLines: StoredJournalLine[] = data.lines
           .filter(
@@ -528,7 +603,12 @@ export async function requestJournalAiSuggestion(
             credit: Math.max(0, Math.round(Number(l.credit) || 0)),
           }));
         if (validLines.length >= 2) {
+          const parsedDate =
+            typeof data.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.date.trim())
+              ? data.date.trim()
+              : extractIsoDateFromText(cleanPrompt);
           return {
+            date: parsedDate,
             description: String(data.description || cleanPrompt).trim() || cleanPrompt,
             lines: validLines,
             explanation: String(data.explanation || 'Saran akun SAK EMKM dari Asisten AI.'),
@@ -538,10 +618,31 @@ export async function requestJournalAiSuggestion(
           };
         }
       }
+      if (data?.error && !cleanPrompt) {
+        return {
+          description: '',
+          lines: [],
+          explanation: '',
+          source: 'smart-engine',
+          error: String(data.error),
+        };
+      }
     }
   } catch {
-    // Fallback mulus ke mesin lokal
+    if (receiptImage && !cleanPrompt) {
+      return {
+        description: '',
+        lines: [],
+        explanation: '',
+        source: 'smart-engine',
+        error: 'Gagal menghubungi server untuk membaca bukti foto. Silakan coba lagi.',
+      };
+    }
   }
 
-  return suggestJournalLocally(cleanPrompt);
+  const local = suggestJournalLocally(cleanPrompt);
+  return {
+    ...local,
+    date: extractIsoDateFromText(cleanPrompt),
+  };
 }

@@ -22,6 +22,7 @@ import {
   Download,
   Upload,
   Database,
+  Camera,
 } from 'lucide-react';
 import {
   inferJournalClassification,
@@ -734,29 +735,169 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     [journalDraftLines]
   );
 
-  const handleAskJournalAi = async (customPrompt?: string) => {
+  const [autoPostFromReceipt, setAutoPostFromReceipt] = useState(true);
+  const [aiJournalError, setAiJournalError] = useState<string | null>(null);
+
+  const compressReceiptFile = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, 1100 / Math.max(img.width, img.height, 1));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Gagal memproses gambar.'));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.78));
+        };
+        img.onerror = () => reject(new Error('File gambar tidak valid.'));
+        img.src = reader.result as string;
+      };
+      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+      reader.readAsDataURL(file);
+    });
+
+  const postSuggestionDirectly = (
+    suggestion: Awaited<ReturnType<typeof requestJournalAiSuggestion>>,
+    receiptDataUrl: string,
+    fallbackDate: string
+  ): boolean => {
+    const validLines: StoredJournalLine[] = suggestion.lines
+      .map((l) => ({
+        accountCode: l.accountCode,
+        debit: Math.max(0, Math.round(Number(l.debit) || 0)),
+        credit: Math.max(0, Math.round(Number(l.credit) || 0)),
+      }))
+      .filter((l) => l.accountCode && (l.debit > 0 || l.credit > 0));
+
+    const debitLines = validLines.filter((l) => l.debit > 0);
+    const creditLines = validLines.filter((l) => l.credit > 0);
+    const totalD = debitLines.reduce((s, l) => s + l.debit, 0);
+    const totalC = creditLines.reduce((s, l) => s + l.credit, 0);
+
+    if (
+      validLines.length < 2 ||
+      debitLines.length === 0 ||
+      creditLines.length === 0 ||
+      totalD <= 0 ||
+      totalD !== totalC
+    ) {
+      return false;
+    }
+
+    const orderedLines = [...debitLines, ...creditLines];
+    const inferred = inferJournalClassification(orderedLines);
+    const hasDpReclassDebit = debitLines.some((l) => l.accountCode === '2-101');
+    const cashBankDebit = debitLines
+      .filter((l) => l.accountCode === '1-101' || l.accountCode === '1-102')
+      .reduce((s, l) => s + l.debit, 0);
+    const storedAmount =
+      inferred.type === 'income' && hasDpReclassDebit && cashBankDebit > 0
+        ? cashBankDebit
+        : totalD;
+
+    const entryDate = suggestion.date || fallbackDate || getTodayIso();
+    const entryDesc = suggestion.description.trim() || 'Transaksi dari Bukti';
+
+    onAddExpense({
+      date: entryDate,
+      type: inferred.type,
+      category: inferred.category,
+      description: entryDesc,
+      amount: storedAmount,
+      receiptImage: receiptDataUrl || undefined,
+      debitAccountCode: debitLines[0].accountCode,
+      creditAccountCode: creditLines[0].accountCode,
+      journalLines: orderedLines,
+      taxInvoiceNumber: inferred.hasPpnAccount
+        ? suggestion.taxInvoiceNumber?.trim() || undefined
+        : undefined,
+      taxCounterparty: inferred.hasPpnAccount
+        ? suggestion.taxCounterparty?.trim() || undefined
+        : undefined,
+    });
+
+    setExpModalOpen(false);
+    alert(
+      `✓ Bukti berhasil dibaca AI & otomatis terposting ke Jurnal Umum!\n\n` +
+        `Tanggal: ${entryDate}\n` +
+        `Keterangan: ${entryDesc}\n` +
+        `Total: ${formatIDR(totalD)}\n` +
+        `(${suggestion.explanation})`
+    );
+    return true;
+  };
+
+  const handleAskJournalAi = async (
+    customPrompt?: string,
+    overrideReceipt?: string,
+    allowAutoPost = false
+  ) => {
+    const receiptToUse = overrideReceipt ?? newExp.receiptImage;
     const query = (customPrompt ?? aiJournalPrompt).trim() || newExp.description.trim();
-    if (!query && !newExp.receiptImage) {
-      alert('Tuliskan keterangan transaksi terlebih dahulu agar AI dapat merekomendasikan akun.');
+    if (!query && !receiptToUse) {
+      alert('Upload bukti transaksi atau tuliskan keterangan terlebih dahulu agar AI dapat membantu.');
       return;
     }
     setAiJournalLoading(true);
     setAiJournalNote(null);
+    setAiJournalError(null);
     try {
       const suggestion = await requestJournalAiSuggestion(
         query,
-        newExp.receiptImage || undefined
+        receiptToUse || undefined
       );
-      setJournalDraftLines(suggestion.lines);
+      if (suggestion.error && suggestion.lines.length < 2) {
+        setAiJournalError(suggestion.error);
+        return;
+      }
+      if (suggestion.lines.length >= 2) {
+        setJournalDraftLines(suggestion.lines);
+      }
       setNewExp((prev) => ({
         ...prev,
-        description: prev.description.trim() || suggestion.description,
+        date: suggestion.date || prev.date,
+        description: suggestion.description || prev.description,
         taxInvoiceNumber: suggestion.taxInvoiceNumber || prev.taxInvoiceNumber,
         taxCounterparty: suggestion.taxCounterparty || prev.taxCounterparty,
       }));
       setAiJournalNote(suggestion.explanation);
+
+      if (
+        allowAutoPost &&
+        autoPostFromReceipt &&
+        !editingExpId &&
+        suggestion.source === 'gemini'
+      ) {
+        postSuggestionDirectly(suggestion, receiptToUse || '', newExp.date);
+      }
     } finally {
       setAiJournalLoading(false);
+    }
+  };
+
+  const handleReceiptUploadAndScan = async (
+    file: File | undefined,
+    triggerScan: boolean
+  ) => {
+    if (!file) return;
+    setAiJournalError(null);
+    try {
+      const compressed = await compressReceiptFile(file);
+      setNewExp((prev) => ({ ...prev, receiptImage: compressed }));
+      if (triggerScan) {
+        await handleAskJournalAi(aiJournalPrompt, compressed, true);
+      }
+    } catch (err) {
+      setAiJournalError(
+        err instanceof Error ? err.message : 'Gagal membaca file gambar bukti.'
+      );
     }
   };
 
@@ -2837,6 +2978,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               setEditingExpId(exp.id);
               setAiJournalPrompt('');
               setAiJournalNote(null);
+              setAiJournalError(null);
               setNewExp({
                 date: exp.date,
                 description: exp.description,
@@ -2887,6 +3029,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               setEditingExpId(null);
               setAiJournalPrompt('');
               setAiJournalNote(null);
+              setAiJournalError(null);
               setSyncToInventory(false);
               setSyncInvId(inventory[0]?.id || '__NEW__');
               setSyncInvQty(1);
@@ -3885,22 +4028,73 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setExpModalOpen(false);
                 }}
               >
-                {/* AI Accounting Assistant Box */}
+                {/* AI Accounting Assistant & Auto-Scan Bukti Box */}
                 <div className="journal-ai-box">
                   <div className="journal-ai-head">
                     <span className="journal-ai-title">
                       <Sparkles size={14} />
-                      Asisten AI Penentu Akun (SAK EMKM)
+                      Asisten AI &amp; Scan Bukti Otomatis
                     </span>
                     <span className="journal-ai-sub">
-                      Ceritakan transaksi, AI otomatis isi Debit &amp; Kredit
+                      Upload bukti / ketik transaksi → otomatis isi tanggal, akun &amp; nominal
                     </span>
                   </div>
+
+                  {/* Upload / Foto Bukti -> AI Auto-Read & Optional Auto-Post */}
+                  <div className="journal-scan-box">
+                    <div className="journal-scan-top">
+                      <label
+                        className={`btn-primary btn-sm journal-scan-btn ${
+                          aiJournalLoading ? 'is-disabled' : ''
+                        }`}
+                      >
+                        <Camera size={14} />
+                        {aiJournalLoading
+                          ? 'Membaca Bukti...'
+                          : 'Upload / Foto Bukti (Auto-Jurnal AI)'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={aiJournalLoading}
+                          style={{ display: 'none' }}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            handleReceiptUploadAndScan(f, true);
+                          }}
+                        />
+                      </label>
+                      {newExp.receiptImage && (
+                        <button
+                          type="button"
+                          className="btn-outline btn-sm"
+                          disabled={aiJournalLoading}
+                          onClick={() => handleAskJournalAi(aiJournalPrompt, newExp.receiptImage, false)}
+                        >
+                          <Sparkles size={13} /> Scan Ulang
+                        </button>
+                      )}
+                    </div>
+
+                    {!editingExpId && (
+                      <label className="journal-autopost-toggle">
+                        <input
+                          type="checkbox"
+                          checked={autoPostFromReceipt}
+                          onChange={(e) => setAutoPostFromReceipt(e.target.checked)}
+                        />
+                        <span>
+                          Langsung posting otomatis ke Jurnal Umum setelah bukti terbaca seimbang
+                        </span>
+                      </label>
+                    )}
+                  </div>
+
                   <div className="journal-ai-row">
                     <input
                       type="text"
                       className="form-input journal-ai-input"
-                      placeholder="mis. Beli kosmetik Dior 2jt + PPN 11% transfer Bank Mandiri..."
+                      placeholder="Atau ketik transaksi: mis. 29/12/2026 Beli kosmetik Dior 2jt + PPN 11% via Bank..."
                       value={aiJournalPrompt}
                       onChange={(e) => setAiJournalPrompt(e.target.value)}
                       onKeyDown={(e) => {
@@ -3912,7 +4106,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                     <button
                       type="button"
-                      className="btn-primary btn-sm journal-ai-btn"
+                      className="btn-secondary btn-sm journal-ai-btn"
                       disabled={aiJournalLoading}
                       onClick={() => handleAskJournalAi()}
                     >
@@ -3940,6 +4134,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                     ))}
                   </div>
+                  {aiJournalError && (
+                    <div className="journal-ai-error">
+                      <span>{aiJournalError}</span>
+                      <button
+                        type="button"
+                        onClick={() => setAiJournalError(null)}
+                        aria-label="Tutup pesan error AI"
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  )}
                   {aiJournalNote && (
                     <div className="journal-ai-note">
                       <span>{aiJournalNote}</span>
