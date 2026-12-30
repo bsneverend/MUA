@@ -138,19 +138,19 @@ export const FinanceChartPanel: React.FC<FinanceChartPanelProps> = ({
                 <div className="mini-legend-item">
                   <span className="mini-legend-k">
                     <i className="finance-dot" style={{ background: '#2f6b47' }} />
-                    Masuk ({incomePct}%)
+                    {isEn ? 'Inflow' : 'Masuk'} ({incomePct}%)
                   </span>
                   <strong style={{ color: '#2f6b47' }}>{formatIDR(income)}</strong>
                 </div>
                 <div className="mini-legend-item">
                   <span className="mini-legend-k">
                     <i className="finance-dot" style={{ background: '#222222' }} />
-                    Keluar ({expensePct}%)
+                    {isEn ? 'Outflow' : 'Keluar'} ({expensePct}%)
                   </span>
                   <strong>{formatIDR(expense)}</strong>
                 </div>
                 <div className="mini-legend-item mini-legend-net">
-                  <span>{net >= 0 ? 'Surplus' : 'Defisit'}</span>
+                  <span>{net >= 0 ? 'Surplus' : isEn ? 'Deficit' : 'Defisit'}</span>
                   <strong style={{ color: net >= 0 ? '#2f6b47' : '#8c2f2f' }}>
                     {formatIDR(net)}
                   </strong>
@@ -170,14 +170,14 @@ export const FinanceChartPanel: React.FC<FinanceChartPanelProps> = ({
                         style={{
                           height: `${pt.income > 0 ? Math.max(5, (pt.income / maxVal) * 100) : 0}%`,
                         }}
-                        title={`Pendapatan: ${formatIDR(pt.income)}`}
+                        title={`${isEn ? 'Income' : 'Pendapatan'}: ${formatIDR(pt.income)}`}
                       />
                       <div
                         className="finance-bar-expense"
                         style={{
                           height: `${pt.expense > 0 ? Math.max(5, (pt.expense / maxVal) * 100) : 0}%`,
                         }}
-                        title={`Beban: ${formatIDR(pt.expense)}`}
+                        title={`${isEn ? 'Expense' : 'Beban'}: ${formatIDR(pt.expense)}`}
                       />
                     </div>
                     <span className="finance-bar-label" title={pt.label}>
@@ -188,10 +188,12 @@ export const FinanceChartPanel: React.FC<FinanceChartPanelProps> = ({
               </div>
               <div className="mini-legend-inline">
                 <span>
-                  <i className="finance-dot" style={{ background: '#2f6b47' }} /> Masuk {incomePct}%
+                  <i className="finance-dot" style={{ background: '#2f6b47' }} />{' '}
+                  {isEn ? 'Inflow' : 'Masuk'} {incomePct}%
                 </span>
                 <span>
-                  <i className="finance-dot" style={{ background: '#222222' }} /> Keluar {expensePct}%
+                  <i className="finance-dot" style={{ background: '#222222' }} />{' '}
+                  {isEn ? 'Outflow' : 'Keluar'} {expensePct}%
                 </span>
               </div>
             </div>
@@ -261,10 +263,12 @@ export const FinanceChartPanel: React.FC<FinanceChartPanelProps> = ({
                 </svg>
                 <div className="mini-legend-inline">
                   <span>
-                    <i className="finance-dot" style={{ background: '#2f6b47' }} /> Masuk {incomePct}%
+                    <i className="finance-dot" style={{ background: '#2f6b47' }} />{' '}
+                    {isEn ? 'Inflow' : 'Masuk'} {incomePct}%
                   </span>
                   <span>
-                    <i className="finance-dot" style={{ background: '#222222' }} /> Keluar {expensePct}%
+                    <i className="finance-dot" style={{ background: '#222222' }} />{' '}
+                    {isEn ? 'Outflow' : 'Keluar'} {expensePct}%
                   </span>
                 </div>
               </div>

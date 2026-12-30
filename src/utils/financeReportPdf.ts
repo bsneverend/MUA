@@ -117,14 +117,45 @@ const ID_MONTHS_SHORT = [
   'Des',
 ];
 
-export function formatIndonesianShortDate(iso?: string): string {
+const EN_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const EN_MONTHS_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+export function formatIndonesianShortDate(iso?: string, lang: 'id' | 'en' = 'id'): string {
   if (!iso) return '-';
   const parts = iso.split('-');
   if (parts.length !== 3) return iso;
   const m = parseInt(parts[1], 10);
   const d = parseInt(parts[2], 10);
   if (Number.isNaN(m) || Number.isNaN(d) || m < 1 || m > 12) return iso;
-  return `${String(d).padStart(2, '0')} ${ID_MONTHS_SHORT[m - 1]} ${parts[0]}`;
+  const monthsShort = lang === 'en' ? EN_MONTHS_SHORT : ID_MONTHS_SHORT;
+  return `${String(d).padStart(2, '0')} ${monthsShort[m - 1]} ${parts[0]}`;
 }
 
 export function getWeekKeyFromDate(dateStr: string): string {
@@ -140,38 +171,44 @@ export function formatPeriodLabel(
   mode: FinancePeriodMode,
   key: string,
   customStart?: string,
-  customEnd?: string
+  customEnd?: string,
+  lang: 'id' | 'en' = 'id'
 ): string {
+  const isEn = lang === 'en';
+  const months = isEn ? EN_MONTHS : ID_MONTHS;
+  const monthsShort = isEn ? EN_MONTHS_SHORT : ID_MONTHS_SHORT;
   if (mode === 'custom') {
-    const s = formatIndonesianShortDate(customStart);
-    const e = formatIndonesianShortDate(customEnd);
+    const s = formatIndonesianShortDate(customStart, lang);
+    const e = formatIndonesianShortDate(customEnd, lang);
     return `${s} – ${e}`;
   }
-  if (mode === 'all' || key === 'all') return 'Semua Periode';
-  if (mode === 'day') return formatIndonesianShortDate(key);
-  if (mode === 'year') return `Tahun ${key}`;
+  if (mode === 'all' || key === 'all') return isEn ? 'All Periods' : 'Semua Periode';
+  if (mode === 'day') return formatIndonesianShortDate(key, lang);
+  if (mode === 'year') return isEn ? `Year ${key}` : `Tahun ${key}`;
   if (mode === 'month') {
     const parts = key.split('-');
     if (parts.length === 2) {
       const y = parts[0];
       const m = parseInt(parts[1], 10);
-      if (m >= 1 && m <= 12) return `${ID_MONTHS[m - 1]} ${y}`;
+      if (m >= 1 && m <= 12) return `${months[m - 1]} ${y}`;
     }
     return key;
   }
   if (mode === 'quarter') {
     const qMatch = key.match(/^(\d{4})-Q([1-4])$/);
     if (qMatch) {
-      const qLabels = ['Jan–Mar', 'Apr–Jun', 'Jul–Sep', 'Okt–Des'];
+      const qLabels = isEn
+        ? ['Jan–Mar', 'Apr–Jun', 'Jul–Sep', 'Oct–Dec']
+        : ['Jan–Mar', 'Apr–Jun', 'Jul–Sep', 'Okt–Des'];
       const qIdx = parseInt(qMatch[2], 10) - 1;
-      return `Kuartal ${qMatch[2]} (${qLabels[qIdx]}) ${qMatch[1]}`;
+      return `${isEn ? 'Quarter' : 'Kuartal'} ${qMatch[2]} (${qLabels[qIdx]}) ${qMatch[1]}`;
     }
     return key;
   }
   if (mode === 'semester') {
     const sMatch = key.match(/^(\d{4})-S([1-2])$/);
     if (sMatch) {
-      const sLabel = sMatch[2] === '1' ? 'Jan–Jun' : 'Jul–Des';
+      const sLabel = sMatch[2] === '1' ? 'Jan–Jun' : isEn ? 'Jul–Dec' : 'Jul–Des';
       return `Semester ${sMatch[2]} (${sLabel}) ${sMatch[1]}`;
     }
     return key;
@@ -184,8 +221,8 @@ export function formatPeriodLabel(
     const end = new Date(year, 0, 1 + (week - 1) * 7 + 6);
     const maxEnd = new Date(year, 11, 31);
     const actualEnd = end > maxEnd ? maxEnd : end;
-    const fmt = (d: Date) => `${d.getDate()} ${ID_MONTHS_SHORT[d.getMonth()]}`;
-    return `${year} · Minggu ${String(week).padStart(2, '0')} (${fmt(start)}–${fmt(actualEnd)})`;
+    const fmt = (d: Date) => `${d.getDate()} ${monthsShort[d.getMonth()]}`;
+    return `${year} · ${isEn ? 'Week' : 'Minggu'} ${String(week).padStart(2, '0')} (${fmt(start)}–${fmt(actualEnd)})`;
   }
   return key;
 }

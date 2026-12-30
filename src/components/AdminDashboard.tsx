@@ -1288,8 +1288,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [financePeriod, selectedPeriodKey, customStartDate, customEndDate]);
 
   const activePeriodLabel = useMemo(
-    () => formatPeriodLabel(financePeriod, activePeriodKey, customStartDate, customEndDate),
-    [financePeriod, activePeriodKey, customStartDate, customEndDate]
+    () => formatPeriodLabel(financePeriod, activePeriodKey, customStartDate, customEndDate, adminLang),
+    [financePeriod, activePeriodKey, customStartDate, customEndDate, adminLang]
   );
 
   const periodEntries = useMemo(() => {
@@ -1383,7 +1383,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     for (const row of sourceRows) {
       const key = getEntryPeriodKey(row.date, groupMode);
-      const label = formatPeriodLabel(groupMode, key);
+      const label = formatPeriodLabel(groupMode, key, undefined, undefined, adminLang);
       if (!groups[key]) {
         groups[key] = { key, label, income: 0, expense: 0, count: 0 };
       }
@@ -1393,7 +1393,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     return Object.values(groups).sort((a, b) => b.key.localeCompare(a.key));
-  }, [ledgerEntries, periodEntries, financePeriod]);
+  }, [ledgerEntries, periodEntries, financePeriod, adminLang]);
 
   const handleExportFinancePdf = async (selection?: FinanceReportSelection) => {
     setExportingFinancePdf(true);

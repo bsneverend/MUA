@@ -4910,5 +4910,43 @@ img {
   }
 }
 
+/* =========================================================
+   ACCOUNTING TABLES — CRISP COLUMN & ROW DIVIDERS
+   ========================================================= */
+.accounting-bordered-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.accounting-bordered-table th,
+.accounting-bordered-table td {
+  border-right: 1px solid #e6e6e6;
+  border-bottom: 1px solid #e6e6e6;
+}
+
+.accounting-bordered-table th:last-child,
+.accounting-bordered-table td:last-child {
+  border-right: none;
+}
+
+.accounting-bordered-table thead th {
+  border-bottom: 1.5px solid #d2d2d2;
+  background: #f7f7f7;
+}
+
+.accounting-bordered-table tr.journal-tx-end td {
+  border-bottom: 1.5px solid #d4d4d4 !important;
+}
+
+.accounting-bordered-table tr.journal-tx-mid td {
+  border-bottom: 1px dashed #e6e6e6 !important;
+}
+
+.accounting-bordered-table tfoot tr.ledger-total-row td {
+  border-top: 1.5px solid #1a1a1a;
+  border-bottom: none;
+}
+
+
 
 

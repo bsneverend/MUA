@@ -738,9 +738,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             >
               <optgroup label={isEn ? 'Journal & Entries' : 'Buku Harian & Entri'}>
                 <option value="jurnal-umum">
-                  {isEn
-                    ? `General Journal (${generalJournal.length} entries)`
-                    : `Jurnal Umum (${generalJournal.length} transaksi)`}
+                  {isEn ? 'General Journal' : 'Jurnal Umum'}
                 </option>
               </optgroup>
               <optgroup label={isEn ? '01 · Financial Statements' : '01 · Laporan Statement'}>
@@ -756,19 +754,13 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               </optgroup>
               <optgroup label={isEn ? '02 · Ledgers' : '02 · Buku Besar'}>
                 <option value="buku-besar-umum">
-                  {isEn
-                    ? `General Ledger (${generalLedger.length} accounts)`
-                    : `Buku Besar Umum (${generalLedger.length} akun)`}
+                  {isEn ? 'General Ledger' : 'Buku Besar Umum'}
                 </option>
                 <option value="buku-besar-klien">
-                  {isEn
-                    ? `Client Ledger (${clientLedger.rows.length} clients)`
-                    : `Buku Besar Klien (${clientLedger.rows.length} klien)`}
+                  {isEn ? 'Client Ledger' : 'Buku Besar Klien'}
                 </option>
                 <option value="neraca-saldo">
-                  {isEn
-                    ? `Trial Balance (${trialBalance.rows.length} accounts)`
-                    : `Neraca Saldo (${trialBalance.rows.length} akun)`}
+                  {isEn ? 'Trial Balance' : 'Neraca Saldo'}
                 </option>
               </optgroup>
               <optgroup label={isEn ? '03 · Tax & Fiscal' : '03 · Pajak & Fiskal'}>
@@ -776,9 +768,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   {isEn ? 'Tax & Fiscal Report (PP 55/2022)' : 'Laporan Pajak & Fiskal (PP 55/2022)'}
                 </option>
                 <option value="faktur-pajak">
-                  {isEn
-                    ? `Tax Invoices · Coretax (${taxReport.taxInvoices.length})`
-                    : `Data Faktur Pajak · Coretax (${taxReport.taxInvoices.length})`}
+                  {isEn ? 'Tax Invoices · Coretax' : 'Data Faktur Pajak · Coretax'}
                 </option>
               </optgroup>
             </select>
@@ -803,7 +793,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 onChange={(e) => setSelectedAccountCode(e.target.value)}
               >
                 <option value="all">
-                  {isEn ? `All Accounts (${generalLedger.length})` : `Semua Akun (${generalLedger.length})`}
+                  {isEn ? 'All Accounts' : 'Semua Akun'}
                 </option>
                 {generalLedger.map((g) => (
                   <option key={g.account.code} value={g.account.code}>
@@ -831,27 +821,33 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   whiteSpace: 'nowrap',
                 }}
               >
-                Laba Bersih: {formatIDR(statements.incomeStatement.netProfit)}
+                {isEn ? 'Net Profit:' : 'Laba Bersih:'} {formatIDR(statements.incomeStatement.netProfit)}
               </span>
             )}
             {accountingTab === 'arus-kas' && (
               <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#2f6b47', whiteSpace: 'nowrap' }}>
-                Kas &amp; Bank: {formatIDR(statements.cashFlow.totalCashAndBank)}
+                {isEn ? 'Cash & Bank:' : 'Kas & Bank:'} {formatIDR(statements.cashFlow.totalCashAndBank)}
               </span>
             )}
             {accountingTab === 'neraca-saldo' && (
               <span className={`badge ${trialBalance.isBalanced ? 'badge-ok' : 'badge-danger'}`}>
-                {trialBalance.isBalanced ? 'Seimbang' : 'Selisih'}
+                {trialBalance.isBalanced
+                  ? isEn
+                    ? 'Balanced'
+                    : 'Seimbang'
+                  : isEn
+                  ? 'Unbalanced'
+                  : 'Selisih'}
               </span>
             )}
             {accountingTab === 'pajak-fiskal' && (
               <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#7a5c36', whiteSpace: 'nowrap' }}>
-                Est. PPh 0,5%: {formatIDR(taxReport.pphFinalAmount)}
+                {isEn ? 'Est. Final Tax 0.5%:' : 'Est. PPh 0,5%:'} {formatIDR(taxReport.pphFinalAmount)}
               </span>
             )}
             {accountingTab === 'faktur-pajak' && (
               <span className={`badge ${taxReport.taxInvoices.length > 0 ? 'badge-success' : 'badge-neutral'}`}>
-                {taxReport.taxInvoices.length} Faktur PPN
+                {taxReport.taxInvoices.length} {isEn ? 'VAT Invoices' : 'Faktur PPN'}
               </span>
             )}
           </div>
@@ -875,9 +871,9 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
           <div className="portfolio-filters">
             {(
               [
-                ['all', 'Semua'],
-                ['income', 'Masuk'],
-                ['expense', 'Keluar'],
+                ['all', isEn ? 'All' : 'Semua'],
+                ['income', isEn ? 'Inflow' : 'Masuk'],
+                ['expense', isEn ? 'Outflow' : 'Keluar'],
               ] as const
             ).map(([val, label]) => (
               <button
@@ -896,15 +892,15 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         </div>
 
             <div className="desktop-only-table">
-              <table className="data-table">
+              <table className="data-table accounting-bordered-table">
                 <thead>
                   <tr>
-                    <th style={{ width: 98 }}>Tanggal</th>
+                    <th style={{ width: 98 }}>{isEn ? 'Date' : 'Tanggal'}</th>
                     <th style={{ width: 96 }}>Ref</th>
-                    <th>Kode &amp; Nama Akun / Keterangan</th>
+                    <th>{isEn ? 'Account Code & Name / Description' : 'Kode & Nama Akun / Keterangan'}</th>
                     <th style={{ textAlign: 'right', width: 136 }}>Debit</th>
-                    <th style={{ textAlign: 'right', width: 136 }}>Kredit</th>
-                    <th style={{ width: 52, textAlign: 'right' }}>Aksi</th>
+                    <th style={{ textAlign: 'right', width: 136 }}>{isEn ? 'Credit' : 'Kredit'}</th>
+                    <th style={{ width: 52, textAlign: 'right' }}>{isEn ? 'Action' : 'Aksi'}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -919,7 +915,9 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                           fontSize: '0.85rem',
                         }}
                       >
-                        Belum ada transaksi jurnal pada periode {activePeriodLabel}.
+                        {isEn
+                          ? `No journal entries for ${activePeriodLabel}.`
+                          : `Belum ada transaksi jurnal pada periode ${activePeriodLabel}.`}
                       </td>
                     </tr>
                   ) : (
@@ -937,11 +935,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                             return (
                               <tr
                                 key={`${tx.id}-${idx}`}
-                                style={{
-                                  borderBottom: !isLastLine
-                                    ? '1px dashed #ececec'
-                                    : '1px solid var(--border-subtle)',
-                                }}
+                                className={isLastLine ? 'journal-tx-end' : 'journal-tx-mid'}
                               >
                                 <td style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', color: idx === 0 ? 'var(--text-primary)' : 'transparent' }}>
                                   {tx.date}
@@ -973,7 +967,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                                           style={{ cursor: 'pointer', fontStyle: 'normal' }}
                                           onClick={() => onPreviewReceipt(tx.receiptImage!)}
                                         >
-                                          <Paperclip size={10} /> Bukti
+                                          <Paperclip size={10} /> {isEn ? 'Receipt' : 'Bukti'}
                                         </button>
                                       )}
                                     </div>
@@ -1006,7 +1000,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                                       type="button"
                                       className={`action-trigger ${openMenuId === tx.id ? 'open' : ''}`}
                                       onClick={() => onToggleMenu(openMenuId === tx.id ? null : tx.id)}
-                                      aria-label="Menu aksi transaksi"
+                                      aria-label={isEn ? 'Transaction actions' : 'Menu aksi transaksi'}
                                     >
                                       <MoreVertical size={15} />
                                     </button>
@@ -1027,12 +1021,18 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                                           className="action-popover-item danger"
                                           onClick={() => {
                                             onToggleMenu(null);
-                                            if (window.confirm(`Hapus jurnal "${tx.description}"?`)) {
+                                            if (
+                                              window.confirm(
+                                                isEn
+                                                  ? `Delete journal "${tx.description}"?`
+                                                  : `Hapus jurnal "${tx.description}"?`
+                                              )
+                                            ) {
                                               onDeleteExpense(tx.sourceId);
                                             }
                                           }}
                                         >
-                                          <Trash2 size={14} /> Hapus
+                                          <Trash2 size={14} /> {isEn ? 'Delete' : 'Hapus'}
                                         </button>
                                       </div>
                                     )}
@@ -1050,9 +1050,15 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 <tfoot>
                   <tr className="ledger-total-row">
                     <td colSpan={3}>
-                      TOTAL JURNAL UMUM ({generalJournal.length} Transaksi ·{' '}
+                      {isEn ? 'TOTAL GENERAL JOURNAL' : 'TOTAL JURNAL UMUM'} (
                       <span style={{ color: '#2f6b47' }}>
-                        {Math.abs(journalTotalDebit - journalTotalCredit) < 0.01 ? 'Seimbang' : 'Selisih'}
+                        {Math.abs(journalTotalDebit - journalTotalCredit) < 0.01
+                          ? isEn
+                            ? 'Balanced'
+                            : 'Seimbang'
+                          : isEn
+                          ? 'Unbalanced'
+                          : 'Selisih'}
                       </span>
                       )
                     </td>
@@ -1072,7 +1078,9 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             <div className="mobile-exp-list">
               {generalJournal.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '18px 14px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                  Belum ada transaksi jurnal pada periode {activePeriodLabel}.
+                  {isEn
+                    ? `No journal entries for ${activePeriodLabel}.`
+                    : `Belum ada transaksi jurnal pada periode ${activePeriodLabel}.`}
                 </div>
               ) : (
                 generalJournal.map((tx) => (
@@ -1113,12 +1121,18 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                                 className="action-popover-item danger"
                                 onClick={() => {
                                   onToggleMenu(null);
-                                  if (window.confirm(`Hapus jurnal "${tx.description}"?`)) {
+                                  if (
+                                    window.confirm(
+                                      isEn
+                                        ? `Delete journal "${tx.description}"?`
+                                        : `Hapus jurnal "${tx.description}"?`
+                                    )
+                                  ) {
                                     onDeleteExpense(tx.sourceId);
                                   }
                                 }}
                               >
-                                <Trash2 size={14} /> Hapus
+                                <Trash2 size={14} /> {isEn ? 'Delete' : 'Hapus'}
                               </button>
                             </div>
                           )}
@@ -1143,7 +1157,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                           {l.accountName}
                         </span>
                         <strong style={{ whiteSpace: 'nowrap', color: l.debit > 0 ? '#2f6b47' : '#111111' }}>
-                          {l.debit > 0 ? `D ${formatIDR(l.debit)}` : `K ${formatIDR(l.credit)}`}
+                          {l.debit > 0 ? `D ${formatIDR(l.debit)}` : `${isEn ? 'C' : 'K'} ${formatIDR(l.credit)}`}
                         </strong>
                       </div>
                     ))}
@@ -1165,7 +1179,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                           style={{ cursor: 'pointer', fontStyle: 'normal' }}
                           onClick={() => onPreviewReceipt(tx.receiptImage!)}
                         >
-                          <Paperclip size={10} /> Bukti
+                          <Paperclip size={10} /> {isEn ? 'Receipt' : 'Bukti'}
                         </button>
                       )}
                     </div>
@@ -1179,7 +1193,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   <strong style={{ color: '#2f6b47' }}>{formatIDR(journalTotalDebit)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Total Kredit</span>
+                  <span>{isEn ? 'Total Credit' : 'Total Kredit'}</span>
                   <strong>{formatIDR(journalTotalCredit)}</strong>
                 </div>
               </div>
@@ -1191,7 +1205,9 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 16 }}>
             {visibleLedgerAccounts.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '20px 12px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                Belum ada mutasi akun pada periode {activePeriodLabel}.
+                {isEn
+                  ? `No account activity for ${activePeriodLabel}.`
+                  : `Belum ada mutasi akun pada periode ${activePeriodLabel}.`}
               </div>
             ) : (
               visibleLedgerAccounts.map((accBlock) => (
@@ -1225,22 +1241,22 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                       </span>
                     </div>
                     <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>
-                      Saldo Akhir:{' '}
+                      {isEn ? 'Ending Balance:' : 'Saldo Akhir:'}{' '}
                       <span style={{ color: accBlock.endingBalance >= 0 ? '#2f6b47' : '#8c2f2f' }}>
                         {formatIDR(accBlock.endingBalance)}
                       </span>
                     </div>
                   </div>
                   <div style={{ overflowX: 'auto' }}>
-                    <table className="data-table">
+                    <table className="data-table accounting-bordered-table">
                       <thead>
                         <tr>
-                          <th style={{ width: 96 }}>Tanggal</th>
+                          <th style={{ width: 96 }}>{isEn ? 'Date' : 'Tanggal'}</th>
                           <th style={{ width: 96 }}>Ref</th>
-                          <th>Keterangan</th>
+                          <th>{isEn ? 'Description' : 'Keterangan'}</th>
                           <th style={{ textAlign: 'right', width: 120 }}>Debit</th>
-                          <th style={{ textAlign: 'right', width: 120 }}>Kredit</th>
-                          <th style={{ textAlign: 'right', width: 130 }}>Saldo</th>
+                          <th style={{ textAlign: 'right', width: 120 }}>{isEn ? 'Credit' : 'Kredit'}</th>
+                          <th style={{ textAlign: 'right', width: 130 }}>{isEn ? 'Balance' : 'Saldo'}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1274,14 +1290,14 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         {accountingTab === 'buku-besar-klien' && (
           <>
         <div className="desktop-only-table">
-          <table className="data-table">
+          <table className="data-table accounting-bordered-table">
             <thead>
               <tr>
-                <th>No. Booking &amp; Klien</th>
-                <th>Paket &amp; Acara</th>
-                <th style={{ textAlign: 'right' }}>Total Kontrak</th>
-                <th style={{ textAlign: 'right' }}>Terbayar</th>
-                <th style={{ textAlign: 'right' }}>Sisa Piutang</th>
+                <th>{isEn ? 'Booking ID & Client' : 'No. Booking & Klien'}</th>
+                <th>{isEn ? 'Package & Event' : 'Paket & Acara'}</th>
+                <th style={{ textAlign: 'right' }}>{isEn ? 'Total Contract' : 'Total Kontrak'}</th>
+                <th style={{ textAlign: 'right' }}>{isEn ? 'Paid' : 'Terbayar'}</th>
+                <th style={{ textAlign: 'right' }}>{isEn ? 'Receivables' : 'Sisa Piutang'}</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -1289,11 +1305,19 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               {clientLedger.rows.length === 0 ? (
                 <tr>
                   <td colSpan={6} style={{ textAlign: 'center', padding: '24px 16px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                    Belum ada data klien terdaftar.
+                    {isEn ? 'No registered client records yet.' : 'Belum ada data klien terdaftar.'}
                   </td>
                 </tr>
               ) : (
-                clientLedger.rows.map((r) => (
+                clientLedger.rows.map((r) => {
+                  const statusDisplay = isEn
+                    ? r.statusLabel === 'Lunas'
+                      ? 'Paid'
+                      : r.statusLabel === 'Menunggu Pelunasan'
+                      ? 'Awaiting Final Payment'
+                      : 'Unpaid'
+                    : r.statusLabel;
+                  return (
                   <tr key={r.booking.id}>
                     <td>
                       <div style={{ fontSize: '0.69rem', fontWeight: 700, color: '#7a5c36' }}>
@@ -1304,7 +1328,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                     <td>
                       <div style={{ fontWeight: 500 }}>{r.booking.service}</div>
                       <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                        Acara: {r.booking.eventDate}
+                        {isEn ? 'Event:' : 'Acara:'} {r.booking.eventDate}
                       </div>
                     </td>
                     <td style={{ textAlign: 'right' }}>{formatIDR(r.totalContract)}</td>
@@ -1324,16 +1348,17 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                             : 'badge-warn'
                         }`}
                       >
-                        {r.statusLabel}
+                        {statusDisplay}
                       </span>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
             <tfoot>
               <tr className="ledger-total-row">
-                <td colSpan={2}>TOTAL BUKU BESAR KLIEN</td>
+                <td colSpan={2}>{isEn ? 'TOTAL CLIENT LEDGER' : 'TOTAL BUKU BESAR KLIEN'}</td>
                 <td style={{ textAlign: 'right' }}>{formatIDR(clientLedger.totalContract)}</td>
                 <td style={{ textAlign: 'right', color: '#2f6b47' }}>{formatIDR(clientLedger.totalPaid)}</td>
                 <td style={{ textAlign: 'right', color: '#7a5c36' }}>{formatIDR(clientLedger.totalReceivables)}</td>
@@ -1344,7 +1369,15 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         </div>
 
         <div className="mobile-inv-list">
-          {clientLedger.rows.map((r) => (
+          {clientLedger.rows.map((r) => {
+            const statusDisplay = isEn
+              ? r.statusLabel === 'Lunas'
+                ? 'Paid'
+                : r.statusLabel === 'Menunggu Pelunasan'
+                ? 'Awaiting Final Payment'
+                : 'Unpaid'
+              : r.statusLabel;
+            return (
             <div key={r.booking.id} className="inv-card">
               <div className="inv-card-top">
                 <div style={{ minWidth: 0 }}>
@@ -1365,13 +1398,13 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                       : 'badge-warn'
                   }`}
                 >
-                  {r.statusLabel}
+                  {statusDisplay}
                 </span>
               </div>
               <div className="inv-card-bottom">
                 <div>
                   <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>
-                    Terbayar / Kontrak
+                    {isEn ? 'Paid / Contract' : 'Terbayar / Kontrak'}
                   </span>
                   <strong style={{ fontSize: '0.84rem' }}>
                     {formatIDR(r.paidAmount)} / {formatIDR(r.totalContract)}
@@ -1379,15 +1412,16 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>
-                    Sisa Piutang
+                    {isEn ? 'Receivables' : 'Sisa Piutang'}
                   </span>
                   <strong style={{ fontSize: '0.92rem', color: r.receivable > 0 ? '#7a5c36' : 'var(--text-muted)' }}>
-                    {r.receivable > 0 ? formatIDR(r.receivable) : 'Lunas'}
+                    {r.receivable > 0 ? formatIDR(r.receivable) : isEn ? 'Paid' : 'Lunas'}
                   </strong>
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
           </>
         )}
@@ -1396,17 +1430,21 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         {accountingTab === 'neraca-keuangan' && (
           <div className="stmt-wrap">
             <div className="stmt-banner">
-              <strong>NERACA KEUANGAN (LAPORAN POSISI KEUANGAN · SAK EMKM)</strong>
-              <span>Periode: {activePeriodLabel}</span>
+              <strong>
+                {isEn
+                  ? 'BALANCE SHEET (STATEMENT OF FINANCIAL POSITION · SAK EMKM)'
+                  : 'NERACA KEUANGAN (LAPORAN POSISI KEUANGAN · SAK EMKM)'}
+              </strong>
+              <span>{isEn ? 'Period:' : 'Periode:'} {activePeriodLabel}</span>
             </div>
 
             <div className="stmt-grid-2">
               {/* Kolom ASET */}
               <div className="stmt-box">
-                <div className="stmt-sec-head">ASET LANCAR</div>
+                <div className="stmt-sec-head">{isEn ? 'CURRENT ASSETS' : 'ASET LANCAR'}</div>
                 {statements.balanceSheet.currentAssets.length === 0 ? (
                   <div className="stmt-row stmt-muted">
-                    <span>Belum ada saldo aset lancar</span>
+                    <span>{isEn ? 'No current asset balances' : 'Belum ada saldo aset lancar'}</span>
                     <span>{formatIDR(0)}</span>
                   </div>
                 ) : (
@@ -1423,7 +1461,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 {statements.balanceSheet.fixedAssets.length > 0 && (
                   <>
                     <div className="stmt-sec-head" style={{ marginTop: 8 }}>
-                      ASET TETAP
+                      {isEn ? 'FIXED ASSETS' : 'ASET TETAP'}
                     </div>
                     {statements.balanceSheet.fixedAssets.map((a) => (
                       <div key={a.code} className="stmt-row">
@@ -1437,17 +1475,17 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 )}
 
                 <div className="stmt-row stmt-grand">
-                  <span>TOTAL ASET</span>
+                  <span>{isEn ? 'TOTAL ASSETS' : 'TOTAL ASET'}</span>
                   <strong>{formatIDR(statements.balanceSheet.totalAssets)}</strong>
                 </div>
               </div>
 
               {/* Kolom LIABILITAS & EKUITAS */}
               <div className="stmt-box">
-                <div className="stmt-sec-head">LIABILITAS (KEWAJIBAN)</div>
+                <div className="stmt-sec-head">{isEn ? 'LIABILITIES' : 'LIABILITAS (KEWAJIBAN)'}</div>
                 {statements.balanceSheet.liabilities.length === 0 ? (
                   <div className="stmt-row stmt-muted">
-                    <span>Tidak ada saldo liabilitas</span>
+                    <span>{isEn ? 'No liability balances' : 'Tidak ada saldo liabilitas'}</span>
                     <span>{formatIDR(0)}</span>
                   </div>
                 ) : (
@@ -1461,12 +1499,12 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   ))
                 )}
                 <div className="stmt-row stmt-subtotal">
-                  <span>Total Liabilitas</span>
+                  <span>{isEn ? 'Total Liabilities' : 'Total Liabilitas'}</span>
                   <strong>{formatIDR(statements.balanceSheet.totalLiabilities)}</strong>
                 </div>
 
                 <div className="stmt-sec-head" style={{ marginTop: 8 }}>
-                  EKUITAS
+                  {isEn ? 'EQUITY' : 'EKUITAS'}
                 </div>
                 {statements.balanceSheet.equity.map((eq) => (
                   <div key={eq.code} className="stmt-row">
@@ -1479,12 +1517,12 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   </div>
                 ))}
                 <div className="stmt-row stmt-subtotal">
-                  <span>Total Ekuitas</span>
+                  <span>{isEn ? 'Total Equity' : 'Total Ekuitas'}</span>
                   <strong>{formatIDR(statements.balanceSheet.totalEquity)}</strong>
                 </div>
 
                 <div className="stmt-row stmt-grand">
-                  <span>TOTAL LIABILITAS &amp; EKUITAS</span>
+                  <span>{isEn ? 'TOTAL LIABILITIES & EQUITY' : 'TOTAL LIABILITAS & EKUITAS'}</span>
                   <strong>{formatIDR(statements.balanceSheet.totalLiabilitiesAndEquity)}</strong>
                 </div>
               </div>
@@ -1496,15 +1534,15 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         {accountingTab === 'laba-rugi' && (
           <div className="stmt-wrap">
             <div className="stmt-banner">
-              <strong>LAPORAN LABA DAN RUGI (SAK EMKM)</strong>
-              <span>Periode: {activePeriodLabel}</span>
+              <strong>{isEn ? 'PROFIT & LOSS STATEMENT (SAK EMKM)' : 'LAPORAN LABA DAN RUGI (SAK EMKM)'}</strong>
+              <span>{isEn ? 'Period:' : 'Periode:'} {activePeriodLabel}</span>
             </div>
 
             <div className="stmt-box">
-              <div className="stmt-sec-head">PENDAPATAN USAHA</div>
+              <div className="stmt-sec-head">{isEn ? 'OPERATING REVENUE' : 'PENDAPATAN USAHA'}</div>
               {statements.incomeStatement.revenues.length === 0 ? (
                 <div className="stmt-row stmt-muted">
-                  <span>Belum ada pendapatan tercatat pada periode ini</span>
+                  <span>{isEn ? 'No revenue recorded in this period' : 'Belum ada pendapatan tercatat pada periode ini'}</span>
                   <span>{formatIDR(0)}</span>
                 </div>
               ) : (
@@ -1518,18 +1556,18 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 ))
               )}
               <div className="stmt-row stmt-subtotal">
-                <span>Total Pendapatan</span>
+                <span>{isEn ? 'Total Revenue' : 'Total Pendapatan'}</span>
                 <strong style={{ color: '#2f6b47' }}>
                   {formatIDR(statements.incomeStatement.totalRevenue)}
                 </strong>
               </div>
 
               <div className="stmt-sec-head" style={{ marginTop: 10 }}>
-                BEBAN OPERASIONAL
+                {isEn ? 'OPERATING EXPENSES' : 'BEBAN OPERASIONAL'}
               </div>
               {statements.incomeStatement.expenses.length === 0 ? (
                 <div className="stmt-row stmt-muted">
-                  <span>Belum ada beban tercatat pada periode ini</span>
+                  <span>{isEn ? 'No expenses recorded in this period' : 'Belum ada beban tercatat pada periode ini'}</span>
                   <span>{formatIDR(0)}</span>
                 </div>
               ) : (
@@ -1543,7 +1581,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 ))
               )}
               <div className="stmt-row stmt-subtotal">
-                <span>Total Beban Operasional</span>
+                <span>{isEn ? 'Total Operating Expenses' : 'Total Beban Operasional'}</span>
                 <strong>{formatIDR(statements.incomeStatement.totalExpenses)}</strong>
               </div>
 
@@ -1553,7 +1591,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 }`}
               >
                 <span>
-                  LABA / (RUGI) BERSIH (Margin {statements.incomeStatement.profitMargin}%)
+                  {isEn ? 'NET PROFIT / (LOSS)' : 'LABA / (RUGI) BERSIH'} (Margin {statements.incomeStatement.profitMargin}%)
                 </span>
                 <strong>{formatIDR(statements.incomeStatement.netProfit)}</strong>
               </div>
@@ -1565,24 +1603,30 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         {accountingTab === 'arus-kas' && (
           <div className="stmt-wrap">
             <div className="stmt-banner">
-              <strong>LAPORAN ALUR KAS (KAS TUNAI &amp; BANK MANDIRI TERPISAH)</strong>
-              <span>Periode: {activePeriodLabel}</span>
+              <strong>
+                {isEn
+                  ? 'CASH FLOW STATEMENT (SEPARATE CASH & BANK MANDIRI)'
+                  : 'LAPORAN ALUR KAS (KAS TUNAI & BANK MANDIRI TERPISAH)'}
+              </strong>
+              <span>{isEn ? 'Period:' : 'Periode:'} {activePeriodLabel}</span>
             </div>
 
             <div className="stmt-box">
-              <div className="stmt-sec-head">ARUS KAS DARI AKTIVITAS OPERASI</div>
+              <div className="stmt-sec-head">
+                {isEn ? 'CASH FLOWS FROM OPERATING ACTIVITIES' : 'ARUS KAS DARI AKTIVITAS OPERASI'}
+              </div>
               <div className="stmt-row">
-                <span>Penerimaan Kas dari Klien &amp; Operasional</span>
+                <span>{isEn ? 'Cash Receipts from Clients & Operations' : 'Penerimaan Kas dari Klien & Operasional'}</span>
                 <strong style={{ color: '#2f6b47' }}>
                   {formatIDR(statements.cashFlow.operatingInflows)}
                 </strong>
               </div>
               <div className="stmt-row">
-                <span>Pengeluaran Kas untuk Beban &amp; Restock</span>
+                <span>{isEn ? 'Cash Payments for Expenses & Restock' : 'Pengeluaran Kas untuk Beban & Restock'}</span>
                 <strong>({formatIDR(statements.cashFlow.operatingOutflows)})</strong>
               </div>
               <div className="stmt-row stmt-subtotal">
-                <span>Arus Kas Bersih Aktivitas Operasi</span>
+                <span>{isEn ? 'Net Operating Cash Flow' : 'Arus Kas Bersih Aktivitas Operasi'}</span>
                 <strong
                   style={{
                     color: statements.cashFlow.netOperating >= 0 ? '#2f6b47' : '#8c2f2f',
@@ -1593,38 +1637,38 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               </div>
 
               <div className="stmt-sec-head" style={{ marginTop: 10 }}>
-                AKTIVITAS INVESTASI &amp; PENDANAAN
+                {isEn ? 'INVESTING & FINANCING ACTIVITIES' : 'AKTIVITAS INVESTASI & PENDANAAN'}
               </div>
               <div className="stmt-row">
-                <span>Arus Kas Bersih Aktivitas Investasi (Peralatan / Aset Tetap)</span>
+                <span>{isEn ? 'Net Investing Cash Flow (Equipment / Fixed Assets)' : 'Arus Kas Bersih Aktivitas Investasi (Peralatan / Aset Tetap)'}</span>
                 <strong>{formatIDR(statements.cashFlow.investingNet)}</strong>
               </div>
               <div className="stmt-row">
-                <span>Arus Kas Bersih Aktivitas Pendanaan (Modal / Prive / Pinjaman)</span>
+                <span>{isEn ? 'Net Financing Cash Flow (Capital / Drawings / Loans)' : 'Arus Kas Bersih Aktivitas Pendanaan (Modal / Prive / Pinjaman)'}</span>
                 <strong>{formatIDR(statements.cashFlow.financingNet)}</strong>
               </div>
               <div className="stmt-row stmt-subtotal">
-                <span>Kenaikan / (Penurunan) Kas Bersih Periode</span>
+                <span>{isEn ? 'Net Increase / (Decrease) in Cash' : 'Kenaikan / (Penurunan) Kas Bersih Periode'}</span>
                 <strong>{formatIDR(statements.cashFlow.netCashChange)}</strong>
               </div>
 
               <div className="stmt-sec-head" style={{ marginTop: 10 }}>
-                RINCIAN SALDO KAS &amp; BANK (TERPISAH)
+                {isEn ? 'CASH & BANK BALANCES (SEPARATED)' : 'RINCIAN SALDO KAS & BANK (TERPISAH)'}
               </div>
               <div className="stmt-row">
                 <span>
-                  <code className="stmt-code">1-101</code> Kas Tunai Studio
+                  <code className="stmt-code">1-101</code> {isEn ? 'Studio Petty Cash' : 'Kas Tunai Studio'}
                 </span>
                 <strong>{formatIDR(statements.cashFlow.cashTunaiBalance)}</strong>
               </div>
               <div className="stmt-row">
                 <span>
-                  <code className="stmt-code">1-102</code> Bank Mandiri (Rekening Usaha)
+                  <code className="stmt-code">1-102</code> Bank Mandiri ({isEn ? 'Business Account' : 'Rekening Usaha'})
                 </span>
                 <strong>{formatIDR(statements.cashFlow.bankMandiriBalance)}</strong>
               </div>
               <div className="stmt-row stmt-grand is-positive">
-                <span>TOTAL SALDO KAS &amp; BANK</span>
+                <span>{isEn ? 'TOTAL CASH & BANK BALANCE' : 'TOTAL SALDO KAS & BANK'}</span>
                 <strong>{formatIDR(statements.cashFlow.totalCashAndBank)}</strong>
               </div>
             </div>
@@ -1635,21 +1679,23 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         {accountingTab === 'neraca-saldo' && (
           <>
             <div className="desktop-only-table">
-              <table className="data-table">
+              <table className="data-table accounting-bordered-table">
                 <thead>
                   <tr>
-                    <th style={{ width: 96 }}>Kode</th>
-                    <th>Nama Akun (SAK EMKM)</th>
-                    <th style={{ width: 110 }}>Kelompok</th>
+                    <th style={{ width: 96 }}>{isEn ? 'Code' : 'Kode'}</th>
+                    <th>{isEn ? 'Account Name (SAK EMKM)' : 'Nama Akun (SAK EMKM)'}</th>
+                    <th style={{ width: 110 }}>{isEn ? 'Group' : 'Kelompok'}</th>
                     <th style={{ textAlign: 'right', width: 140 }}>Debit</th>
-                    <th style={{ textAlign: 'right', width: 140 }}>Kredit</th>
+                    <th style={{ textAlign: 'right', width: 140 }}>{isEn ? 'Credit' : 'Kredit'}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {trialBalance.rows.length === 0 ? (
                     <tr>
                       <td colSpan={5} style={{ textAlign: 'center', padding: '24px 16px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                        Belum ada saldo akun pada periode {activePeriodLabel}.
+                        {isEn
+                          ? `No account balances for ${activePeriodLabel}.`
+                          : `Belum ada saldo akun pada periode ${activePeriodLabel}.`}
                       </td>
                     </tr>
                   ) : (
@@ -1675,7 +1721,15 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 <tfoot>
                   <tr className="ledger-total-row">
                     <td colSpan={3}>
-                      TOTAL NERACA SALDO ({trialBalance.isBalanced ? 'Seimbang' : 'Selisih'})
+                      {isEn ? 'TOTAL TRIAL BALANCE' : 'TOTAL NERACA SALDO'} (
+                      {trialBalance.isBalanced
+                        ? isEn
+                          ? 'Balanced'
+                          : 'Seimbang'
+                        : isEn
+                        ? 'Unbalanced'
+                        : 'Selisih'}
+                      )
                     </td>
                     <td style={{ textAlign: 'right', color: '#2f6b47' }}>
                       {formatIDR(trialBalance.totalDebit)}
@@ -1691,7 +1745,9 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             <div className="mobile-exp-list">
               {trialBalance.rows.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '18px 12px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                  Belum ada saldo akun pada periode {activePeriodLabel}.
+                  {isEn
+                    ? `No account balances for ${activePeriodLabel}.`
+                    : `Belum ada saldo akun pada periode ${activePeriodLabel}.`}
                 </div>
               ) : (
                 trialBalance.rows.map((r) => (
@@ -1703,7 +1759,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                       <strong style={{ fontSize: '0.84rem' }}>{r.account.name}</strong>
                     </div>
                     <strong style={{ whiteSpace: 'nowrap', fontSize: '0.84rem', color: r.debit > 0 ? '#2f6b47' : '#111111' }}>
-                      {r.debit > 0 ? `D ${formatIDR(r.debit)}` : `K ${formatIDR(r.credit)}`}
+                      {r.debit > 0 ? `D ${formatIDR(r.debit)}` : `${isEn ? 'C' : 'K'} ${formatIDR(r.credit)}`}
                     </strong>
                   </div>
                 ))
@@ -1714,7 +1770,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   <strong style={{ color: '#2f6b47' }}>{formatIDR(trialBalance.totalDebit)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Total Kredit</span>
+                  <span>{isEn ? 'Total Credit' : 'Total Kredit'}</span>
                   <strong>{formatIDR(trialBalance.totalCredit)}</strong>
                 </div>
               </div>
@@ -1726,26 +1782,46 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         {accountingTab === 'pajak-fiskal' && (
           <div className="stmt-wrap">
             <div className="stmt-banner">
-              <strong>LAPORAN PAJAK &amp; FISKAL (PP 55/2022 UMKM)</strong>
-              <span>Periode: {activePeriodLabel}</span>
+              <strong>
+                {isEn
+                  ? 'TAX & FISCAL REPORT (PP 55/2022 SME)'
+                  : 'LAPORAN PAJAK & FISKAL (PP 55/2022 UMKM)'}
+              </strong>
+              <span>{isEn ? 'Period:' : 'Periode:'} {activePeriodLabel}</span>
             </div>
 
             <div className="stmt-box">
-              <div className="stmt-sec-head">REKAPITULASI PPH FINAL UMKM</div>
+              <div className="stmt-sec-head">
+                {isEn ? 'SME FINAL INCOME TAX SUMMARY' : 'REKAPITULASI PPH FINAL UMKM'}
+              </div>
               <div className="stmt-row">
-                <span>Peredaran Bruto / Omzet Kena Pajak (tidak termasuk PPN)</span>
+                <span>
+                  {isEn
+                    ? 'Gross Taxable Turnover (excluding VAT)'
+                    : 'Peredaran Bruto / Omzet Kena Pajak (tidak termasuk PPN)'}
+                </span>
                 <strong>{formatIDR(taxReport.grossRevenue)}</strong>
               </div>
               <div className="stmt-row">
-                <span>Total Beban Operasional Komersial</span>
+                <span>
+                  {isEn ? 'Total Commercial Operating Expenses' : 'Total Beban Operasional Komersial'}
+                </span>
                 <strong>({formatIDR(taxReport.commercialExpenses)})</strong>
               </div>
               <div className="stmt-row stmt-subtotal">
-                <span>Laba / (Rugi) Komersial Sebelum Pajak</span>
+                <span>
+                  {isEn
+                    ? 'Commercial Profit / (Loss) Before Tax'
+                    : 'Laba / (Rugi) Komersial Sebelum Pajak'}
+                </span>
                 <strong>{formatIDR(taxReport.commercialProfit)}</strong>
               </div>
               <div className="stmt-row">
-                <span>Estimasi PPh Final UMKM ({taxReport.pphFinalRatePct}% × Peredaran Bruto)</span>
+                <span>
+                  {isEn
+                    ? `Estimated SME Final Tax (${taxReport.pphFinalRatePct}% × Gross Turnover)`
+                    : `Estimasi PPh Final UMKM (${taxReport.pphFinalRatePct}% × Peredaran Bruto)`}
+                </span>
                 <strong style={{ color: '#7a5c36' }}>{formatIDR(taxReport.pphFinalAmount)}</strong>
               </div>
               <div
@@ -1753,31 +1829,39 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   taxReport.netProfitAfterTax >= 0 ? 'is-positive' : 'is-negative'
                 }`}
               >
-                <span>LABA BERSIH SETELAH ESTIMASI PPH FINAL</span>
+                <span>
+                  {isEn
+                    ? 'NET PROFIT AFTER ESTIMATED FINAL TAX'
+                    : 'LABA BERSIH SETELAH ESTIMASI PPH FINAL'}
+                </span>
                 <strong>{formatIDR(taxReport.netProfitAfterTax)}</strong>
               </div>
 
               {(taxReport.totalPpnKeluaran > 0 || taxReport.totalPpnMasukan > 0) && (
                 <>
                   <div className="stmt-sec-head" style={{ marginTop: 10 }}>
-                    POSISI PPN (CORETAX)
+                    {isEn ? 'VAT POSITION (CORETAX)' : 'POSISI PPN (CORETAX)'}
                   </div>
                   <div className="stmt-row">
                     <span>
-                      <code className="stmt-code">2-105</code> Total PPN Keluaran
+                      <code className="stmt-code">2-105</code> {isEn ? 'Total Output VAT' : 'Total PPN Keluaran'}
                     </span>
                     <strong>{formatIDR(taxReport.totalPpnKeluaran)}</strong>
                   </div>
                   <div className="stmt-row">
                     <span>
-                      <code className="stmt-code">1-107</code> Total PPN Masukan
+                      <code className="stmt-code">1-107</code> {isEn ? 'Total Input VAT' : 'Total PPN Masukan'}
                     </span>
                     <strong>{formatIDR(taxReport.totalPpnMasukan)}</strong>
                   </div>
                   <div className="stmt-row stmt-subtotal">
                     <span>
                       {taxReport.ppnNetPayable >= 0
-                        ? 'PPN Kurang Bayar (Disetor)'
+                        ? isEn
+                          ? 'VAT Payable (To Remit)'
+                          : 'PPN Kurang Bayar (Disetor)'
+                        : isEn
+                        ? 'VAT Overpayment (Creditable)'
                         : 'PPN Lebih Bayar (Kompensasi)'}
                     </span>
                     <strong style={{ color: taxReport.ppnNetPayable >= 0 ? '#7a5c36' : '#2f6b47' }}>
@@ -1789,7 +1873,9 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             </div>
 
             <div className="stmt-note">
-              Catatan Fiskal: Mengacu pada PP No. 55 Tahun 2022 (PPh Final 0,5% atas peredaran bruto UMKM, tidak termasuk PPN). Wajib Pajak Orang Pribadi berhak atas batas omzet tidak kena pajak Rp500 juta/tahun kumulatif.
+              {isEn
+                ? 'Fiscal Note: Based on Government Regulation PP No. 55/2022 (0.5% SME Final Income Tax on gross turnover, excluding VAT). Individual taxpayers are entitled to a Rp500M/year cumulative tax-free turnover threshold.'
+                : 'Catatan Fiskal: Mengacu pada PP No. 55 Tahun 2022 (PPh Final 0,5% atas peredaran bruto UMKM, tidak termasuk PPN). Wajib Pajak Orang Pribadi berhak atas batas omzet tidak kena pajak Rp500 juta/tahun kumulatif.'}
             </div>
           </div>
         )}
@@ -1798,30 +1884,47 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         {accountingTab === 'faktur-pajak' && (
           <div className="stmt-wrap">
             <div className="stmt-banner">
-              <strong>DATA FAKTUR PAJAK · ARSIP CORETAX</strong>
-              <span>{taxReport.taxInvoices.length} Faktur PPN · {activePeriodLabel}</span>
+              <strong>
+                {isEn ? 'TAX INVOICES · CORETAX ARCHIVE' : 'DATA FAKTUR PAJAK · ARSIP CORETAX'}
+              </strong>
+              <span>
+                {taxReport.taxInvoices.length} {isEn ? 'VAT Invoices' : 'Faktur PPN'} · {activePeriodLabel}
+              </span>
             </div>
 
             {taxReport.taxInvoices.length === 0 ? (
               <div className="stmt-empty-coretax">
-                <strong>Tidak ada arsip Faktur Pajak pada periode ini.</strong>
+                <strong>
+                  {isEn
+                    ? 'No Tax Invoice records for this period.'
+                    : 'Tidak ada arsip Faktur Pajak pada periode ini.'}
+                </strong>
                 <p>
-                  Daftar Faktur Pajak (Coretax) hanya terisi apabila terdapat transaksi yang menggunakan akun{' '}
-                  <strong>1-107 (PPN Masukan)</strong> atau <strong>2-105 (PPN Keluaran)</strong> pada Jurnal Umum.
+                  {isEn ? (
+                    <>
+                      The Tax Invoice (Coretax) archive is only populated when journal entries use{' '}
+                      <strong>1-107 (Input VAT)</strong> or <strong>2-105 (Output VAT)</strong> in the General Journal.
+                    </>
+                  ) : (
+                    <>
+                      Daftar Faktur Pajak (Coretax) hanya terisi apabila terdapat transaksi yang menggunakan akun{' '}
+                      <strong>1-107 (PPN Masukan)</strong> atau <strong>2-105 (PPN Keluaran)</strong> pada Jurnal Umum.
+                    </>
+                  )}
                 </p>
               </div>
             ) : (
               <>
                 <div className="desktop-only-table">
-                  <table className="data-table">
+                  <table className="data-table accounting-bordered-table">
                     <thead>
                       <tr>
-                        <th>No. Faktur</th>
-                        <th>Tanggal</th>
-                        <th>Jenis</th>
-                        <th>Lawan Transaksi / Ket.</th>
-                        <th style={{ textAlign: 'right' }}>DPP</th>
-                        <th style={{ textAlign: 'right' }}>PPN</th>
+                        <th>{isEn ? 'Invoice No.' : 'No. Faktur'}</th>
+                        <th>{isEn ? 'Date' : 'Tanggal'}</th>
+                        <th>{isEn ? 'Type' : 'Jenis'}</th>
+                        <th>{isEn ? 'Counterparty / Notes' : 'Lawan Transaksi / Ket.'}</th>
+                        <th style={{ textAlign: 'right' }}>{isEn ? 'Tax Base' : 'DPP'}</th>
+                        <th style={{ textAlign: 'right' }}>{isEn ? 'VAT' : 'PPN'}</th>
                         <th style={{ textAlign: 'right' }}>Total</th>
                       </tr>
                     </thead>
@@ -1838,7 +1941,13 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                                 row.jenis === 'PPN Keluaran' ? 'badge-ok' : 'badge-gold'
                               }`}
                             >
-                              {row.jenis === 'PPN Keluaran' ? 'Keluaran' : 'Masukan'}
+                              {row.jenis === 'PPN Keluaran'
+                                ? isEn
+                                  ? 'Output'
+                                  : 'Keluaran'
+                                : isEn
+                                ? 'Input'
+                                : 'Masukan'}
                             </span>
                           </td>
                           <td>
@@ -1878,13 +1987,19 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                             row.jenis === 'PPN Keluaran' ? 'badge-ok' : 'badge-gold'
                           }`}
                         >
-                          {row.jenis === 'PPN Keluaran' ? 'Keluaran' : 'Masukan'}
+                          {row.jenis === 'PPN Keluaran'
+                            ? isEn
+                              ? 'Output'
+                              : 'Keluaran'
+                            : isEn
+                            ? 'Input'
+                            : 'Masukan'}
                         </span>
                       </div>
                       <div className="inv-card-bottom">
                         <div>
                           <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>
-                            DPP / PPN
+                            {isEn ? 'Tax Base / VAT' : 'DPP / PPN'}
                           </span>
                           <strong style={{ fontSize: '0.8rem' }}>
                             {formatIDR(row.dpp)} + {formatIDR(row.ppnAmount)}
@@ -1903,17 +2018,21 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
 
                 <div className="stmt-box" style={{ marginTop: 12 }}>
                   <div className="stmt-row">
-                    <span>Rekap PPN Keluaran (2-105)</span>
+                    <span>{isEn ? 'Output VAT Summary (2-105)' : 'Rekap PPN Keluaran (2-105)'}</span>
                     <strong>{formatIDR(taxReport.totalPpnKeluaran)}</strong>
                   </div>
                   <div className="stmt-row">
-                    <span>Rekap PPN Masukan (1-107)</span>
+                    <span>{isEn ? 'Input VAT Summary (1-107)' : 'Rekap PPN Masukan (1-107)'}</span>
                     <strong>{formatIDR(taxReport.totalPpnMasukan)}</strong>
                   </div>
                   <div className="stmt-row stmt-grand is-positive">
                     <span>
                       {taxReport.ppnNetPayable >= 0
-                        ? 'PPN Kurang Bayar (Coretax)'
+                        ? isEn
+                          ? 'VAT Payable (Coretax)'
+                          : 'PPN Kurang Bayar (Coretax)'
+                        : isEn
+                        ? 'VAT Overpayment (Coretax)'
                         : 'PPN Lebih Bayar (Coretax)'}
                     </span>
                     <strong>{formatIDR(Math.abs(taxReport.ppnNetPayable))}</strong>
@@ -1930,22 +2049,26 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         <div className="panel">
           <div className="panel-header">
             <div>
-              <h2 className="panel-title">Rekap per Periode</h2>
+              <h2 className="panel-title">
+                {isEn ? 'Period Summary' : 'Rekap per Periode'}
+              </h2>
               <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                Klik baris periode untuk langsung menampilkan grafik &amp; jurnal periode tersebut
+                {isEn
+                  ? 'Click any period row to jump directly to its chart & journal'
+                  : 'Klik baris periode untuk langsung menampilkan grafik & jurnal periode tersebut'}
               </p>
             </div>
           </div>
 
           <div className="desktop-only-table">
-            <table className="data-table">
+            <table className="data-table accounting-bordered-table">
               <thead>
                 <tr>
-                  <th>Periode</th>
-                  <th>Transaksi</th>
-                  <th style={{ textAlign: 'right' }}>Pendapatan</th>
-                  <th style={{ textAlign: 'right' }}>Beban</th>
-                  <th style={{ textAlign: 'right' }}>Laba Bersih</th>
+                  <th>{isEn ? 'Period' : 'Periode'}</th>
+                  <th>{isEn ? 'Transactions' : 'Transaksi'}</th>
+                  <th style={{ textAlign: 'right' }}>{isEn ? 'Income' : 'Pendapatan'}</th>
+                  <th style={{ textAlign: 'right' }}>{isEn ? 'Expenses' : 'Beban'}</th>
+                  <th style={{ textAlign: 'right' }}>{isEn ? 'Net Profit' : 'Laba Bersih'}</th>
                   <th style={{ textAlign: 'right' }}>Margin</th>
                 </tr>
               </thead>
@@ -2022,9 +2145,13 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
       <div className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title">Cetak Laporan Akuntansi (PDF)</h2>
+            <h2 className="panel-title">
+              {isEn ? 'Print Accounting Report (PDF)' : 'Cetak Laporan Akuntansi (PDF)'}
+            </h2>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-              Pilih menu laporan, rentang tanggal, &amp; model grafik yang ingin dicetak
+              {isEn
+                ? 'Choose report sections, date range, and chart style to print'
+                : 'Pilih menu laporan, rentang tanggal, & model grafik yang ingin dicetak'}
             </p>
           </div>
           <button
@@ -2034,7 +2161,13 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             onClick={handlePrintClick}
           >
             <Printer size={14} />
-            {exportingPdf ? 'Membuat PDF...' : 'Cetak'}
+            {exportingPdf
+              ? isEn
+                ? 'Generating PDF...'
+                : 'Membuat PDF...'
+              : isEn
+              ? 'Print'
+              : 'Cetak'}
           </button>
         </div>
 
@@ -2055,7 +2188,9 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 }}
                 style={{ accentColor: '#111111' }}
               />
-              Gunakan rentang tanggal custom khusus cetak
+              {isEn
+                ? 'Use custom date range for printing'
+                : 'Gunakan rentang tanggal custom khusus cetak'}
             </label>
 
             {useCustomPrintDates ? (
@@ -2063,22 +2198,24 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 <input
                   type="date"
                   className="form-input custom-date-input"
-                  aria-label="Dari tanggal cetak"
+                  aria-label={isEn ? 'Print start date' : 'Dari tanggal cetak'}
                   value={printStartDate}
                   onChange={(e) => setPrintStartDate(e.target.value)}
                 />
-                <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>s/d</span>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                  {isEn ? 'to' : 's/d'}
+                </span>
                 <input
                   type="date"
                   className="form-input custom-date-input"
-                  aria-label="Sampai tanggal cetak"
+                  aria-label={isEn ? 'Print end date' : 'Sampai tanggal cetak'}
                   value={printEndDate}
                   onChange={(e) => setPrintEndDate(e.target.value)}
                 />
               </div>
             ) : (
               <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                Periode aktif: <strong>{activePeriodLabel}</strong>
+                {isEn ? 'Active period:' : 'Periode aktif:'} <strong>{activePeriodLabel}</strong>
               </span>
             )}
           </div>
@@ -2088,8 +2225,8 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             {/* Menu 1: Laporan Statement */}
             <div className="print-menu-group print-group-statement">
               <div className="print-menu-heading">
-                <span>01 · Laporan Statement</span>
-                <span className="print-menu-count">3 jenis</span>
+                <span>{isEn ? '01 · Financial Statements' : '01 · Laporan Statement'}</span>
+                <span className="print-menu-count">{isEn ? '3 reports' : '3 jenis'}</span>
               </div>
               <label className="print-check-item">
                 <input
@@ -2098,8 +2235,12 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   onChange={(e) => setPrintNeraca(e.target.checked)}
                 />
                 <div>
-                  <strong>Neraca Keuangan</strong>
-                  <span>Aset, Liabilitas &amp; Ekuitas (Posisi Keuangan)</span>
+                  <strong>{isEn ? 'Balance Sheet' : 'Neraca Keuangan'}</strong>
+                  <span>
+                    {isEn
+                      ? 'Assets, Liabilities & Equity (Financial Position)'
+                      : 'Aset, Liabilitas & Ekuitas (Posisi Keuangan)'}
+                  </span>
                 </div>
               </label>
               <label className="print-check-item">
@@ -2109,8 +2250,12 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   onChange={(e) => setPrintLabaRugi(e.target.checked)}
                 />
                 <div>
-                  <strong>Laba dan Rugi</strong>
-                  <span>Pendapatan, Beban Operasional &amp; Laba Bersih</span>
+                  <strong>{isEn ? 'Profit & Loss' : 'Laba dan Rugi'}</strong>
+                  <span>
+                    {isEn
+                      ? 'Revenue, Operating Expenses & Net Profit'
+                      : 'Pendapatan, Beban Operasional & Laba Bersih'}
+                  </span>
                 </div>
               </label>
               <label className="print-check-item">
@@ -2120,8 +2265,12 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   onChange={(e) => setPrintArusKas(e.target.checked)}
                 />
                 <div>
-                  <strong>Laporan Alur Kas</strong>
-                  <span>Arus Kas Operasi, Investasi, Pendanaan &amp; Saldo Kas/Bank</span>
+                  <strong>{isEn ? 'Cash Flow Statement' : 'Laporan Alur Kas'}</strong>
+                  <span>
+                    {isEn
+                      ? 'Operating, Investing, Financing & Cash/Bank Balances'
+                      : 'Arus Kas Operasi, Investasi, Pendanaan & Saldo Kas/Bank'}
+                  </span>
                 </div>
               </label>
             </div>
@@ -2129,8 +2278,8 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             {/* Menu 2: Buku Besar */}
             <div className="print-menu-group print-group-ledger">
               <div className="print-menu-heading">
-                <span>02 · Buku Besar</span>
-                <span className="print-menu-count">3 jenis</span>
+                <span>{isEn ? '02 · Ledgers' : '02 · Buku Besar'}</span>
+                <span className="print-menu-count">{isEn ? '3 reports' : '3 jenis'}</span>
               </div>
               <label className="print-check-item">
                 <input
@@ -2139,8 +2288,12 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   onChange={(e) => setPrintBukuBesarUmum(e.target.checked)}
                 />
                 <div>
-                  <strong>Buku Besar Umum</strong>
-                  <span>Mutasi &amp; saldo berjalan ({generalLedger.length} akun aktif)</span>
+                  <strong>{isEn ? 'General Ledger' : 'Buku Besar Umum'}</strong>
+                  <span>
+                    {isEn
+                      ? 'Account mutations & running balances'
+                      : 'Mutasi & saldo berjalan per akun'}
+                  </span>
                 </div>
               </label>
               <label className="print-check-item">
@@ -2150,8 +2303,12 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   onChange={(e) => setPrintBukuBesarKlien(e.target.checked)}
                 />
                 <div>
-                  <strong>Buku Besar Klien</strong>
-                  <span>Kontrak, DP/terbayar &amp; piutang ({clientLedger.rows.length} klien)</span>
+                  <strong>{isEn ? 'Client Ledger' : 'Buku Besar Klien'}</strong>
+                  <span>
+                    {isEn
+                      ? 'Contracts, payments & client receivables'
+                      : 'Kontrak, DP/terbayar & piutang klien'}
+                  </span>
                 </div>
               </label>
               <label className="print-check-item">
@@ -2161,10 +2318,15 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   onChange={(e) => setPrintNeracaSaldo(e.target.checked)}
                 />
                 <div>
-                  <strong>Neraca Saldo</strong>
+                  <strong>{isEn ? 'Trial Balance' : 'Neraca Saldo'}</strong>
                   <span>
-                    {trialBalance.rows.length} akun ·{' '}
-                    {trialBalance.isBalanced ? 'Seimbang' : 'Selisih'}
+                    {trialBalance.isBalanced
+                      ? isEn
+                        ? 'Debit & Credit Summary · Balanced'
+                        : 'Rekap Debit & Kredit · Seimbang'
+                      : isEn
+                      ? 'Debit & Credit Summary · Unbalanced'
+                      : 'Rekap Debit & Kredit · Selisih'}
                   </span>
                 </div>
               </label>
@@ -2173,8 +2335,8 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             {/* Menu 3: Pajak & Fiskal */}
             <div className="print-menu-group print-group-tax">
               <div className="print-menu-heading">
-                <span>03 · Pajak &amp; Fiskal</span>
-                <span className="print-menu-count">2 jenis</span>
+                <span>{isEn ? '03 · Tax & Fiscal' : '03 · Pajak & Fiskal'}</span>
+                <span className="print-menu-count">{isEn ? '2 reports' : '2 jenis'}</span>
               </div>
               <label className="print-check-item">
                 <input
@@ -2183,8 +2345,12 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   onChange={(e) => setPrintPajakFiskal(e.target.checked)}
                 />
                 <div>
-                  <strong>Laporan Pajak &amp; Fiskal</strong>
-                  <span>Omzet Bruto &amp; Estimasi PPh Final UMKM 0,5% (PP 55/2022)</span>
+                  <strong>{isEn ? 'Tax & Fiscal Report' : 'Laporan Pajak & Fiskal'}</strong>
+                  <span>
+                    {isEn
+                      ? 'Gross Turnover & Est. 0.5% SME Final Tax (PP 55/2022)'
+                      : 'Omzet Bruto & Estimasi PPh Final UMKM 0,5% (PP 55/2022)'}
+                  </span>
                 </div>
               </label>
               <label className="print-check-item">
@@ -2194,10 +2360,14 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   onChange={(e) => setPrintFakturPajak(e.target.checked)}
                 />
                 <div>
-                  <strong>Data Faktur Pajak</strong>
+                  <strong>{isEn ? 'Tax Invoices' : 'Data Faktur Pajak'}</strong>
                   <span>
                     {ppnFakturCount > 0
-                      ? `Arsip Coretax · ${ppnFakturCount} faktur PPN Masukan/Keluaran`
+                      ? isEn
+                        ? `Coretax Archive · ${ppnFakturCount} Input/Output VAT invoices`
+                        : `Arsip Coretax · ${ppnFakturCount} faktur PPN Masukan/Keluaran`
+                      : isEn
+                      ? 'Coretax Archive (empty · no VAT 1-107 / 2-105 entries yet)'
                       : 'Arsip Coretax (kosong · belum ada entri PPN 1-107 / 2-105)'}
                   </span>
                 </div>
