@@ -36,10 +36,12 @@ import {
 import { PrintSettingsPanel } from './PrintSettingsPanel';
 import { buildPricelistPrintHtml, downloadPricelistPdf } from '../utils/pricelistPdf';
 import { MUSIC_PRESETS, ambientAudio } from '../utils/ambientAudio';
+import { ADMIN_UI_COPY, type AdminLang } from '../utils/adminI18n';
 
 interface CmsEditorProps {
   content: SiteContent;
   printSettings: PrintSettings;
+  adminLang?: AdminLang;
   onSavePrintSettings: (next: PrintSettings) => void;
   onSave: (next: SiteContent) => void;
   onReset: () => void;
@@ -144,10 +146,12 @@ const ImageUploadField: React.FC<{
 export const CmsEditor: React.FC<CmsEditorProps> = ({
   content,
   printSettings,
+  adminLang = 'id',
   onSavePrintSettings,
   onSave,
   onReset,
 }) => {
+  const ui = ADMIN_UI_COPY[adminLang];
   const [section, setSection] = useState<CmsSection>('hero');
   const [draft, setDraft] = useState<SiteContent>(content);
   const [draftPrint, setDraftPrint] = useState<PrintSettings>(printSettings);
@@ -422,15 +426,15 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {(
             [
-              ['hero', 'Header & Hero'],
-              ['portfolio', 'Foto Portofolio'],
-              ['kit', 'Pro-Kit & Narasi'],
-              ['packages', 'Paket & Harga'],
-              ['testimonials', 'Ulasan & Testimoni'],
-              ['profile', 'Profile & Kontak'],
-              ['language', 'Bahasa (ID / EN)'],
-              ['music', 'Musik & Lagu'],
-              ['print', 'Format Cetak'],
+              ['hero', ui.cmsTabHero],
+              ['portfolio', ui.cmsTabPortfolio],
+              ['kit', ui.cmsTabKit],
+              ['packages', ui.cmsTabPackages],
+              ['testimonials', ui.cmsTabTestimonials],
+              ['profile', ui.cmsTabProfile],
+              ['language', ui.cmsTabLanguage],
+              ['music', ui.cmsTabMusic],
+              ['print', ui.cmsTabPrint],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -447,7 +451,7 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {savedNotice && (
             <span className="badge badge-ok">
-              <Check size={13} /> Tersimpan & Live
+              <Check size={13} /> {ui.cmsSavedLive}
             </span>
           )}
           <button
@@ -457,12 +461,12 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
               onReset();
               setDraft(content);
             }}
-            title="Kembalikan konten awal"
+            title={adminLang === 'en' ? 'Restore default content' : 'Kembalikan konten awal'}
           >
-            <RotateCcw size={14} /> Reset
+            <RotateCcw size={14} /> {ui.cmsReset}
           </button>
           <button type="button" className="btn-primary btn-sm" onClick={handleSaveAll}>
-            <Save size={14} /> Simpan Perubahan
+            <Save size={14} /> {ui.cmsSaveChanges}
           </button>
         </div>
       </div>

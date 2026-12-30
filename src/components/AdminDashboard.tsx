@@ -72,6 +72,13 @@ import {
 import { CmsEditor } from './CmsEditor';
 import { StudioCalendar } from './StudioCalendar';
 import { FinanceTab } from './FinanceTab';
+import {
+  ADMIN_UI_COPY,
+  getInitialAdminLang,
+  resolveAdminLabels,
+  saveAdminLang,
+  type AdminLang,
+} from '../utils/adminI18n';
 
 interface JournalExpenseMeta {
   category?: ExpenseItem['category'];
@@ -188,21 +195,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onDeleteExpense,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [adminLang, setAdminLang] = useState<AdminLang>(getInitialAdminLang);
   const [labelModalOpen, setLabelModalOpen] = useState(false);
   const [labelEditTab, setLabelEditTab] = useState<AdminTab>('overview');
   const [draftLabels, setDraftLabels] = useState<AdminLabels>(DEFAULT_ADMIN_LABELS);
 
-  const labels = useMemo<AdminLabels>(() => {
-    const custom = siteContent.adminLabels;
-    return {
-      overview: { ...DEFAULT_ADMIN_LABELS.overview, ...(custom?.overview || {}) },
-      bookings: { ...DEFAULT_ADMIN_LABELS.bookings, ...(custom?.bookings || {}) },
-      inventory: { ...DEFAULT_ADMIN_LABELS.inventory, ...(custom?.inventory || {}) },
-      finance: { ...DEFAULT_ADMIN_LABELS.finance, ...(custom?.finance || {}) },
-      cms: { ...DEFAULT_ADMIN_LABELS.cms, ...(custom?.cms || {}) },
-      profile: { ...DEFAULT_ADMIN_LABELS.profile, ...(custom?.profile || {}) },
-    };
-  }, [siteContent.adminLabels]);
+  const ui = ADMIN_UI_COPY[adminLang];
+  const handleSelectAdminLang = (next: AdminLang) => {
+    setAdminLang(next);
+    saveAdminLang(next);
+  };
+
+  const labels = useMemo<AdminLabels>(
+    () => resolveAdminLabels(siteContent.adminLabels, adminLang),
+    [siteContent.adminLabels, adminLang]
+  );
 
   const openEditLabelsModal = (tab: AdminTab) => {
     setLabelEditTab(tab);
@@ -1500,17 +1507,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     <div className="admin-shell">
       {/* Compact Mobile PWA Topbar */}
       <header className="mobile-admin-topbar">
-        <div className="brand-name" style={{ fontSize: '0.96rem', color: '#f5f5f5', letterSpacing: '0.06em' }}>
+        <div className="brand-name" style={{ fontSize: '0.92rem', color: '#f5f5f5', letterSpacing: '0.05em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {siteContent.brandName}
         </div>
-        <button
-          type="button"
-          onClick={onBackToSite}
-          aria-label="Website Publik"
-          style={{ color: '#e5e5e5', display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.74rem' }}
-        >
-          <ArrowLeft size={15} /> Web
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <div className="lang-switch is-dark" role="group" aria-label={ui.langSwitchAria}>
+            <button
+              type="button"
+              className={`lang-switch-btn ${adminLang === 'id' ? 'is-active' : ''}`}
+              aria-pressed={adminLang === 'id'}
+              onClick={() => handleSelectAdminLang('id')}
+            >
+              ID
+            </button>
+            <button
+              type="button"
+              className={`lang-switch-btn ${adminLang === 'en' ? 'is-active' : ''}`}
+              aria-pressed={adminLang === 'en'}
+              onClick={() => handleSelectAdminLang('en')}
+            >
+              EN
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onBackToSite}
+            aria-label={ui.publicWebsite}
+            style={{ color: '#e5e5e5', display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.74rem' }}
+          >
+            <ArrowLeft size={15} /> {ui.publicWebShort}
+          </button>
+        </div>
       </header>
 
       {/* Sidebar (Desktop) */}
@@ -1520,7 +1547,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {siteContent.brandName}
           </div>
           <div className="brand-sub" style={{ color: 'rgba(245,245,245,0.45)' }}>
-            Studio Management
+            {ui.studioMgmtSub}
           </div>
         </div>
 
@@ -1596,6 +1623,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </nav>
 
         <div style={{ marginTop: 18, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 8px 6px', gap: 8 }}>
+            <span style={{ fontSize: '0.68rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(245,245,245,0.5)' }}>
+              {adminLang === 'en' ? 'Language' : 'Bahasa'}
+            </span>
+            <div className="lang-switch is-dark" role="group" aria-label={ui.langSwitchAria}>
+              <button
+                type="button"
+                className={`lang-switch-btn ${adminLang === 'id' ? 'is-active' : ''}`}
+                aria-pressed={adminLang === 'id'}
+                onClick={() => handleSelectAdminLang('id')}
+              >
+                ID
+              </button>
+              <button
+                type="button"
+                className={`lang-switch-btn ${adminLang === 'en' ? 'is-active' : ''}`}
+                aria-pressed={adminLang === 'en'}
+                onClick={() => handleSelectAdminLang('en')}
+              >
+                EN
+              </button>
+            </div>
+          </div>
           {userEmail && (
             <div
               style={{
@@ -1614,13 +1664,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <button type="button" className="sidebar-link" onClick={onBackToSite}>
             <span className="sidebar-link-left">
               <ArrowLeft size={16} />
-              Website Publik
+              {ui.publicWebsite}
             </span>
           </button>
           <button type="button" className="sidebar-link" onClick={onLogout}>
             <span className="sidebar-link-left">
               <LogOut size={16} />
-              Keluar
+              {ui.signOut}
             </span>
           </button>
         </div>
@@ -1635,14 +1685,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <p className="admin-page-sub">{labels[activeTab].pageSubtitle}</p>
           </div>
           <div className="toolbar">
+            <div className="lang-switch" role="group" aria-label={ui.langSwitchAria}>
+              <button
+                type="button"
+                className={`lang-switch-btn ${adminLang === 'id' ? 'is-active' : ''}`}
+                aria-pressed={adminLang === 'id'}
+                onClick={() => handleSelectAdminLang('id')}
+              >
+                ID
+              </button>
+              <button
+                type="button"
+                className={`lang-switch-btn ${adminLang === 'en' ? 'is-active' : ''}`}
+                aria-pressed={adminLang === 'en'}
+                onClick={() => handleSelectAdminLang('en')}
+              >
+                EN
+              </button>
+            </div>
             <button
               type="button"
               className="btn-outline btn-sm"
-              title={`Edit nama & narasi menu ${labels[activeTab].navLabel}`}
+              title={`${ui.editDisplay} ${labels[activeTab].navLabel}`}
               onClick={() => openEditLabelsModal(activeTab)}
             >
               <Pencil size={14} />
-              Edit Tampilan
+              {ui.editDisplay}
             </button>
             {activeTab === 'bookings' && (
               <button
@@ -1668,7 +1736,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 }}
               >
                 <Plus size={15} />
-                Booking Baru
+                {ui.newBooking}
               </button>
             )}
             {activeTab === 'inventory' && (
@@ -1705,14 +1773,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         },
                       });
                     } catch {
-                      alert('Gagal membuat PDF inventory. Silakan coba lagi.');
+                      alert(
+                        adminLang === 'en'
+                          ? 'Failed to generate inventory PDF. Please try again.'
+                          : 'Gagal membuat PDF inventory. Silakan coba lagi.'
+                      );
                     } finally {
                       setExportingInvPdf(false);
                     }
                   }}
                 >
                   <Printer size={15} />
-                  {exportingInvPdf ? 'Membuat PDF...' : 'Cetak'}
+                  {exportingInvPdf ? ui.creatingPdf : ui.printBtn}
                 </button>
                 <button
                   type="button"
@@ -1720,7 +1792,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={openAddInventory}
                 >
                   <Plus size={15} />
-                  Tambah Item Kit
+                  {ui.addKitItem}
                 </button>
               </>
             )}
@@ -1740,17 +1812,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="overview-digest-grid">
               <div className="digest-card">
                 <div className="digest-header">
-                  <span className="digest-title">Booking Terdekat</span>
+                  <span className="digest-title">{ui.upcomingBookings}</span>
                   <button
                     type="button"
                     className="digest-link"
                     onClick={() => setActiveTab('bookings')}
                   >
-                    Lihat semua
+                    {ui.viewAll}
                   </button>
                 </div>
                 {upcomingBookings.length === 0 ? (
-                  <div className="digest-empty">Belum ada jadwal booking aktif.</div>
+                  <div className="digest-empty">
+                    {adminLang === 'en' ? 'No active bookings yet.' : 'Belum ada jadwal booking aktif.'}
+                  </div>
                 ) : (
                   <div className="digest-list">
                     {upcomingBookings.map((b) => {
@@ -1769,7 +1843,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               isPaidFull ? 'badge-ok' : hasDp ? 'badge-warn' : 'badge-neutral'
                             }`}
                           >
-                            {isPaidFull ? 'Lunas' : hasDp ? 'DP' : 'Belum'}
+                            {isPaidFull
+                              ? adminLang === 'en'
+                                ? 'Paid'
+                                : 'Lunas'
+                              : hasDp
+                              ? 'DP'
+                              : adminLang === 'en'
+                              ? 'Unpaid'
+                              : 'Belum'}
                           </span>
                         </div>
                       );
@@ -1780,19 +1862,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <div className="digest-card">
                 <div className="digest-header">
-                  <span className="digest-title">Perlu Restock ({restockItems.length})</span>
+                  <span className="digest-title">
+                    {ui.lowStockTitle} ({restockItems.length})
+                  </span>
                   <button
                     type="button"
                     className="digest-link"
                     onClick={() => setActiveTab('inventory')}
                   >
-                    Kelola
+                    {adminLang === 'en' ? 'Manage' : 'Kelola'}
                   </button>
                 </div>
                 {restockItems.length === 0 ? (
                   <div className="digest-empty">
                     {inventory.length === 0
-                      ? 'Belum ada data inventory.'
+                      ? adminLang === 'en'
+                        ? 'No inventory records yet.'
+                        : 'Belum ada data inventory.'
+                      : adminLang === 'en'
+                      ? 'All kit stock levels are safe.'
                       : 'Semua stok produk aman.'}
                   </div>
                 ) : (
@@ -1804,18 +1892,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             {item.brand} {item.name}
                           </div>
                           <div className="digest-row-sub">
-                            Sisa {item.stock}/1 {item.unit}
+                            {adminLang === 'en' ? 'Left' : 'Sisa'} {item.stock}/1 {item.unit}
                           </div>
                         </div>
                         <span
                           className={`badge ${item.stock <= 0 ? 'badge-danger' : 'badge-warn'}`}
                         >
-                          {item.stock <= 0 ? 'Habis' : 'Menipis'}
+                          {item.stock <= 0
+                            ? adminLang === 'en'
+                              ? 'Out'
+                              : 'Habis'
+                            : adminLang === 'en'
+                            ? 'Low'
+                            : 'Menipis'}
                         </span>
                       </div>
                     ))}
                     <div className="digest-kv-row" style={{ paddingTop: 4 }}>
-                      <span className="digest-kv-label">Estimasi restock</span>
+                      <span className="digest-kv-label">
+                        {adminLang === 'en' ? 'Est. restock' : 'Estimasi restock'}
+                      </span>
                       <span className="digest-kv-value">{formatIDR(estRestockCost)}</span>
                     </div>
                   </div>
@@ -1824,32 +1920,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <div className="digest-card">
                 <div className="digest-header">
-                  <span className="digest-title">Ringkasan Keuangan</span>
+                  <span className="digest-title">{ui.financeDigestTitle}</span>
                   <button
                     type="button"
                     className="digest-link"
                     onClick={() => setActiveTab('finance')}
                   >
-                    Buka laporan
+                    {adminLang === 'en' ? 'Open report' : 'Buka laporan'}
                   </button>
                 </div>
                 <div className="digest-list">
                   <div className="digest-kv-row">
-                    <span className="digest-kv-label">Pemasukan ({incomeCount})</span>
+                    <span className="digest-kv-label">
+                      {adminLang === 'en' ? 'Income' : 'Pemasukan'} ({incomeCount})
+                    </span>
                     <span className="digest-kv-value" style={{ color: '#2f6b47' }}>
                       {formatIDR(totalIncome)}
                     </span>
                   </div>
                   <div className="digest-kv-row">
-                    <span className="digest-kv-label">Pengeluaran ({expenseCount})</span>
+                    <span className="digest-kv-label">
+                      {adminLang === 'en' ? 'Expenses' : 'Pengeluaran'} ({expenseCount})
+                    </span>
                     <span className="digest-kv-value">{formatIDR(totalExpenses)}</span>
                   </div>
                   <div className="digest-kv-row" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 8 }}>
-                    <span className="digest-kv-label">Laba Bersih (Kas)</span>
+                    <span className="digest-kv-label">
+                      {adminLang === 'en' ? 'Net Profit (Cash)' : 'Laba Bersih (Kas)'}
+                    </span>
                     <span className="digest-kv-value">{formatIDR(totalIncome - totalExpenses)}</span>
                   </div>
                   <div className="digest-kv-row">
-                    <span className="digest-kv-label">Piutang ({receivables.length} booking)</span>
+                    <span className="digest-kv-label">
+                      {adminLang === 'en' ? 'Receivables' : 'Piutang'} ({receivables.length} booking)
+                    </span>
                     <span
                       className="digest-kv-value"
                       style={{ color: totalReceivables > 0 ? '#7a5c36' : 'var(--text-primary)' }}
@@ -1865,21 +1969,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="simple-stat-item">
                 <span className="simple-stat-label">{labels.overview.card1Label}</span>
                 <span className="simple-stat-value">{formatIDR(totalRevenue)}</span>
-                <span className="simple-stat-sub">{bookings.length} total klien</span>
+                <span className="simple-stat-sub">
+                  {bookings.length} {adminLang === 'en' ? 'total clients' : 'total klien'}
+                </span>
               </div>
 
               <div className="simple-stat-item">
                 <span className="simple-stat-label">{labels.overview.card2Label}</span>
                 <span className="simple-stat-value">{formatIDR(totalDpCollected)}</span>
                 <span className="simple-stat-sub">
-                  Piutang {formatIDR(Math.max(0, totalRevenue - totalDpCollected))}
+                  {adminLang === 'en' ? 'Receivables' : 'Piutang'}{' '}
+                  {formatIDR(Math.max(0, totalRevenue - totalDpCollected))}
                 </span>
               </div>
 
               <div className="simple-stat-item">
                 <span className="simple-stat-label">{labels.overview.card3Label}</span>
                 <span className="simple-stat-value">{formatIDR(totalKitValue)}</span>
-                <span className="simple-stat-sub">{inventory.length} SKU produk &amp; kuas</span>
+                <span className="simple-stat-sub">
+                  {inventory.length}{' '}
+                  {adminLang === 'en' ? 'products & brushes SKUs' : 'SKU produk & kuas'}
+                </span>
               </div>
             </div>
           </>
@@ -3100,6 +3210,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <CmsEditor
             content={siteContent}
             printSettings={printSettings}
+            adminLang={adminLang}
             onSavePrintSettings={onSavePrintSettings}
             onSave={onSaveSiteContent}
             onReset={onResetSiteContent}
