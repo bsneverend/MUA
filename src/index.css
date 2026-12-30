@@ -23,8 +23,8 @@
   --status-danger: #9e3d3d;
   --status-danger-bg: #faecec;
 
-  --font-serif: 'Cormorant Garamond', Georgia, serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: var(--font-sans);
 
   --radius-sm: 4px;
   --radius-md: 10px;
@@ -64,10 +64,10 @@ h2,
 h3,
 h4,
 .font-serif {
-  font-family: var(--font-serif);
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
 }
 
 a {
@@ -79,8 +79,12 @@ button,
 input,
 select,
 textarea {
-  font-family: inherit;
+  font-family: var(--font-sans);
   font-size: inherit;
+}
+
+select {
+  font-weight: 600;
 }
 
 button {
@@ -773,6 +777,11 @@ img {
   color: var(--text-primary);
   font-size: 0.9rem;
   transition: border-color var(--transition);
+}
+
+.form-select {
+  font-weight: 600;
+  color: #111111;
 }
 
 .form-input:focus,
@@ -4127,9 +4136,10 @@ img {
 }
 
 .journal-line-idx {
-  font-family: monospace;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-muted);
   background: #efefef;
   border-radius: 4px;
@@ -4405,9 +4415,10 @@ img {
 }
 
 .stmt-code {
-  font-family: monospace;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #555555;
   margin-right: 4px;
 }
@@ -4574,14 +4585,47 @@ img {
 }
 
 .finance-period-sub-select {
+  width: auto;
   min-width: 148px;
   max-width: 240px;
+  padding: 8px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #111111;
+  background-color: #fafafa;
+  border: 1px solid #cfcfcf;
 }
 
 .finance-period-year-select {
-  min-width: 88px;
   width: auto;
+  min-width: 88px;
+  padding: 8px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #111111;
+  background-color: #fafafa;
+  border: 1px solid #cfcfcf;
   font-variant-numeric: tabular-nums;
+}
+
+.finance-period-field .custom-date-input {
+  padding: 8px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #111111;
+  background-color: #fafafa;
+  border: 1px solid #cfcfcf;
+}
+
+/* Uniform bold active state for all selected filter/nav/tab choices */
+.filter-btn.active,
+.sidebar-link.active,
+.mobile-tab-btn.active,
+.mini-chart-tab.active,
+.admin-lang-btn.is-active,
+.pub-lang-btn.is-active,
+.cal-view-btn.active {
+  font-weight: 600;
 }
 
 @media (max-width: 640px) {

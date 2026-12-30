@@ -946,12 +946,12 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                                 <td style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', color: idx === 0 ? 'var(--text-primary)' : 'transparent' }}>
                                   {tx.date}
                                 </td>
-                                <td style={{ whiteSpace: 'nowrap', fontSize: '0.73rem', fontFamily: 'monospace', color: idx === 0 ? 'var(--text-muted)' : 'transparent' }}>
+                                <td style={{ whiteSpace: 'nowrap', fontSize: '0.73rem', fontVariantNumeric: 'tabular-nums', color: idx === 0 ? 'var(--text-muted)' : 'transparent' }}>
                                   {tx.id.slice(0, 10)}
                                 </td>
                                 <td style={{ paddingLeft: isCreditRow ? 34 : 18 }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                    <span style={{ fontFamily: 'monospace', fontSize: '0.74rem', fontWeight: 700, color: '#555555' }}>
+                                    <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.74rem', fontWeight: 700, color: '#555555' }}>
                                       {line.accountCode}
                                     </span>
                                     <span style={{ fontWeight: 500, color: 'var(--text-primary)', fontSize: '0.84rem' }}>
@@ -1137,7 +1137,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                         }}
                       >
                         <span style={{ minWidth: 0 }}>
-                          <strong style={{ fontFamily: 'monospace', fontSize: '0.72rem', color: '#555555' }}>
+                          <strong style={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.72rem', color: '#555555' }}>
                             {l.accountCode}
                           </strong>{' '}
                           {l.accountName}
@@ -1216,7 +1216,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                     }}
                   >
                     <div>
-                      <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.8rem', marginRight: 8 }}>
+                      <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, fontSize: '0.8rem', marginRight: 8 }}>
                         {accBlock.account.code}
                       </span>
                       <strong style={{ fontSize: '0.88rem' }}>{accBlock.account.name}</strong>
@@ -1247,7 +1247,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                         {accBlock.rows.map((r, ri) => (
                           <tr key={`${r.txId}-${ri}`}>
                             <td style={{ whiteSpace: 'nowrap', fontSize: '0.78rem' }}>{r.date}</td>
-                            <td style={{ fontFamily: 'monospace', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            <td style={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                               {r.txId.slice(0, 10)}
                             </td>
                             <td style={{ fontSize: '0.82rem' }}>{r.description}</td>
@@ -1655,7 +1655,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                   ) : (
                     trialBalance.rows.map((r) => (
                       <tr key={r.account.code}>
-                        <td style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.78rem' }}>
+                        <td style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, fontSize: '0.78rem' }}>
                           {r.account.code}
                         </td>
                         <td style={{ fontWeight: 500 }}>{r.account.name}</td>
@@ -1697,7 +1697,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 trialBalance.rows.map((r) => (
                   <div key={r.account.code} className="alert-item" style={{ justifyContent: 'space-between', gap: 10 }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: '0.72rem', fontFamily: 'monospace', fontWeight: 700, color: '#555555' }}>
+                      <div style={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: '#555555' }}>
                         {r.account.code} · {r.account.group}
                       </div>
                       <strong style={{ fontSize: '0.84rem' }}>{r.account.name}</strong>
@@ -1828,7 +1828,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                     <tbody>
                       {taxReport.taxInvoices.map((row, idx) => (
                         <tr key={`${row.fakturNo}-${idx}`}>
-                          <td style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.76rem' }}>
+                          <td style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, fontSize: '0.76rem' }}>
                             {row.fakturNo}
                           </td>
                           <td style={{ whiteSpace: 'nowrap', fontSize: '0.78rem' }}>{row.date}</td>
@@ -1865,7 +1865,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                     <div key={`${row.fakturNo}-${idx}`} className="inv-card">
                       <div className="inv-card-top">
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontFamily: 'monospace', fontSize: '0.72rem', fontWeight: 700 }}>
+                          <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.72rem', fontWeight: 700 }}>
                             {row.fakturNo}
                           </div>
                           <strong style={{ fontSize: '0.86rem' }}>{row.counterparty}</strong>
