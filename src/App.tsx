@@ -253,6 +253,102 @@ export function App() {
     }
   };
 
+  const handleRestoreBackup = async (payload: {
+    bookings?: BookingItem[];
+    inventory?: InventoryItem[];
+    expenses?: ExpenseItem[];
+    siteContent?: Partial<SiteContent>;
+    printSettings?: Partial<PrintSettings>;
+  }): Promise<{ ok: boolean; message: string }> => {
+    try {
+      const nextBookings = Array.isArray(payload.bookings)
+        ? payload.bookings.filter((b) => b && typeof b.id === 'string' && b.id.trim())
+        : null;
+      const nextInventory = Array.isArray(payload.inventory)
+        ? payload.inventory.filter((i) => i && typeof i.id === 'string' && i.id.trim())
+        : null;
+      const nextExpenses = Array.isArray(payload.expenses)
+        ? payload.expenses.filter((e) => e && typeof e.id === 'string' && e.id.trim())
+        : null;
+      const nextSiteContent: SiteContent | null =
+        payload.siteContent && typeof payload.siteContent === 'object'
+          ? { ...DEFAULT_SITE_CONTENT, ...payload.siteContent }
+          : null;
+      const nextPrintSettings: PrintSettings | null =
+        payload.printSettings && typeof payload.printSettings === 'object'
+          ? {
+              invoice: {
+                ...DEFAULT_PRINT_SETTINGS.invoice,
+                ...(payload.printSettings.invoice || {}),
+              },
+              finance: {
+                ...DEFAULT_PRINT_SETTINGS.finance,
+                ...(payload.printSettings.finance || {}),
+              },
+            }
+          : null;
+
+      const ops: Promise<unknown>[] = [];
+
+      if (nextSiteContent) {
+        setSiteContent(nextSiteContent);
+        ops.push(setDoc(doc(db, 'siteContent', 'main'), stripUndefined(nextSiteContent as unknown as Record<string, unknown>)));
+      }
+      if (nextPrintSettings) {
+        setPrintSettings(nextPrintSettings);
+        ops.push(setDoc(doc(db, 'studioSettings', 'print'), nextPrintSettings));
+      }
+      if (nextBookings) {
+        setBookings((prev) => {
+          const map = new Map(prev.map((item) => [item.id, item]));
+          nextBookings.forEach((b) => map.set(b.id, b));
+          return Array.from(map.values()).sort((a, b) => b.id.localeCompare(a.id));
+        });
+        nextBookings.forEach((b) => {
+          ops.push(setDoc(doc(db, 'bookings', b.id), stripUndefined(b as unknown as Record<string, unknown>)));
+        });
+      }
+      if (nextInventory) {
+        setInventory((prev) => {
+          const map = new Map(prev.map((item) => [item.id, item]));
+          nextInventory.forEach((i) => map.set(i.id, i));
+          return Array.from(map.values()).sort((a, b) => a.id.localeCompare(b.id));
+        });
+        nextInventory.forEach((i) => {
+          ops.push(setDoc(doc(db, 'inventory', i.id), stripUndefined(i as unknown as Record<string, unknown>)));
+        });
+      }
+      if (nextExpenses) {
+        setExpenses((prev) => {
+          const map = new Map(prev.map((item) => [item.id, item]));
+          nextExpenses.forEach((e) => map.set(e.id, e));
+          return Array.from(map.values()).sort((a, b) => b.date.localeCompare(a.date));
+        });
+        nextExpenses.forEach((e) => {
+          ops.push(setDoc(doc(db, 'expenses', e.id), stripUndefined(e as unknown as Record<string, unknown>)));
+        });
+      }
+
+      await Promise.all(ops);
+      const summary = [
+        nextBookings ? `${nextBookings.length} booking` : null,
+        nextInventory ? `${nextInventory.length} inventory` : null,
+        nextExpenses ? `${nextExpenses.length} jurnal` : null,
+      ]
+        .filter(Boolean)
+        .join(', ');
+      const msg = `✓ Restore berhasil & tersinkron ke cloud (${summary || 'pengaturan & konten'}).`;
+      setSyncStatus(msg);
+      return { ok: true, message: msg };
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? `Gagal restore ke cloud: ${err.message}`
+          : 'Gagal memulihkan data dari file backup.';
+      return { ok: false, message: msg };
+    }
+  };
+
   const handleSaveSiteContent = (next: SiteContent) => {
     setSiteContent(next);
     setDoc(doc(db, 'siteContent', 'main'), next).catch((err) => {
@@ -784,6 +880,7 @@ export function App() {
         userEmail={user.email}
         syncStatus={syncStatus}
         onSyncToCloud={handleSyncAllToCloud}
+        onRestoreBackup={handleRestoreBackup}
         onLogout={handleLogout}
         onSaveSiteContent={handleSaveSiteContent}
         onResetSiteContent={handleResetSiteContent}

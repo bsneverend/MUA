@@ -19,6 +19,9 @@ import {
   Printer,
   Send,
   Sparkles,
+  Download,
+  Upload,
+  Database,
 } from 'lucide-react';
 import {
   inferJournalClassification,
@@ -90,6 +93,13 @@ interface AdminDashboardProps {
   userEmail?: string | null;
   syncStatus?: string | null;
   onSyncToCloud: () => void;
+  onRestoreBackup: (payload: {
+    bookings?: BookingItem[];
+    inventory?: InventoryItem[];
+    expenses?: ExpenseItem[];
+    siteContent?: Partial<SiteContent>;
+    printSettings?: Partial<PrintSettings>;
+  }) => Promise<{ ok: boolean; message: string }>;
   onLogout: () => void;
   onSaveSiteContent: (next: SiteContent) => void;
   onResetSiteContent: () => void;
@@ -156,6 +166,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   userEmail,
   syncStatus,
   onSyncToCloud,
+  onRestoreBackup,
   onLogout,
   onSaveSiteContent,
   onResetSiteContent,
@@ -785,6 +796,154 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     footerHours: siteContent.footerHours,
   });
   const [companySavedMsg, setCompanySavedMsg] = useState<string | null>(null);
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [restoringBackup, setRestoringBackup] = useState(false);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('makeupartist_byagnayu_last_backup');
+    } catch {
+      return null;
+    }
+  });
+
+  const handleDownloadDatabaseBackup = async () => {
+    try {
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+        now.getDate()
+      )}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+      const filename = `Backup-MUA-Byagnayu-${stamp}.json`;
+
+      const backupObj = {
+        app: 'MakeUpArtistByagnayu',
+        version: 1,
+        database: 'byagnayu-mua-db',
+        exportedAt: now.toISOString(),
+        exportedBy: userEmail || '',
+        counts: {
+          bookings: bookings.length,
+          inventory: inventory.length,
+          expenses: expenses.length,
+        },
+        data: {
+          bookings,
+          inventory,
+          expenses,
+          siteContent,
+          printSettings,
+        },
+      };
+
+      const jsonStr = JSON.stringify(backupObj, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+      const file = new File([blob], filename, { type: 'application/json' });
+
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+      let shared = false;
+      if (isMobile && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            title: 'Backup Database Make Up Artist Byagnayu',
+            files: [file],
+          });
+          shared = true;
+        } catch {
+          // Fallback ke unduh langsung
+        }
+      }
+
+      if (!shared) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+
+      const readableTime = now.toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setLastBackupAt(readableTime);
+      try {
+        localStorage.setItem('makeupartist_byagnayu_last_backup', readableTime);
+      } catch {
+        // Ignore storage quota errors
+      }
+      setBackupMsg(
+        `✓ File backup ${filename} berhasil diunduh (${bookings.length} booking, ${inventory.length} inventory, ${expenses.length} jurnal).`
+      );
+    } catch (err) {
+      setBackupMsg(
+        `Gagal membuat file backup: ${err instanceof Error ? err.message : 'Terjadi kesalahan.'}`
+      );
+    }
+  };
+
+  const handleRestoreDatabaseFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setRestoringBackup(true);
+    setBackupMsg(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const dataNode = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+
+      const bCount = Array.isArray(dataNode?.bookings) ? dataNode.bookings.length : 0;
+      const iCount = Array.isArray(dataNode?.inventory) ? dataNode.inventory.length : 0;
+      const eCount = Array.isArray(dataNode?.expenses) ? dataNode.expenses.length : 0;
+      const hasSite = Boolean(dataNode?.siteContent && typeof dataNode.siteContent === 'object');
+      const hasPrint = Boolean(dataNode?.printSettings && typeof dataNode.printSettings === 'object');
+
+      if (bCount === 0 && iCount === 0 && eCount === 0 && !hasSite && !hasPrint) {
+        setBackupMsg('Gagal: file JSON tidak berisi data backup Make Up Artist Byagnayu yang valid.');
+        return;
+      }
+
+      const exportedLabel = parsed?.exportedAt
+        ? new Date(parsed.exportedAt).toLocaleString('id-ID', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : file.name;
+
+      const ok = window.confirm(
+        `Pulihkan data dari backup (${exportedLabel})?\n\n` +
+          `Isi file: ${bCount} booking, ${iCount} inventory, ${eCount} jurnal` +
+          `${hasSite ? ', konten website' : ''}${hasPrint ? ', format cetak' : ''}.\n\n` +
+          `Data akan disinkronkan ke cloud Firestore.`
+      );
+      if (!ok) return;
+
+      const result = await onRestoreBackup({
+        bookings: Array.isArray(dataNode.bookings) ? dataNode.bookings : undefined,
+        inventory: Array.isArray(dataNode.inventory) ? dataNode.inventory : undefined,
+        expenses: Array.isArray(dataNode.expenses) ? dataNode.expenses : undefined,
+        siteContent: hasSite ? dataNode.siteContent : undefined,
+        printSettings: hasPrint ? dataNode.printSettings : undefined,
+      });
+      setBackupMsg(result.message);
+    } catch (err) {
+      setBackupMsg(
+        `Gagal membaca file backup: ${err instanceof Error ? err.message : 'Format JSON tidak valid.'}`
+      );
+    } finally {
+      setRestoringBackup(false);
+    }
+  };
 
   React.useEffect(() => {
     setCompanyDraft({
@@ -2772,97 +2931,191 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
            ===================================================== */}
         {activeTab === 'profile' && (
           <div className="form-grid" style={{ alignItems: 'start', gap: 20 }}>
-            <div className="panel">
-              <div className="panel-header">
-                <h2 className="panel-title">{labels.profile.panelTitle}</h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <div className="panel">
+                <div className="panel-header">
+                  <h2 className="panel-title">{labels.profile.panelTitle}</h2>
+                </div>
+                <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                    <div
+                      style={{
+                        width: 52,
+                        height: 52,
+                        borderRadius: '50%',
+                        background: 'var(--accent-gold-light)',
+                        color: 'var(--accent-gold-dark)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <User size={22} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.96rem', color: 'var(--text-primary)' }}>
+                        {userEmail || 'Admin Terautentikasi'}
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        Akun Google yang sedang masuk (bukan email kontak perusahaan)
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="detail-grid" style={{ marginBottom: 4 }}>
+                    <div className="detail-box">
+                      <div className="detail-box-label">{labels.profile.card1Label}</div>
+                      <div className="detail-box-value" style={{ color: 'var(--status-ok)' }}>
+                        Aktif (Google Auth)
+                      </div>
+                    </div>
+                    <div className="detail-box">
+                      <div className="detail-box-label">{labels.profile.card2Label}</div>
+                      <div className="detail-box-value">Firestore Cloud</div>
+                    </div>
+                  </div>
+
+                  {syncStatus && (
+                    <div
+                      style={{
+                        fontSize: '0.82rem',
+                        padding: '10px 12px',
+                        borderRadius: 'var(--radius-sm)',
+                        background: syncStatus.startsWith('✓')
+                          ? 'var(--status-ok-bg)'
+                          : syncStatus.startsWith('Gagal')
+                          ? 'var(--status-danger-bg)'
+                          : 'var(--accent-gold-light)',
+                        color: syncStatus.startsWith('✓')
+                          ? 'var(--status-ok)'
+                          : syncStatus.startsWith('Gagal')
+                          ? 'var(--status-danger)'
+                          : 'var(--accent-gold-dark)',
+                      }}
+                    >
+                      {syncStatus}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <button
+                      type="button"
+                      className="btn-gold"
+                      style={{ width: '100%' }}
+                      onClick={onSyncToCloud}
+                    >
+                      Sinkronkan Semua Data ke Cloud
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      style={{ width: '100%' }}
+                      onClick={onBackToSite}
+                    >
+                      <ArrowLeft size={15} /> Lihat Website Publik
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      style={{ width: '100%', background: 'var(--status-danger)' }}
+                      onClick={onLogout}
+                    >
+                      <LogOut size={15} /> Keluar (Logout)
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+
+              {/* Panel: Database & Backup (Unduh / Pulihkan JSON) */}
+              <div className="panel">
+                <div className="panel-header">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Database size={16} />
+                    <h2 className="panel-title">Database &amp; Backup</h2>
+                  </div>
+                  <span className="badge badge-ok">Cloud Aktif</span>
+                </div>
+                <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <p style={{ fontSize: '0.79rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+                    Unduh salinan lengkap seluruh data studio (Booking, Inventory, Jurnal Keuangan, Konten &amp; Format Cetak) ke file <code>.json</code> untuk disimpan aman di perangkat atau Google Drive Anda.
+                  </p>
+
                   <div
                     style={{
-                      width: 52,
-                      height: 52,
-                      borderRadius: '50%',
-                      background: 'var(--accent-gold-light)',
-                      color: 'var(--accent-gold-dark)',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                      gap: 8,
                     }}
                   >
-                    <User size={22} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: '0.96rem', color: 'var(--text-primary)' }}>
-                      {userEmail || 'Admin Terautentikasi'}
+                    <div className="detail-box" style={{ textAlign: 'center', padding: '10px 8px' }}>
+                      <div className="detail-box-label">Booking</div>
+                      <div className="detail-box-value">{bookings.length}</div>
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      Akun Google yang sedang masuk (bukan email kontak perusahaan)
+                    <div className="detail-box" style={{ textAlign: 'center', padding: '10px 8px' }}>
+                      <div className="detail-box-label">Inventory</div>
+                      <div className="detail-box-value">{inventory.length}</div>
                     </div>
-                  </div>
-                </div>
-
-                <div className="detail-grid" style={{ marginBottom: 4 }}>
-                  <div className="detail-box">
-                    <div className="detail-box-label">{labels.profile.card1Label}</div>
-                    <div className="detail-box-value" style={{ color: 'var(--status-ok)' }}>
-                      Aktif (Google Auth)
+                    <div className="detail-box" style={{ textAlign: 'center', padding: '10px 8px' }}>
+                      <div className="detail-box-label">Jurnal</div>
+                      <div className="detail-box-value">{expenses.length}</div>
                     </div>
                   </div>
-                  <div className="detail-box">
-                    <div className="detail-box-label">{labels.profile.card2Label}</div>
-                    <div className="detail-box-value">Firestore Cloud</div>
-                  </div>
-                </div>
 
-                {syncStatus && (
-                  <div
-                    style={{
-                      fontSize: '0.82rem',
-                      padding: '10px 12px',
-                      borderRadius: 'var(--radius-sm)',
-                      background: syncStatus.startsWith('✓')
-                        ? 'var(--status-ok-bg)'
-                        : syncStatus.startsWith('Gagal')
-                        ? 'var(--status-danger-bg)'
-                        : 'var(--accent-gold-light)',
-                      color: syncStatus.startsWith('✓')
-                        ? 'var(--status-ok)'
-                        : syncStatus.startsWith('Gagal')
-                        ? 'var(--status-danger)'
-                        : 'var(--accent-gold-dark)',
-                    }}
-                  >
-                    {syncStatus}
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                    Database Cloud: <strong>byagnayu-mua-db</strong> · Backup terakhir:{' '}
+                    <strong>{lastBackupAt || 'Belum pernah diunduh'}</strong>
                   </div>
-                )}
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <button
-                    type="button"
-                    className="btn-gold"
-                    style={{ width: '100%' }}
-                    onClick={onSyncToCloud}
-                  >
-                    Sinkronkan Semua Data ke Cloud
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    style={{ width: '100%' }}
-                    onClick={onBackToSite}
-                  >
-                    <ArrowLeft size={15} /> Lihat Website Publik
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    style={{ width: '100%', background: 'var(--status-danger)' }}
-                    onClick={onLogout}
-                  >
-                    <LogOut size={15} /> Keluar (Logout)
-                  </button>
+                  {backupMsg && (
+                    <div
+                      style={{
+                        fontSize: '0.8rem',
+                        padding: '10px 12px',
+                        borderRadius: 'var(--radius-sm)',
+                        background: backupMsg.startsWith('✓')
+                          ? 'var(--status-ok-bg)'
+                          : 'var(--status-danger-bg)',
+                        color: backupMsg.startsWith('✓')
+                          ? 'var(--status-ok)'
+                          : 'var(--status-danger)',
+                      }}
+                    >
+                      {backupMsg}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      style={{ width: '100%' }}
+                      onClick={handleDownloadDatabaseBackup}
+                    >
+                      <Download size={15} /> Unduh Backup Database (.json)
+                    </button>
+                    <label
+                      className="btn-outline"
+                      style={{
+                        width: '100%',
+                        justifyContent: 'center',
+                        cursor: restoringBackup ? 'wait' : 'pointer',
+                        opacity: restoringBackup ? 0.65 : 1,
+                      }}
+                    >
+                      <Upload size={15} />
+                      {restoringBackup
+                        ? 'Memulihkan Data ke Cloud...'
+                        : 'Restore / Pulihkan dari File (.json)'}
+                      <input
+                        type="file"
+                        accept="application/json,.json"
+                        disabled={restoringBackup}
+                        onChange={handleRestoreDatabaseFile}
+                        style={{ display: 'none' }}
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
             </div>
