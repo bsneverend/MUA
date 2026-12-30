@@ -84,37 +84,24 @@ export function resolveAdminLabels(
   custom: AdminLabels | undefined,
   lang: AdminLang
 ): AdminLabels {
-  const defaults = lang === 'en' ? DEFAULT_ADMIN_LABELS_EN : DEFAULT_ADMIN_LABELS;
-  const tabs: (keyof AdminLabels)[] = [
-    'overview',
-    'bookings',
-    'inventory',
-    'finance',
-    'cms',
-    'profile',
-  ];
-  const out = {} as AdminLabels;
-  for (const tab of tabs) {
-    const defTab = defaults[tab];
-    const idDefTab = DEFAULT_ADMIN_LABELS[tab];
-    const customTab = custom?.[tab];
-    if (!customTab) {
-      out[tab] = { ...defTab };
-      continue;
-    }
-    const merged = { ...defTab } as Record<string, string | undefined>;
-    for (const [k, v] of Object.entries(customTab)) {
-      if (typeof v !== 'string' || !v.trim()) continue;
-      // In EN mode, if stored label equals the Indonesian default, show the EN default instead
-      const idDefaultVal = (idDefTab as unknown as Record<string, string | undefined>)[k];
-      if (lang === 'en' && v === idDefaultVal && merged[k]) {
-        continue;
-      }
-      merged[k] = v;
-    }
-    out[tab] = merged as unknown as AdminLabels[typeof tab];
+  if (lang === 'en') {
+    return {
+      overview: { ...DEFAULT_ADMIN_LABELS_EN.overview },
+      bookings: { ...DEFAULT_ADMIN_LABELS_EN.bookings },
+      inventory: { ...DEFAULT_ADMIN_LABELS_EN.inventory },
+      finance: { ...DEFAULT_ADMIN_LABELS_EN.finance },
+      cms: { ...DEFAULT_ADMIN_LABELS_EN.cms },
+      profile: { ...DEFAULT_ADMIN_LABELS_EN.profile },
+    };
   }
-  return out;
+  return {
+    overview: { ...DEFAULT_ADMIN_LABELS.overview, ...(custom?.overview || {}) },
+    bookings: { ...DEFAULT_ADMIN_LABELS.bookings, ...(custom?.bookings || {}) },
+    inventory: { ...DEFAULT_ADMIN_LABELS.inventory, ...(custom?.inventory || {}) },
+    finance: { ...DEFAULT_ADMIN_LABELS.finance, ...(custom?.finance || {}) },
+    cms: { ...DEFAULT_ADMIN_LABELS.cms, ...(custom?.cms || {}) },
+    profile: { ...DEFAULT_ADMIN_LABELS.profile, ...(custom?.profile || {}) },
+  };
 }
 
 export interface AdminUiCopy {

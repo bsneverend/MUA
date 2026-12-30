@@ -2149,8 +2149,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     border: `1px solid ${b.dpLunas || b.dpPosted ? '#BFD8C8' : '#E0D3BE'}`,
                                   }}
                                 >
-                                  <option value="belum">Belum</option>
-                                  <option value="lunas">Lunas</option>
+                                  <option value="belum">{adminLang === 'en' ? 'Unpaid' : 'Belum'}</option>
+                                  <option value="lunas">{adminLang === 'en' ? 'Paid' : 'Lunas'}</option>
                                 </select>
                                 <button
                                   type="button"
@@ -2165,19 +2165,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   disabled={b.dpPosted || !(b.dpLunas || b.dpPosted)}
                                   title={
                                     b.dpPosted
-                                      ? 'Sudah diposting ke Keuangan'
+                                      ? adminLang === 'en'
+                                        ? 'Already posted to Finance'
+                                        : 'Sudah diposting ke Keuangan'
                                       : b.dpLunas
-                                      ? 'Posting DP ke Keuangan'
+                                      ? adminLang === 'en'
+                                        ? 'Post DP to Finance'
+                                        : 'Posting DP ke Keuangan'
+                                      : adminLang === 'en'
+                                      ? 'Change DP status to Paid first'
                                       : 'Ubah status DP ke Lunas dulu'
                                   }
                                   onClick={() => onPostPayment(b.id, 'dp', b.dpPaidDate || getTodayIso())}
                                 >
-                                  {b.dpPosted ? 'Posted ✓' : 'Posting'}
+                                  {b.dpPosted ? 'Posted ✓' : adminLang === 'en' ? 'Post' : 'Posting'}
                                 </button>
                                 <button
                                   type="button"
                                   className="btn-outline btn-sm"
-                                  title="Cetak Invoice DP 50%"
+                                  title={adminLang === 'en' ? 'Print 50% DP Invoice' : 'Cetak Invoice DP 50%'}
                                   style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
                                   onClick={() => handlePrintInvoice(b, 'dp')}
                                 >
@@ -2187,7 +2193,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, fontSize: '0.65rem', color: 'var(--text-muted)' }}>
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                <span>Tgl bayar DP:</span>
+                                <span>{adminLang === 'en' ? 'DP Date:' : 'Tgl bayar DP:'}</span>
                                 <input
                                   type="date"
                                   aria-label={`Tanggal bayar DP ${b.clientName}`}
@@ -2208,7 +2214,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <button
                                   type="button"
                                   className="btn-gold btn-sm"
-                                  title="Kirim PDF Invoice DP ke WhatsApp Klien"
+                                  title={adminLang === 'en' ? 'Send DP Invoice PDF to Client WhatsApp' : 'Kirim PDF Invoice DP ke WhatsApp Klien'}
                                   style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
                                   onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp', studioInfo)}
                                 >
@@ -2221,7 +2227,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexWrap: 'nowrap', fontSize: '0.71rem' }}>
                               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                <span style={{ color: 'var(--text-muted)' }}>Pelunasan 50%:</span>{' '}
+                                <span style={{ color: 'var(--text-muted)' }}>
+                                  {adminLang === 'en' ? 'Settlement 50%:' : 'Pelunasan 50%:'}
+                                </span>{' '}
                                 <strong>{formatIDR(settlementAmount)}</strong>
                               </span>
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
@@ -2248,8 +2256,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     border: `1px solid ${b.settlementLunas || b.settlementPosted ? '#BFD8C8' : '#E0D3BE'}`,
                                   }}
                                 >
-                                  <option value="belum">Belum</option>
-                                  <option value="lunas">Lunas</option>
+                                  <option value="belum">{adminLang === 'en' ? 'Unpaid' : 'Belum'}</option>
+                                  <option value="lunas">{adminLang === 'en' ? 'Paid' : 'Lunas'}</option>
                                 </select>
                                 <button
                                   type="button"
@@ -2264,19 +2272,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   disabled={b.settlementPosted || !(b.settlementLunas || b.settlementPosted)}
                                   title={
                                     b.settlementPosted
-                                      ? 'Sudah diposting ke Keuangan'
+                                      ? adminLang === 'en'
+                                        ? 'Already posted to Finance'
+                                        : 'Sudah diposting ke Keuangan'
                                       : b.settlementLunas
-                                      ? 'Posting Pelunasan ke Keuangan'
+                                      ? adminLang === 'en'
+                                        ? 'Post Settlement to Finance'
+                                        : 'Posting Pelunasan ke Keuangan'
+                                      : adminLang === 'en'
+                                      ? 'Change Settlement status to Paid first'
                                       : 'Ubah status Pelunasan ke Lunas dulu'
                                   }
                                   onClick={() => onPostPayment(b.id, 'settlement', b.settlementPaidDate || getTodayIso())}
                                 >
-                                  {b.settlementPosted ? 'Posted ✓' : 'Posting'}
+                                  {b.settlementPosted ? 'Posted ✓' : adminLang === 'en' ? 'Post' : 'Posting'}
                                 </button>
                                 <button
                                   type="button"
                                   className="btn-outline btn-sm"
-                                  title="Cetak Invoice Pelunasan 50%"
+                                  title={adminLang === 'en' ? 'Print 50% Settlement Invoice' : 'Cetak Invoice Pelunasan 50%'}
                                   style={{ padding: '2px 6px', fontSize: '0.64rem', height: 23, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
                                   onClick={() => handlePrintInvoice(b, 'settlement')}
                                 >
@@ -2286,7 +2300,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, fontSize: '0.65rem', color: 'var(--text-muted)' }}>
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                <span>Tgl bayar Lunas:</span>
+                                <span>{adminLang === 'en' ? 'Paid Date:' : 'Tgl bayar Lunas:'}</span>
                                 <input
                                   type="date"
                                   aria-label={`Tanggal bayar Pelunasan ${b.clientName}`}
@@ -2307,7 +2321,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <button
                                   type="button"
                                   className="btn-gold btn-sm"
-                                  title="Kirim PDF Invoice Pelunasan ke WhatsApp Klien"
+                                  title={adminLang === 'en' ? 'Send Settlement Invoice PDF to Client WhatsApp' : 'Kirim PDF Invoice Pelunasan ke WhatsApp Klien'}
                                   style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
                                   onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement', studioInfo)}
                                 >
@@ -2332,7 +2346,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             }
                           >
                             <option value="On Process">On Process</option>
-                            <option value="Selesai">Selesai</option>
+                            <option value="Selesai">{adminLang === 'en' ? 'Completed' : 'Selesai'}</option>
                           </select>
                           <button
                             type="button"
@@ -2340,7 +2354,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             style={{ fontSize: '0.69rem', padding: '4px 8px', whiteSpace: 'nowrap' }}
                             onClick={() => onToggleReminder(b.id)}
                           >
-                            {b.reminderSent ? 'H-1 Terkirim' : 'Kirim H-1'}
+                            {b.reminderSent
+                              ? adminLang === 'en'
+                                ? 'D-1 Sent'
+                                : 'H-1 Terkirim'
+                              : adminLang === 'en'
+                              ? 'Send D-1'
+                              : 'Kirim H-1'}
                           </button>
                         </div>
                       </td>
@@ -2583,8 +2603,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               border: `1px solid ${b.dpLunas || b.dpPosted ? '#BFD8C8' : '#E0D3BE'}`,
                             }}
                           >
-                            <option value="belum">Belum</option>
-                            <option value="lunas">Lunas</option>
+                            <option value="belum">{adminLang === 'en' ? 'Unpaid' : 'Belum'}</option>
+                            <option value="lunas">{adminLang === 'en' ? 'Paid' : 'Lunas'}</option>
                           </select>
                           <button
                             type="button"
@@ -2598,7 +2618,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             disabled={b.dpPosted || !(b.dpLunas || b.dpPosted)}
                             onClick={() => onPostPayment(b.id, 'dp', b.dpPaidDate || getTodayIso())}
                           >
-                            {b.dpPosted ? 'Posted ✓' : 'Posting'}
+                            {b.dpPosted ? 'Posted ✓' : adminLang === 'en' ? 'Post' : 'Posting'}
                           </button>
                           <button
                             type="button"
@@ -2612,7 +2632,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <button
                               type="button"
                               className="btn-gold btn-sm"
-                              title="Kirim PDF Invoice DP ke WhatsApp Klien"
+                              title={adminLang === 'en' ? 'Send DP Invoice PDF to Client WhatsApp' : 'Kirim PDF Invoice DP ke WhatsApp Klien'}
                               style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
                               onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp', studioInfo)}
                             >
@@ -2622,7 +2642,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                        <span>Tgl bayar DP:</span>
+                        <span>{adminLang === 'en' ? 'DP Date:' : 'Tgl bayar DP:'}</span>
                         <input
                           type="date"
                           value={b.dpPaidDate || ''}
@@ -2642,7 +2662,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', fontSize: '0.78rem' }}>
                         <span>
-                          <span style={{ color: 'var(--text-muted)', marginRight: 4 }}>Pelunasan 50%:</span>
+                          <span style={{ color: 'var(--text-muted)', marginRight: 4 }}>
+                            {adminLang === 'en' ? 'Settlement 50%:' : 'Pelunasan 50%:'}
+                          </span>
                           <strong>{formatIDR(settlementAmount)}</strong>
                         </span>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -2669,8 +2691,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               border: `1px solid ${b.settlementLunas || b.settlementPosted ? '#BFD8C8' : '#E0D3BE'}`,
                             }}
                           >
-                            <option value="belum">Belum</option>
-                            <option value="lunas">Lunas</option>
+                            <option value="belum">{adminLang === 'en' ? 'Unpaid' : 'Belum'}</option>
+                            <option value="lunas">{adminLang === 'en' ? 'Paid' : 'Lunas'}</option>
                           </select>
                           <button
                             type="button"
@@ -2684,7 +2706,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             disabled={b.settlementPosted || !(b.settlementLunas || b.settlementPosted)}
                             onClick={() => onPostPayment(b.id, 'settlement', b.settlementPaidDate || getTodayIso())}
                           >
-                            {b.settlementPosted ? 'Posted ✓' : 'Posting'}
+                            {b.settlementPosted ? 'Posted ✓' : adminLang === 'en' ? 'Post' : 'Posting'}
                           </button>
                           <button
                             type="button"
@@ -2698,7 +2720,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <button
                               type="button"
                               className="btn-gold btn-sm"
-                              title="Kirim PDF Invoice Pelunasan ke WhatsApp Klien"
+                              title={adminLang === 'en' ? 'Send Settlement Invoice PDF to Client WhatsApp' : 'Kirim PDF Invoice Pelunasan ke WhatsApp Klien'}
                               style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
                               onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement', studioInfo)}
                             >
@@ -2708,7 +2730,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                        <span>Tgl bayar Lunas:</span>
+                        <span>{adminLang === 'en' ? 'Paid Date:' : 'Tgl bayar Lunas:'}</span>
                         <input
                           type="date"
                           value={b.settlementPaidDate || ''}
@@ -2736,7 +2758,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }
                     >
                       <option value="On Process">On Process</option>
-                      <option value="Selesai">Selesai</option>
+                      <option value="Selesai">{adminLang === 'en' ? 'Completed' : 'Selesai'}</option>
                     </select>
                     <button
                       type="button"
@@ -2744,7 +2766,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       style={{ padding: '7px 11px' }}
                       onClick={() => onToggleReminder(b.id)}
                     >
-                      {b.reminderSent ? 'H-1 Terkirim' : 'Kirim H-1'}
+                      {b.reminderSent
+                        ? adminLang === 'en'
+                          ? 'D-1 Sent'
+                          : 'H-1 Terkirim'
+                        : adminLang === 'en'
+                        ? 'Send D-1'
+                        : 'Kirim H-1'}
                     </button>
                   </div>
                 </div>
