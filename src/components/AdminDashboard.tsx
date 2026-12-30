@@ -79,6 +79,7 @@ import {
   saveAdminLang,
   type AdminLang,
 } from '../utils/adminI18n';
+import { findAdminBookingConflict } from '../utils/scheduleConflict';
 
 interface JournalExpenseMeta {
   category?: ExpenseItem['category'];
@@ -4917,12 +4918,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       )}
 
       {/* Modal: Add / Edit Booking */}
-      {bkModalOpen && (
+      {bkModalOpen && (() => {
+        const adminBkConflict = findAdminBookingConflict(
+          newBk.eventDate,
+          newBk.eventTime,
+          newBk.service,
+          bookings,
+          siteContent.packages,
+          editingBkId
+        );
+        return (
         <div className="modal-backdrop" onClick={() => setBkModalOpen(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 className="modal-title">
-                {editingBkId ? 'Edit Jadwal Booking' : 'Tambah Booking Manual'}
+                {editingBkId
+                  ? adminLang === 'en'
+                    ? 'Edit Booking Schedule'
+                    : 'Edit Jadwal Booking'
+                  : adminLang === 'en'
+                  ? 'Add Manual Booking'
+                  : 'Tambah Booking Manual'}
               </h3>
               <button type="button" onClick={() => setBkModalOpen(false)}>
                 <X size={20} />
@@ -4932,6 +4948,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (adminBkConflict) return;
                   if (editingBkId) {
                     onUpdateBooking(editingBkId, newBk);
                     setEditingBkId(null);
@@ -5000,6 +5017,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                 </div>
+                {adminBkConflict && (
+                  <div
+                    role="alert"
+                    style={{
+                      background: '#faf2f2',
+                      border: '1px solid #e0b8b8',
+                      color: '#8c2f2f',
+                      borderRadius: 'var(--radius-sm)',
+                      padding: '11px 13px',
+                      marginBottom: 14,
+                      fontSize: '0.8rem',
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    <strong style={{ display: 'block', marginBottom: 3 }}>
+                      {adminLang === 'en'
+                        ? 'Schedule Conflict — Cannot Save Booking'
+                        : 'Jadwal Bentrok — Tidak Dapat Disimpan'}
+                    </strong>
+                    {adminLang === 'en' ? (
+                      <>
+                        This date &amp; time overlaps with{' '}
+                        <strong>{adminBkConflict.booking.clientName}</strong> (
+                        {adminBkConflict.booking.service},{' '}
+                        <strong>{adminBkConflict.range}</strong>). Please choose another
+                        date or start time.
+                      </>
+                    ) : (
+                      <>
+                        Tanggal &amp; jam ini bentrok dengan jadwal{' '}
+                        <strong>{adminBkConflict.booking.clientName}</strong> (
+                        {adminBkConflict.booking.service},{' '}
+                        <strong>{adminBkConflict.range}</strong>). Silakan pilih tanggal
+                        atau jam mulai lain.
+                      </>
+                    )}
+                  </div>
+                )}
                 <div className="form-group">
                   <label className="form-label">Pilih Paket &amp; Harga</label>
                   <select
@@ -5065,14 +5120,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     onChange={(e) => setNewBk({ ...newBk, lookNotes: e.target.value })}
                   />
                 </div>
-                <button type="submit" className="btn-primary" style={{ width: '100%' }}>
-                  {editingBkId ? 'Simpan Perubahan Booking' : 'Simpan Jadwal Booking'}
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  disabled={Boolean(adminBkConflict)}
+                  style={{
+                    width: '100%',
+                    opacity: adminBkConflict ? 0.45 : 1,
+                    cursor: adminBkConflict ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {adminBkConflict
+                    ? adminLang === 'en'
+                      ? 'Schedule Conflict — Pick Another Time'
+                      : 'Jadwal Bentrok — Pilih Waktu Lain'
+                    : editingBkId
+                    ? adminLang === 'en'
+                      ? 'Save Booking Changes'
+                      : 'Simpan Perubahan Booking'
+                    : adminLang === 'en'
+                    ? 'Save Booking Schedule'
+                    : 'Simpan Jadwal Booking'}
                 </button>
               </form>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Modal: Per-Booking Payment (DP 50% & Pelunasan 50%) */}
       {paymentItem && (() => {

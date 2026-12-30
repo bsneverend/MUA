@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   collection,
   deleteDoc,
@@ -17,6 +17,10 @@ import { Lock, ArrowLeft } from 'lucide-react';
 import { auth, db, googleProvider } from './firebase';
 import { PublicWebsite } from './components/PublicWebsite';
 import { AdminDashboard } from './components/AdminDashboard';
+import {
+  buildPublicBookedSlots,
+  type PublicBookedSlot,
+} from './utils/scheduleConflict';
 import {
   DEFAULT_PRINT_SETTINGS,
   DEFAULT_SITE_CONTENT,
@@ -103,6 +107,13 @@ export function App() {
   const [expenses, setExpenses] = useState<ExpenseItem[]>(() =>
     loadState(STORAGE_KEYS.expenses, INITIAL_EXPENSES)
   );
+  const [publicBookedSlots, setPublicBookedSlots] = useState<PublicBookedSlot[]>(() =>
+    buildPublicBookedSlots(
+      loadState(STORAGE_KEYS.bookings, INITIAL_BOOKINGS),
+      loadState(STORAGE_KEYS.siteContent, DEFAULT_SITE_CONTENT).packages
+    )
+  );
+  const lastPublishedSlotsRef = useRef<string>('');
 
   const ALLOWED_ADMIN_EMAILS = ['makeupartistbyagungayu@gmail.com'];
 
@@ -149,7 +160,22 @@ export function App() {
     localStorage.setItem(STORAGE_KEYS.expenses, JSON.stringify(expenses));
   }, [expenses]);
 
-  // Real-time Firestore sync: public siteContent always; private collections after auth resolves
+  // Auto-publish privacy-safe booked slots (date, time, duration only — zero PII)
+  // to siteContent/availability whenever the signed-in admin's bookings change
+  useEffect(() => {
+    if (!user) return;
+    const slots = buildPublicBookedSlots(bookings, siteContent.packages);
+    const serialized = JSON.stringify(slots);
+    if (serialized === lastPublishedSlotsRef.current) return;
+    lastPublishedSlotsRef.current = serialized;
+    setPublicBookedSlots(slots);
+    setDoc(doc(db, 'siteContent', 'availability'), {
+      slots,
+      updatedAt: Date.now(),
+    }).catch((err) => console.warn('availability publish error:', err?.message || err));
+  }, [user, bookings, siteContent.packages]);
+
+  // Real-time Firestore sync: public siteContent & availability always; private collections after auth resolves
   useEffect(() => {
     const unsubContent = onSnapshot(
       doc(db, 'siteContent', 'main'),
@@ -161,9 +187,23 @@ export function App() {
       (err) => console.warn('siteContent sync error:', err.message)
     );
 
+    const unsubAvailability = onSnapshot(
+      doc(db, 'siteContent', 'availability'),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as { slots?: PublicBookedSlot[] };
+          if (Array.isArray(data.slots)) {
+            setPublicBookedSlots(data.slots);
+          }
+        }
+      },
+      (err) => console.warn('availability sync error:', err.message)
+    );
+
     if (!user) {
       return () => {
         unsubContent();
+        unsubAvailability();
       };
     }
 
@@ -210,6 +250,7 @@ export function App() {
 
     return () => {
       unsubContent();
+      unsubAvailability();
       unsubBookings();
       unsubInventory();
       unsubExpenses();
@@ -1039,6 +1080,11 @@ export function App() {
   return (
     <PublicWebsite
       content={siteContent}
+      bookedSlots={
+        user
+          ? buildPublicBookedSlots(bookings, siteContent.packages)
+          : publicBookedSlots
+      }
       onOpenAdmin={() => navigateView('admin')}
     />
   );

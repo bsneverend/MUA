@@ -32,9 +32,17 @@ import {
   type WebsiteLang,
 } from '../utils/websiteI18n';
 import { ambientAudio, type AmbientAudioState } from '../utils/ambientAudio';
+import {
+  findSlotConflict,
+  formatSlotRange,
+  getBookedSlotsForDate,
+  parsePackageDurationMins,
+  type PublicBookedSlot,
+} from '../utils/scheduleConflict';
 
 interface PublicWebsiteProps {
   content: SiteContent;
+  bookedSlots?: PublicBookedSlot[];
   onOpenAdmin: () => void;
 }
 
@@ -42,6 +50,7 @@ const CATEGORIES = ['Semua', 'Bridal', 'Editorial', 'Graduation', 'Evening'] as 
 
 export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   content,
+  bookedSlots = [],
   onOpenAdmin,
 }) => {
   const i18nConfig = {
@@ -220,8 +229,25 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
     return `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
   };
 
+  const selectedBookingPkg =
+    content.packages.find((p) => p.name === formData.service) || content.packages[0];
+  const selectedPkgDuration = parsePackageDurationMins(
+    selectedBookingPkg?.duration,
+    formData.service
+  );
+  const slotConflict = findSlotConflict(
+    formData.eventDate,
+    formData.eventTime,
+    selectedPkgDuration,
+    bookedSlots
+  );
+  const sameDayBookedSlots = getBookedSlotsForDate(formData.eventDate, bookedSlots);
+
   const handleSubmitBooking = (e: React.FormEvent) => {
     e.preventDefault();
+    if (slotConflict) {
+      return;
+    }
     const waUrl = getStudioWhatsAppUrl();
     if (waUrl) {
       window.open(waUrl, '_blank', 'noopener,noreferrer');
@@ -1118,6 +1144,73 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     </div>
                   </div>
 
+                  {slotConflict ? (
+                    <div
+                      role="alert"
+                      style={{
+                        background: '#faf2f2',
+                        border: '1px solid #e0b8b8',
+                        color: '#8c2f2f',
+                        borderRadius: 'var(--radius-sm)',
+                        padding: '12px 14px',
+                        marginBottom: 16,
+                        fontSize: '0.82rem',
+                        lineHeight: 1.55,
+                      }}
+                    >
+                      <strong style={{ display: 'block', marginBottom: 4 }}>
+                        {lang === 'en'
+                          ? 'Schedule Conflict — Slot Unavailable'
+                          : 'Jadwal Bentrok — Slot Tidak Tersedia'}
+                      </strong>
+                      {lang === 'en' ? (
+                        <>
+                          Sorry, the selected schedule on{' '}
+                          <strong>{formData.eventDate}</strong> at{' '}
+                          <strong>{formData.eventTime} WIB</strong> is already booked
+                          (overlaps with <strong>{formatSlotRange(slotConflict)}</strong>).
+                          Please choose another date or start time.
+                        </>
+                      ) : (
+                        <>
+                          Mohon maaf, jadwal pada tanggal{' '}
+                          <strong>{formData.eventDate}</strong> pukul{' '}
+                          <strong>{formData.eventTime} WIB</strong> sudah terisi atau
+                          bentrok dengan sesi lain (
+                          <strong>{formatSlotRange(slotConflict)}</strong>). Silakan
+                          pilih tanggal atau jam mulai lain yang masih tersedia.
+                        </>
+                      )}
+                    </div>
+                  ) : sameDayBookedSlots.length > 0 ? (
+                    <div
+                      style={{
+                        background: '#f5f5f5',
+                        border: '1px solid #dcdcdc',
+                        color: '#333333',
+                        borderRadius: 'var(--radius-sm)',
+                        padding: '10px 13px',
+                        marginBottom: 16,
+                        fontSize: '0.77rem',
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      <strong style={{ display: 'block', marginBottom: 2 }}>
+                        {lang === 'en'
+                          ? 'Booked slots on this date:'
+                          : 'Jadwal sudah terisi di tanggal ini:'}
+                      </strong>
+                      <span>
+                        {sameDayBookedSlots.map((s) => formatSlotRange(s)).join(' · ')}
+                      </span>
+                      <div style={{ color: '#2f6b47', fontWeight: 600, marginTop: 3 }}>
+                        {lang === 'en'
+                          ? `✓ Your selected time (${formData.eventTime} WIB) is available.`
+                          : `✓ Jam yang Anda pilih (${formData.eventTime} WIB) masih tersedia.`}
+                      </div>
+                    </div>
+                  ) : null}
+
                   <div className="form-group">
                     <label className="form-label">{t.fieldLocation}</label>
                     <input
@@ -1143,8 +1236,21 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     />
                   </div>
 
-                  <button type="submit" className="btn-primary" style={{ width: '100%' }}>
-                    {t.modalSubmitBtn}
+                  <button
+                    type="submit"
+                    className="btn-primary"
+                    disabled={Boolean(slotConflict)}
+                    style={{
+                      width: '100%',
+                      opacity: slotConflict ? 0.45 : 1,
+                      cursor: slotConflict ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    {slotConflict
+                      ? lang === 'en'
+                        ? 'Slot Unavailable — Pick Another Time'
+                        : 'Jadwal Bentrok — Pilih Waktu Lain'
+                      : t.modalSubmitBtn}
                   </button>
                 </form>
               )}

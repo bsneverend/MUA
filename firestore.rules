@@ -358,11 +358,20 @@ service cloud.firestore {
         && (!('finance' in data) || isValidFinancePrint(data.finance));
     }
 
+    function isValidAvailability(data) {
+      return data.keys().hasOnly(['slots', 'updatedAt'])
+        && (!('slots' in data) || (data.slots is list && data.slots.size() <= 500))
+        && isOptionalNumber(data, 'updatedAt', 0);
+    }
+
     match /siteContent/{docId} {
-      allow get: if docId == 'main' || isAdmin();
+      allow get: if docId == 'main' || docId == 'availability' || isAdmin();
       allow list: if isAdmin();
-      allow create, update: if isAdmin() && docId == 'main' && isValidSiteContent(request.resource.data);
-      allow delete: if isAdmin() && docId == 'main';
+      allow create, update: if isAdmin() && (
+        (docId == 'main' && isValidSiteContent(request.resource.data))
+        || (docId == 'availability' && isValidAvailability(request.resource.data))
+      );
+      allow delete: if isAdmin() && (docId == 'main' || docId == 'availability');
     }
 
     match /studioSettings/{docId} {
