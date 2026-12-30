@@ -3,16 +3,16 @@ rules_version = '2';
 // Assumed Data Model:
 // - siteContent/main: public website copy, portfolio, packages, testimonials, and adminLabels (strings/lists/maps with explicit size bounds)
 // - studioSettings/print: private invoice & finance PDF print templates (maps with bounded fields)
-// - bookings/{bookingId}: private client reservations & payment status (id, clientName, totalPrice, dpPaid, status, optional metadata)
-// - inventory/{itemId}: private pro-kit stock & restock history (id, name, stock, minStock, unitPrice, optional metadata)
-// - expenses/{expenseId}: private accounting journal entries & optional receiptImage / tax fields (id, amount, optional journalLines)
+// - bookings/{bookingId}: private client reservations & payment status (id == bookingId, clientName, totalPrice, dpPaid, status, optional metadata)
+// - inventory/{itemId}: private pro-kit stock & restock history (id == itemId, name, stock, minStock, unitPrice, optional metadata)
+// - expenses/{expenseId}: private accounting journal entries & optional receiptImage / tax fields (id == expenseId, amount, optional journalLines)
 //
 // Access Matrix:
 // - siteContent/main -> get: public; list/create/update/delete: single verified studio owner (isAdmin()) with isValidSiteContent()
 // - studioSettings/print -> get/list/delete: isAdmin(); create/update: isAdmin() with isValidPrintSettings()
-// - bookings/{bookingId} -> get/list/delete: isAdmin(); create/update: isAdmin() with isValidBooking()
-// - inventory/{itemId} -> get/list/delete: isAdmin(); create/update: isAdmin() with isValidInventory()
-// - expenses/{expenseId} -> get/list/delete: isAdmin(); create/update: isAdmin() with isValidExpense()
+// - bookings/{bookingId} -> get/list/delete: isAdmin(); create: isAdmin() && id == bookingId && isValidBooking(); update: isAdmin() && id immutable && isValidBooking()
+// - inventory/{itemId} -> get/list/delete: isAdmin(); create: isAdmin() && id == itemId && isValidInventory(); update: isAdmin() && id immutable && isValidInventory()
+// - expenses/{expenseId} -> get/list/delete: isAdmin(); create: isAdmin() && id == expenseId && isValidExpense(); update: isAdmin() && id immutable && isValidExpense()
 // - all other paths -> deny all
 
 service cloud.firestore {
@@ -31,7 +31,8 @@ service cloud.firestore {
     }
 
     function isOptionalString(data, key, maxLen) {
-      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+      let v = data.get(key, '');
+      return (v is string && v.size() <= maxLen) || v == null;
     }
 
     function isNumber(val, minVal) {
@@ -39,19 +40,92 @@ service cloud.firestore {
     }
 
     function isOptionalNumber(data, key, minVal) {
-      return !(key in data) || data[key] == null || isNumber(data[key], minVal);
+      let v = data.get(key, minVal);
+      return ((v is int || v is float) && v >= minVal) || v == null;
     }
 
     function isOptionalBool(data, key) {
-      return !(key in data) || data[key] == null || data[key] is bool;
+      let v = data.get(key, false);
+      return v is bool || v == null;
     }
 
     function isOptionalList(data, key, maxLen) {
-      return !(key in data) || data[key] == null || (data[key] is list && data[key].size() <= maxLen);
+      let v = data.get(key, []);
+      return (v is list && v.size() <= maxLen) || v == null;
     }
 
-    function isOptionalMap(data, key) {
-      return !(key in data) || data[key] == null || data[key] is map;
+    function isValidSiteHeroTexts(data) {
+      let a = data.get('brandName', '');
+      let b = data.get('brandSub', '');
+      let c = data.get('heroEyebrow', '');
+      let d = data.get('heroTitleStart', '');
+      let e = data.get('heroTitleAccent', '');
+      let f = data.get('heroTitleEnd', '');
+      let g = data.get('heroDesc', '');
+      let h = data.get('heroImage', '');
+      return ((a is string && a.size() <= 150) || a == null)
+        && ((b is string && b.size() <= 150) || b == null)
+        && ((c is string && c.size() <= 200) || c == null)
+        && ((d is string && d.size() <= 200) || d == null)
+        && ((e is string && e.size() <= 200) || e == null)
+        && ((f is string && f.size() <= 200) || f == null)
+        && ((g is string && g.size() <= 2000) || g == null)
+        && ((h is string && h.size() <= 500000) || h == null);
+    }
+
+    function isValidSiteHeroStatsAndKit(data) {
+      let s1v = data.get('heroStat1Value', '');
+      let s1l = data.get('heroStat1Label', '');
+      let s2v = data.get('heroStat2Value', '');
+      let s2l = data.get('heroStat2Label', '');
+      let s3v = data.get('heroStat3Value', '');
+      let s3l = data.get('heroStat3Label', '');
+      let ke = data.get('kitEyebrow', '');
+      let kt = data.get('kitTitle', '');
+      let kd1 = data.get('kitDesc1', '');
+      let kd2 = data.get('kitDesc2', '');
+      return ((s1v is string && s1v.size() <= 60) || s1v == null)
+        && ((s1l is string && s1l.size() <= 100) || s1l == null)
+        && ((s2v is string && s2v.size() <= 60) || s2v == null)
+        && ((s2l is string && s2l.size() <= 100) || s2l == null)
+        && ((s3v is string && s3v.size() <= 60) || s3v == null)
+        && ((s3l is string && s3l.size() <= 100) || s3l == null)
+        && ((ke is string && ke.size() <= 200) || ke == null)
+        && ((kt is string && kt.size() <= 300) || kt == null)
+        && ((kd1 is string && kd1.size() <= 2000) || kd1 == null)
+        && ((kd2 is string && kd2.size() <= 2000) || kd2 == null);
+    }
+
+    function isValidSiteFooterAndMedia(data) {
+      let ki = data.get('kitImage', '');
+      let fd = data.get('footerDesc', '');
+      let fa = data.get('footerAddress', '');
+      let fh = data.get('footerHours', '');
+      let fi = data.get('footerInstagram', '');
+      let fp = data.get('footerPhone', '');
+      let fe = data.get('footerEmail', '');
+      let fc = data.get('footerCopyright', '');
+      return ((ki is string && ki.size() <= 500000) || ki == null)
+        && ((fd is string && fd.size() <= 1000) || fd == null)
+        && ((fa is string && fa.size() <= 300) || fa == null)
+        && ((fh is string && fh.size() <= 200) || fh == null)
+        && ((fi is string && fi.size() <= 200) || fi == null)
+        && ((fp is string && fp.size() <= 60) || fp == null)
+        && ((fe is string && fe.size() <= 200) || fe == null)
+        && ((fc is string && fc.size() <= 200) || fc == null);
+    }
+
+    function isValidSiteCollections(data) {
+      let kb = data.get('kitBrands', []);
+      let pf = data.get('portfolio', []);
+      let pk = data.get('packages', []);
+      let ts = data.get('testimonials', []);
+      let al = data.get('adminLabels', {});
+      return ((kb is list && kb.size() <= 50) || kb == null)
+        && ((pf is list && pf.size() <= 100) || pf == null)
+        && ((pk is list && pk.size() <= 50) || pk == null)
+        && ((ts is list && ts.size() <= 100) || ts == null)
+        && ((al is map && al.size() <= 6 && al.keys().hasOnly(['overview', 'bookings', 'inventory', 'finance', 'cms', 'profile'])) || al == null);
     }
 
     function isValidSiteContent(data) {
@@ -88,38 +162,10 @@ service cloud.firestore {
         'testimonials',
         'adminLabels'
       ])
-      && isOptionalString(data, 'brandName', 150)
-      && isOptionalString(data, 'brandSub', 150)
-      && isOptionalString(data, 'heroEyebrow', 200)
-      && isOptionalString(data, 'heroTitleStart', 200)
-      && isOptionalString(data, 'heroTitleAccent', 200)
-      && isOptionalString(data, 'heroTitleEnd', 200)
-      && isOptionalString(data, 'heroDesc', 2000)
-      && isOptionalString(data, 'heroImage', 500000)
-      && isOptionalString(data, 'heroStat1Value', 60)
-      && isOptionalString(data, 'heroStat1Label', 100)
-      && isOptionalString(data, 'heroStat2Value', 60)
-      && isOptionalString(data, 'heroStat2Label', 100)
-      && isOptionalString(data, 'heroStat3Value', 60)
-      && isOptionalString(data, 'heroStat3Label', 100)
-      && isOptionalString(data, 'kitEyebrow', 200)
-      && isOptionalString(data, 'kitTitle', 300)
-      && isOptionalString(data, 'kitDesc1', 2000)
-      && isOptionalString(data, 'kitDesc2', 2000)
-      && isOptionalString(data, 'kitImage', 500000)
-      && isOptionalList(data, 'kitBrands', 50)
-      && isOptionalString(data, 'footerDesc', 1000)
-      && isOptionalString(data, 'footerAddress', 300)
-      && isOptionalString(data, 'footerHours', 200)
-      && isOptionalString(data, 'footerInstagram', 200)
-      && isOptionalString(data, 'footerPhone', 60)
-      && isOptionalString(data, 'footerEmail', 200)
-      && isOptionalString(data, 'footerCopyright', 200)
-      && isOptionalList(data, 'portfolio', 100)
-      && isOptionalList(data, 'packages', 50)
-      && isOptionalList(data, 'testimonials', 100)
-      && isOptionalMap(data, 'adminLabels')
-      && (!('adminLabels' in data) || data.adminLabels == null || data.adminLabels.size() <= 10);
+      && isValidSiteHeroTexts(data)
+      && isValidSiteHeroStatsAndKit(data)
+      && isValidSiteFooterAndMedia(data)
+      && isValidSiteCollections(data);
     }
 
     function isValidBooking(data) {
@@ -148,6 +194,7 @@ service cloud.firestore {
         'lookNotes',
         'reminderSent'
       ])
+      && data.keys().hasAll(['id', 'clientName', 'totalPrice', 'dpPaid', 'status'])
       && isNonEmptyString(data.id, 100)
       && isNonEmptyString(data.clientName, 200)
       && isOptionalString(data, 'phone', 60)
@@ -191,6 +238,7 @@ service cloud.firestore {
         'expiryDate',
         'restockHistory'
       ])
+      && data.keys().hasAll(['id', 'name', 'stock', 'minStock', 'unitPrice'])
       && isNonEmptyString(data.id, 100)
       && isNonEmptyString(data.name, 200)
       && isOptionalString(data, 'brand', 150)
@@ -209,6 +257,7 @@ service cloud.firestore {
     }
 
     function isValidExpense(data) {
+      let t = data.get('type', 'expense');
       return data.keys().hasOnly([
         'id',
         'date',
@@ -224,9 +273,10 @@ service cloud.firestore {
         'taxInvoiceNumber',
         'taxCounterparty'
       ])
+      && data.keys().hasAll(['id', 'amount'])
       && isNonEmptyString(data.id, 100)
       && isOptionalString(data, 'date', 40)
-      && (!( 'type' in data ) || data.type == null || data.type in ['expense', 'income'])
+      && (t == null || t in ['expense', 'income'])
       && isOptionalString(data, 'category', 100)
       && isOptionalString(data, 'description', 1000)
       && isNumber(data.amount, 0)
@@ -313,17 +363,20 @@ service cloud.firestore {
 
     match /bookings/{bookingId} {
       allow get, list, delete: if isAdmin();
-      allow create, update: if isAdmin() && isValidBooking(request.resource.data);
+      allow create: if isAdmin() && isValidBooking(request.resource.data) && request.resource.data.id == bookingId;
+      allow update: if isAdmin() && isValidBooking(request.resource.data) && request.resource.data.id == bookingId && resource.data.get('id', bookingId) == bookingId;
     }
 
     match /inventory/{itemId} {
       allow get, list, delete: if isAdmin();
-      allow create, update: if isAdmin() && isValidInventory(request.resource.data);
+      allow create: if isAdmin() && isValidInventory(request.resource.data) && request.resource.data.id == itemId;
+      allow update: if isAdmin() && isValidInventory(request.resource.data) && request.resource.data.id == itemId && resource.data.get('id', itemId) == itemId;
     }
 
     match /expenses/{expenseId} {
       allow get, list, delete: if isAdmin();
-      allow create, update: if isAdmin() && isValidExpense(request.resource.data);
+      allow create: if isAdmin() && isValidExpense(request.resource.data) && request.resource.data.id == expenseId;
+      allow update: if isAdmin() && isValidExpense(request.resource.data) && request.resource.data.id == expenseId && resource.data.get('id', expenseId) == expenseId;
     }
 
     match /{document=**} {
