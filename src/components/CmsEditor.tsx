@@ -1322,7 +1322,7 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                 />
               </div>
 
-              <div className="form-group" style={{ marginBottom: 0 }}>
+              <div className="form-group">
                 <label className="form-label">Sertifikasi &amp; Keunggulan (pisahkan dengan koma)</label>
                 <input
                   className="form-input"
@@ -1330,6 +1330,202 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                   value={profileCredsText}
                   onChange={(e) => setProfileCredsText(e.target.value)}
                 />
+              </div>
+
+              {/* Compact Certificates Upload Area */}
+              <div
+                className="form-group"
+                style={{
+                  marginBottom: 0,
+                  paddingTop: 14,
+                  borderTop: '1px solid var(--border-subtle)',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    marginBottom: 10,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div>
+                    <label className="form-label" style={{ marginBottom: 2 }}>
+                      Area Sertifikat MUA (Maks. 6)
+                    </label>
+                    <p style={{ fontSize: '0.73rem', color: 'var(--text-muted)', margin: 0 }}>
+                      Unggah foto sertifikat resmi agar tampil di area kecil menu Profile.
+                    </p>
+                  </div>
+                  {(artistProfileDraft.certificates || []).length < 6 && (
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      onClick={() => {
+                        const existing = artistProfileDraft.certificates || [];
+                        updateArtistProfile({
+                          certificates: [
+                            ...existing,
+                            {
+                              id: `cert-${Date.now()}`,
+                              title: 'Certified Professional Makeup Artist',
+                              issuer: '',
+                              image: '',
+                            },
+                          ],
+                        });
+                      }}
+                    >
+                      <Plus size={13} /> Tambah Sertifikat
+                    </button>
+                  )}
+                </div>
+
+                {(artistProfileDraft.certificates || []).length === 0 ? (
+                  <div
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px dashed var(--border-strong)',
+                      background: 'var(--bg-ivory)',
+                      fontSize: '0.78rem',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    Belum ada foto sertifikat yang diunggah. Klik &ldquo;Tambah Sertifikat&rdquo; untuk menambahkan.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {(artistProfileDraft.certificates || []).map((cert, cIdx) => (
+                      <div
+                        key={cert.id}
+                        style={{
+                          padding: 12,
+                          border: '1px solid var(--border-subtle)',
+                          borderRadius: 'var(--radius-sm)',
+                          background: 'var(--bg-ivory)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 10,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            {cert.image ? (
+                              <img
+                                src={cert.image}
+                                alt={cert.title || 'Sertifikat'}
+                                style={{
+                                  width: 68,
+                                  height: 50,
+                                  objectFit: 'cover',
+                                  borderRadius: 6,
+                                  border: '1px solid var(--border-subtle)',
+                                  flexShrink: 0,
+                                }}
+                              />
+                            ) : (
+                              <div
+                                style={{
+                                  width: 68,
+                                  height: 50,
+                                  borderRadius: 6,
+                                  border: '1px dashed var(--border-strong)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  fontSize: '0.62rem',
+                                  color: 'var(--text-muted)',
+                                  textAlign: 'center',
+                                  padding: 4,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                Foto
+                              </div>
+                            )}
+                            <label
+                              className="btn-outline btn-sm"
+                              style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                            >
+                              <Upload size={13} />
+                              {cert.image ? 'Ganti Foto' : 'Upload Sertifikat'}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                style={{ display: 'none' }}
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  try {
+                                    const dataUrl = await compressFileToDataUrl(file, 75_000, 720);
+                                    const list = [...(artistProfileDraft.certificates || [])];
+                                    list[cIdx] = { ...list[cIdx], image: dataUrl };
+                                    updateArtistProfile({ certificates: list });
+                                  } finally {
+                                    e.target.value = '';
+                                  }
+                                }}
+                              />
+                            </label>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn-outline btn-sm"
+                            style={{ color: 'var(--status-danger)' }}
+                            onClick={() => {
+                              const list = (artistProfileDraft.certificates || []).filter(
+                                (_, i) => i !== cIdx
+                              );
+                              updateArtistProfile({ certificates: list });
+                            }}
+                          >
+                            <Trash2 size={13} /> Hapus
+                          </button>
+                        </div>
+
+                        <div className="form-grid" style={{ gap: 10 }}>
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Nama Sertifikat</label>
+                            <input
+                              className="form-input"
+                              placeholder="mis. Bridal Makeup Masterclass"
+                              value={cert.title}
+                              onChange={(e) => {
+                                const list = [...(artistProfileDraft.certificates || [])];
+                                list[cIdx] = { ...list[cIdx], title: e.target.value };
+                                updateArtistProfile({ certificates: list });
+                              }}
+                            />
+                          </div>
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Lembaga / Tahun</label>
+                            <input
+                              className="form-input"
+                              placeholder="mis. BNSP / Academy · 2025"
+                              value={cert.issuer}
+                              onChange={(e) => {
+                                const list = [...(artistProfileDraft.certificates || [])];
+                                list[cIdx] = { ...list[cIdx], issuer: e.target.value };
+                                updateArtistProfile({ certificates: list });
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>

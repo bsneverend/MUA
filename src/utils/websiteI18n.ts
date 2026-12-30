@@ -63,6 +63,10 @@ export interface WebsiteCopy {
   tileIgLabel: string;
   tileEmailLabel: string;
   profileVerifiedBadge: string;
+  certificatesHeading: string;
+  certificatesEmptyTitle: string;
+  certificatesEmptySub: string;
+  certificatePreviewLabel: string;
   soundOnAria: string;
   soundOffAria: string;
   soundTapToPlay: string;
@@ -138,6 +142,10 @@ export const WEBSITE_COPY: Record<WebsiteLang, WebsiteCopy> = {
     tileIgLabel: 'Instagram',
     tileEmailLabel: 'Email',
     profileVerifiedBadge: 'Certified Artist',
+    certificatesHeading: 'Sertifikat',
+    certificatesEmptyTitle: 'Sertifikasi Profesional MUA',
+    certificatesEmptySub: 'Dokumen sertifikat resmi tersedia di studio',
+    certificatePreviewLabel: 'Lihat sertifikat',
     soundOnAria: 'Matikan instrumen musik latar',
     soundOffAria: 'Nyalakan instrumen musik latar',
     soundTapToPlay: 'Aktifkan Musik',
@@ -216,6 +224,10 @@ export const WEBSITE_COPY: Record<WebsiteLang, WebsiteCopy> = {
     tileIgLabel: 'Instagram',
     tileEmailLabel: 'Email',
     profileVerifiedBadge: 'Certified Artist',
+    certificatesHeading: 'Certificates',
+    certificatesEmptyTitle: 'Certified Professional MUA',
+    certificatesEmptySub: 'Official certification credentials available at studio',
+    certificatePreviewLabel: 'View certificate',
     soundOnAria: 'Mute background instrumental music',
     soundOffAria: 'Play background instrumental music',
     soundTapToPlay: 'Enable Sound',

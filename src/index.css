@@ -3212,6 +3212,22 @@ img {
 }
 
 /* Redesigned Modern Luxury Editorial Profile & Contact Footer */
+.section {
+  scroll-margin-top: 78px;
+}
+
+.nav-links a {
+  white-space: nowrap;
+}
+
+.eyebrow.is-inverse {
+  color: rgba(245, 245, 245, 0.58);
+}
+
+.section-title.is-inverse {
+  color: #ffffff;
+}
+
 .profile-footer {
   position: relative;
   background:
@@ -3219,53 +3235,30 @@ img {
     radial-gradient(circle at 88% 100%, rgba(255, 255, 255, 0.04), transparent 42%),
     #0e0e0e;
   color: #f5f5f5;
-  padding: 84px 0 34px;
+  padding: 96px 0 34px;
   scroll-margin-top: 78px;
   overflow: hidden;
 }
 
-.profile-footer-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+.profile-section-header {
+  margin-bottom: 40px;
   padding-bottom: 24px;
-  margin-bottom: 36px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.footer-profile-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: rgba(245, 245, 245, 0.68);
-}
-
-.footer-profile-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #ffffff;
-  display: inline-block;
-}
-
 .profile-footer-tagline {
-  font-size: 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 500;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgba(245, 245, 245, 0.44);
+  color: rgba(245, 245, 245, 0.5);
 }
 
 .profile-showcase {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
   gap: 32px;
-  align-items: stretch;
+  align-items: start;
   padding-bottom: 48px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
@@ -3278,22 +3271,23 @@ img {
   );
   border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 20px;
-  padding: 34px;
+  padding: 32px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 24px;
+  gap: 22px;
+  min-width: 0;
 }
 
 .profile-identity-head {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 20px;
+  min-width: 0;
 }
 
 .profile-portrait-frame {
-  width: 104px;
-  height: 126px;
+  width: 96px;
+  height: 118px;
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.18);
@@ -3310,8 +3304,8 @@ img {
 }
 
 .profile-monogram-seal {
-  width: 82px;
-  height: 82px;
+  width: 78px;
+  height: 78px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: radial-gradient(
@@ -3323,7 +3317,7 @@ img {
   align-items: center;
   justify-content: center;
   font-family: var(--font-serif);
-  font-size: 1.6rem;
+  font-size: 1.5rem;
   font-weight: 500;
   letter-spacing: 0.1em;
   color: #ffffff;
@@ -3348,10 +3342,10 @@ img {
 
 .footer-profile-name {
   font-family: var(--font-serif);
-  font-size: clamp(1.7rem, 2.5vw, 2.3rem);
+  font-size: clamp(1.55rem, 2.3vw, 2.05rem);
   font-weight: 500;
   color: #ffffff;
-  line-height: 1.12;
+  line-height: 1.15;
   margin: 0 0 6px;
 }
 
@@ -3360,7 +3354,7 @@ img {
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(245, 245, 245, 0.6);
+  color: rgba(245, 245, 245, 0.62);
 }
 
 .profile-identity-divider {
@@ -3369,8 +3363,8 @@ img {
 }
 
 .footer-profile-bio {
-  font-size: 0.9rem;
-  line-height: 1.75;
+  font-size: 0.92rem;
+  line-height: 1.72;
   color: rgba(245, 245, 245, 0.76);
   margin: 0 0 12px;
 }
@@ -3389,7 +3383,7 @@ img {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.71rem;
+  font-size: 0.72rem;
   font-weight: 500;
   letter-spacing: 0.05em;
   padding: 6px 13px;
@@ -3399,46 +3393,177 @@ img {
   border: 1px solid rgba(255, 255, 255, 0.13);
 }
 
+/* Compact Certificate Showcase Area inside Profile */
+.profile-cert-area {
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.profile-cert-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(245, 245, 245, 0.56);
+  margin-bottom: 12px;
+}
+
+.profile-cert-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.profile-cert-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f5f5f5;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.profile-cert-card:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: translateY(-2px);
+}
+
+.profile-cert-thumb {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 7px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(245, 245, 245, 0.5);
+}
+
+.profile-cert-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.profile-cert-title {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-cert-issuer {
+  font-size: 0.64rem;
+  color: rgba(245, 245, 245, 0.54);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-cert-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+}
+
+.profile-cert-placeholder-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.profile-cert-placeholder-title {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #f5f5f5;
+  line-height: 1.35;
+}
+
+.profile-cert-placeholder-sub {
+  font-size: 0.7rem;
+  color: rgba(245, 245, 245, 0.52);
+  line-height: 1.35;
+}
+
+.cert-lightbox-card {
+  max-width: 680px;
+}
+
+.cert-lightbox-image {
+  width: 100%;
+  max-height: 68vh;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #f5f5f5;
+  border: 1px solid var(--border-subtle);
+}
+
 .profile-connect-col {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
+  min-width: 0;
 }
 
 .profile-studio-intro {
-  padding: 4px 2px 0;
+  padding: 2px 2px 0;
 }
 
 .profile-studio-brand {
   font-family: var(--font-serif);
-  font-size: 1.4rem;
+  font-size: 1.45rem;
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #ffffff;
   margin-bottom: 8px;
 }
 
 .profile-studio-desc {
-  font-size: 0.88rem;
+  font-size: 0.92rem;
   line-height: 1.7;
-  color: rgba(245, 245, 245, 0.66);
+  color: rgba(245, 245, 245, 0.68);
   margin: 0;
 }
 
+/* Full-width stacked contact tiles so handles/emails stay cleanly on one line */
 .profile-contact-tiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: 1fr;
+  gap: 10px;
 }
 
 .profile-contact-tile {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 16px 18px;
+  gap: 14px;
+  padding: 14px 18px;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -3449,10 +3574,7 @@ img {
   cursor: pointer;
   transition: background-color 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
   min-width: 0;
-}
-
-.profile-contact-tile.is-wide {
-  grid-column: 1 / -1;
+  width: 100%;
 }
 
 .profile-contact-tile:hover {
@@ -3463,14 +3585,15 @@ img {
 
 .profile-tile-left {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: center;
+  gap: 14px;
   min-width: 0;
+  flex: 1;
 }
 
 .profile-tile-icon {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -3483,6 +3606,7 @@ img {
 
 .profile-tile-copy {
   min-width: 0;
+  flex: 1;
 }
 
 .profile-tile-label {
@@ -3491,21 +3615,26 @@ img {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: rgba(245, 245, 245, 0.48);
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
 .profile-tile-value {
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   font-weight: 500;
   color: #f5f5f5;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+}
+
+.profile-tile-value.is-singleline {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .profile-tile-arrow {
   color: rgba(245, 245, 245, 0.44);
   flex-shrink: 0;
-  margin-top: 2px;
   transition: color 0.22s ease, transform 0.22s ease;
 }
 
@@ -3528,11 +3657,19 @@ img {
   letter-spacing: 0.06em;
   cursor: pointer;
   transition: background-color 0.2s ease, border-color 0.2s ease;
+  white-space: nowrap;
 }
 
 .footer-admin-pill:hover {
   background: rgba(255, 255, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.3);
+}
+
+@media (max-width: 1024px) {
+  .nav-links {
+    gap: 18px;
+    font-size: 0.74rem;
+  }
 }
 
 @media (max-width: 960px) {
@@ -3543,6 +3680,10 @@ img {
 }
 
 @media (max-width: 768px) {
+  .section {
+    scroll-margin-top: 64px;
+  }
+
   .site-nav-right {
     gap: 8px;
   }
@@ -3569,7 +3710,7 @@ img {
   }
 
   .profile-footer {
-    padding: 56px 0 28px;
+    padding: 64px 0 28px;
     scroll-margin-top: 64px;
   }
 
@@ -3577,8 +3718,8 @@ img {
     padding: 24px 20px;
   }
 
-  .profile-contact-tiles {
-    grid-template-columns: 1fr;
+  .profile-cert-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -3590,14 +3731,18 @@ img {
   }
 
   .profile-portrait-frame {
-    width: 92px;
-    height: 112px;
+    width: 88px;
+    height: 108px;
   }
 
   .profile-monogram-seal {
-    width: 68px;
-    height: 68px;
+    width: 66px;
+    height: 66px;
     font-size: 1.35rem;
+  }
+
+  .profile-tile-value {
+    font-size: 0.82rem;
   }
 }
 

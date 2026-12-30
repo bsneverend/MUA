@@ -418,6 +418,13 @@ export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
   },
 };
 
+export interface ArtistCertificate {
+  id: string;
+  title: string;
+  issuer: string;
+  image?: string;
+}
+
 export interface ArtistProfile {
   eyebrow: string;
   name: string;
@@ -426,6 +433,7 @@ export interface ArtistProfile {
   bio2: string;
   image?: string;
   credentials: string[];
+  certificates?: ArtistCertificate[];
 }
 
 export const DEFAULT_ARTIST_PROFILE: ArtistProfile = {
@@ -442,6 +450,7 @@ export const DEFAULT_ARTIST_PROFILE: ArtistProfile = {
     'Bridal & Editorial Specialist',
     'Luxury & Hygienic Pro-Kit',
   ],
+  certificates: [],
 };
 
 export interface SiteContent {

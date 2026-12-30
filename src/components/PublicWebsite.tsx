@@ -17,6 +17,7 @@ import {
 import {
   DEFAULT_ARTIST_PROFILE,
   formatIDR,
+  type ArtistCertificate,
   type SiteContent,
 } from '../data/studioData';
 import {
@@ -49,6 +50,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   );
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [bookingSubmitted, setBookingSubmitted] = useState(false);
+  const [previewCert, setPreviewCert] = useState<ArtistCertificate | null>(null);
 
   const t = WEBSITE_COPY[lang];
   const loc = (text: string | undefined) => localizeCmsText(text, lang);
@@ -165,6 +167,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
 
   const artistCredentials = Array.isArray(artistProfile.credentials)
     ? artistProfile.credentials.filter(Boolean)
+    : [];
+
+  const artistCertificates = Array.isArray(artistProfile.certificates)
+    ? artistProfile.certificates.filter((c) => c && (c.title || c.image))
     : [];
 
   const artistInitials = (artistProfile.name || content.brandName || 'BA')
@@ -286,36 +292,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </div>
       </section>
 
-      {/* Philosophy & Kit */}
-      <section id="filosofi" className="section section-cream">
-        <div className="container split-grid">
-          <div className="split-image-wrap">
-            <img
-              src={content.kitImage}
-              alt={`Luxury makeup pro-kit ${content.brandName}`}
-            />
-          </div>
-          <div>
-            <span className="eyebrow">{loc(content.kitEyebrow)}</span>
-            <h2 className="section-title" style={{ marginBottom: 18 }}>
-              {loc(content.kitTitle)}
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>
-              {loc(content.kitDesc1)}
-            </p>
-            <p style={{ color: 'var(--text-secondary)' }}>{loc(content.kitDesc2)}</p>
-            <div className="brand-pills">
-              {content.kitBrands.map((brand) => (
-                <span key={brand} className="brand-pill">
-                  {brand}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Portfolio */}
+      {/* 1. Portfolio */}
       <section id="portofolio" className="section">
         <div className="container">
           <div className="section-header">
@@ -365,15 +342,41 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </div>
       </section>
 
-      {/* Packages */}
+      {/* 2. Pro Kit & Philosophy */}
+      <section id="filosofi" className="section section-cream">
+        <div className="container split-grid">
+          <div className="split-image-wrap">
+            <img
+              src={content.kitImage}
+              alt={`Luxury makeup pro-kit ${content.brandName}`}
+            />
+          </div>
+          <div>
+            <span className="eyebrow">{loc(content.kitEyebrow)}</span>
+            <h2 className="section-title" style={{ marginBottom: 18 }}>
+              {loc(content.kitTitle)}
+            </h2>
+            <p style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>
+              {loc(content.kitDesc1)}
+            </p>
+            <p style={{ color: 'var(--text-secondary)' }}>{loc(content.kitDesc2)}</p>
+            <div className="brand-pills">
+              {content.kitBrands.map((brand) => (
+                <span key={brand} className="brand-pill">
+                  {brand}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Services & Packages */}
       <section id="layanan" className="section atelier-pkg-section">
         <div className="container">
-          <div className="atelier-pkg-header">
+          <div className="section-header">
             <div>
-              <span className="atelier-pkg-eyebrow">
-                <span className="atelier-pkg-dot" />
-                {t.servicesEyebrow}
-              </span>
+              <span className="eyebrow">{t.servicesEyebrow}</span>
               <h2 className="section-title">{t.servicesTitle}</h2>
             </div>
             <p className="section-subtitle">{t.servicesSubtitle}</p>
@@ -501,8 +504,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </div>
       </section>
 
-      {/* Testimonials */}
-      <section id="testimoni" className="section">
+      {/* 4. Testimonials */}
+      <section id="testimoni" className="section section-cream">
         <div className="container">
           <div className="section-header">
             <div>
@@ -547,19 +550,19 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </div>
       </section>
 
-      {/* Redesigned Modern Luxury Editorial Profile, Certifications & Contact Footer */}
+      {/* 5. Unified Modern Editorial Profile, Certificates & Contact */}
       <footer id="profile" className="site-footer profile-footer">
         <div className="container">
-          <div className="profile-footer-topbar">
-            <div className="footer-profile-eyebrow">
-              <span className="footer-profile-dot" />
-              {t.profileSectionEyebrow}
+          <div className="section-header profile-section-header">
+            <div>
+              <span className="eyebrow is-inverse">{t.profileSectionEyebrow}</span>
+              <h2 className="section-title is-inverse">{t.navProfile}</h2>
             </div>
             <div className="profile-footer-tagline">{content.brandSub}</div>
           </div>
 
           <div className="profile-showcase">
-            {/* Left: Editorial Artist Identity Card */}
+            {/* Left: Editorial Artist Identity Card + Compact Certificate Showcase */}
             <div className="profile-identity-card">
               <div className="profile-identity-head">
                 {artistProfile.image && artistProfile.image.trim() ? (
@@ -581,7 +584,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     <Award size={12} />
                     <span>{t.profileVerifiedBadge}</span>
                   </div>
-                  <h2 className="footer-profile-name">{artistProfile.name}</h2>
+                  <h3 className="footer-profile-name">{artistProfile.name}</h3>
                   {artistProfile.role && (
                     <div className="footer-profile-role">{loc(artistProfile.role)}</div>
                   )}
@@ -615,9 +618,63 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   ))}
                 </div>
               )}
+
+              {/* Compact Certificates Area */}
+              <div className="profile-cert-area">
+                <div className="profile-cert-heading">
+                  <Award size={13} />
+                  <span>{t.certificatesHeading}</span>
+                </div>
+
+                {artistCertificates.length > 0 ? (
+                  <div className="profile-cert-grid">
+                    {artistCertificates.map((cert) => (
+                      <button
+                        key={cert.id}
+                        type="button"
+                        className="profile-cert-card"
+                        onClick={() => setPreviewCert(cert)}
+                        title={t.certificatePreviewLabel}
+                      >
+                        <div className="profile-cert-thumb">
+                          {cert.image ? (
+                            <img
+                              src={cert.image}
+                              alt={cert.title || t.certificatesHeading}
+                              loading="lazy"
+                            />
+                          ) : (
+                            <Award size={20} />
+                          )}
+                        </div>
+                        <div className="profile-cert-title">
+                          {cert.title || t.certificatesEmptyTitle}
+                        </div>
+                        {cert.issuer && (
+                          <div className="profile-cert-issuer">{cert.issuer}</div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="profile-cert-placeholder">
+                    <span className="profile-cert-placeholder-icon" aria-hidden="true">
+                      <Award size={17} />
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="profile-cert-placeholder-title">
+                        {t.certificatesEmptyTitle}
+                      </div>
+                      <div className="profile-cert-placeholder-sub">
+                        {t.certificatesEmptySub}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Right: Studio Statement & Interactive Contact Tiles */}
+            {/* Right: Studio Statement & Full-Width Interactive Contact Tiles */}
             <div className="profile-connect-col">
               <div className="profile-studio-intro">
                 <div className="profile-studio-brand">{content.brandName}</div>
@@ -636,7 +693,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     }
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="profile-contact-tile is-wide"
+                    className="profile-contact-tile"
                     title={t.mapTooltip}
                   >
                     <div className="profile-tile-left">
@@ -655,7 +712,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 {content.footerHours && (
                   <button
                     type="button"
-                    className="profile-contact-tile is-wide"
+                    className="profile-contact-tile"
                     onClick={() => openBookingWithPackage(defaultPkg)}
                     title={t.hoursTooltip}
                   >
@@ -691,7 +748,9 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                       </span>
                       <div className="profile-tile-copy">
                         <div className="profile-tile-label">{t.tileWaLabel}</div>
-                        <div className="profile-tile-value">{content.footerPhone}</div>
+                        <div className="profile-tile-value is-singleline">
+                          {content.footerPhone}
+                        </div>
                       </div>
                     </div>
                     <ArrowUpRight size={15} className="profile-tile-arrow" />
@@ -718,7 +777,9 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                       </span>
                       <div className="profile-tile-copy">
                         <div className="profile-tile-label">{t.tileIgLabel}</div>
-                        <div className="profile-tile-value">{content.footerInstagram}</div>
+                        <div className="profile-tile-value is-singleline">
+                          {content.footerInstagram}
+                        </div>
                       </div>
                     </div>
                     <ArrowUpRight size={15} className="profile-tile-arrow" />
@@ -728,7 +789,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 {content.footerEmail && (
                   <a
                     href={`mailto:${content.footerEmail.trim()}`}
-                    className={`profile-contact-tile ${!content.footerPhone ? '' : 'is-wide'}`}
+                    className="profile-contact-tile"
                     title={t.emailTooltip}
                   >
                     <div className="profile-tile-left">
@@ -737,7 +798,9 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                       </span>
                       <div className="profile-tile-copy">
                         <div className="profile-tile-label">{t.tileEmailLabel}</div>
-                        <div className="profile-tile-value">{content.footerEmail}</div>
+                        <div className="profile-tile-value is-singleline">
+                          {content.footerEmail}
+                        </div>
                       </div>
                     </div>
                     <ArrowUpRight size={15} className="profile-tile-arrow" />
@@ -771,6 +834,62 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           <Volume2 size={14} />
           <span>{t.soundTapToPlay}</span>
         </button>
+      )}
+
+      {/* Certificate Preview Lightbox */}
+      {previewCert && (
+        <div className="modal-backdrop" onClick={() => setPreviewCert(null)}>
+          <div
+            className="modal-card cert-lightbox-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div>
+                <h3 className="modal-title" style={{ fontSize: '1.35rem' }}>
+                  {previewCert.title || t.certificatesHeading}
+                </h3>
+                {previewCert.issuer && (
+                  <div
+                    style={{
+                      fontSize: '0.76rem',
+                      color: 'var(--text-muted)',
+                      marginTop: 2,
+                    }}
+                  >
+                    {previewCert.issuer}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewCert(null)}
+                aria-label={t.modalCloseAria}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              {previewCert.image ? (
+                <img
+                  src={previewCert.image}
+                  alt={previewCert.title || t.certificatesHeading}
+                  className="cert-lightbox-image"
+                />
+              ) : (
+                <div
+                  style={{
+                    textAlign: 'center',
+                    padding: '32px 16px',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  <Award size={32} style={{ marginBottom: 10 }} />
+                  <div>{previewCert.title || t.certificatesEmptyTitle}</div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Booking Modal */}

@@ -243,6 +243,28 @@ export async function sanitizeSiteContentForCloud(
     : '';
   if (artistProfileImage.length > 260_000) artistProfileImage = '';
 
+  let artistCertificates = Array.isArray(merged.artistProfile?.certificates)
+    ? await Promise.all(
+        merged.artistProfile.certificates.slice(0, 6).map(async (cert, idx) => {
+          const compressedImg = cert?.image
+            ? await compressDataUrlToBudget(
+                clampStr(cert.image, 2_000_000),
+                75_000,
+                720
+              )
+            : '';
+          return {
+            id: clampStr(cert?.id || `cert-${idx + 1}`, 100),
+            title: clampStr(cert?.title, 150),
+            issuer: clampStr(cert?.issuer, 150),
+            ...(compressedImg && compressedImg.length <= 160_000
+              ? { image: compressedImg }
+              : {}),
+          };
+        })
+      )
+    : [];
+
   const buildArtistProfile = () =>
     merged.artistProfile && typeof merged.artistProfile === 'object'
       ? stripUndefinedDeep({
@@ -255,6 +277,7 @@ export async function sanitizeSiteContentForCloud(
           credentials: Array.isArray(merged.artistProfile.credentials)
             ? merged.artistProfile.credentials.slice(0, 15).map((c) => clampStr(c, 120))
             : [],
+          certificates: artistCertificates,
         })
       : undefined;
 
@@ -302,6 +325,16 @@ export async function sanitizeSiteContentForCloud(
     kitImage = await compressDataUrlToBudget(kitImage, 120_000, 720);
     if (artistProfileImage) {
       artistProfileImage = await compressDataUrlToBudget(artistProfileImage, 70_000, 560);
+    }
+    if (artistCertificates.length > 0) {
+      artistCertificates = await Promise.all(
+        artistCertificates.map(async (c) => ({
+          ...c,
+          ...(c.image
+            ? { image: await compressDataUrlToBudget(c.image, 35_000, 480) }
+            : {}),
+        }))
+      );
     }
     portfolio = await Promise.all(
       portfolio.map(async (item) => ({

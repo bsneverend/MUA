@@ -127,7 +127,7 @@ service cloud.firestore {
         && ((pk is list && pk.size() <= 50) || pk == null)
         && ((ts is list && ts.size() <= 100) || ts == null)
         && ((al is map && al.size() <= 6 && al.keys().hasOnly(['overview', 'bookings', 'inventory', 'finance', 'cms', 'profile'])) || al == null)
-        && ((ap is map && ap.size() <= 7 && ap.keys().hasOnly(['eyebrow', 'name', 'role', 'bio1', 'bio2', 'image', 'credentials'])) || ap == null);
+        && ((ap is map && ap.size() <= 8 && ap.keys().hasOnly(['eyebrow', 'name', 'role', 'bio1', 'bio2', 'image', 'credentials', 'certificates'])) || ap == null);
     }
 
     function isValidSiteContent(data) {
