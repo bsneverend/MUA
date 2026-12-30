@@ -28,6 +28,7 @@ import {
   inferJournalClassification,
   requestJournalAiSuggestion,
 } from '../utils/journalAi';
+import { compressFileToDataUrl } from '../utils/cloudSync';
 import {
   formatEnglishDate,
   sendInvoicePdfToWhatsApp,
@@ -739,29 +740,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [aiJournalError, setAiJournalError] = useState<string | null>(null);
 
   const compressReceiptFile = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const scale = Math.min(1, 1100 / Math.max(img.width, img.height, 1));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            reject(new Error('Gagal memproses gambar.'));
-            return;
-          }
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL('image/jpeg', 0.78));
-        };
-        img.onerror = () => reject(new Error('File gambar tidak valid.'));
-        img.src = reader.result as string;
-      };
-      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-      reader.readAsDataURL(file);
-    });
+    compressFileToDataUrl(file, 260_000, 1000);
 
   const postSuggestionDirectly = (
     suggestion: Awaited<ReturnType<typeof requestJournalAiSuggestion>>,
@@ -4645,26 +4624,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (!file) return;
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          const img = new Image();
-                          img.onload = () => {
-                            const scale = Math.min(1, 1000 / img.width);
-                            const canvas = document.createElement('canvas');
-                            canvas.width = Math.round(img.width * scale);
-                            canvas.height = Math.round(img.height * scale);
-                            const ctx = canvas.getContext('2d');
-                            if (ctx) {
-                              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                              setNewExp((prev) => ({
-                                ...prev,
-                                receiptImage: canvas.toDataURL('image/jpeg', 0.72),
-                              }));
-                            }
-                          };
-                          img.src = reader.result as string;
-                        };
-                        reader.readAsDataURL(file);
+                        void compressFileToDataUrl(file, 260_000, 1000)
+                          .then((dataUrl) =>
+                            setNewExp((prev) => ({
+                              ...prev,
+                              receiptImage: dataUrl,
+                            }))
+                          )
+                          .catch(() => {});
                       }}
                     />
                     {newExp.receiptImage && (

@@ -30,6 +30,13 @@ import {
   type SiteContent,
 } from './data/studioData';
 import { detectBookingRevenueAccount } from './utils/accounting';
+import {
+  sanitizeBookingForCloud,
+  sanitizeExpenseForCloud,
+  sanitizeInventoryForCloud,
+  sanitizePrintSettingsForCloud,
+  sanitizeSiteContentForCloud,
+} from './utils/cloudSync';
 
 const STORAGE_KEYS = {
   bookings: 'makeupartist_byagnayu_bookings_v1',
@@ -97,10 +104,7 @@ export function App() {
     loadState(STORAGE_KEYS.expenses, INITIAL_EXPENSES)
   );
 
-  const ALLOWED_ADMIN_EMAILS = [
-  'makeupartistbyagungayu@gmail.com',
-  'bsampurna.ai@gmail.com',
-];
+  const ALLOWED_ADMIN_EMAILS = ['makeupartistbyagungayu@gmail.com'];
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
@@ -233,196 +237,129 @@ export function App() {
     navigateView('public');
   };
 
-  const SITE_CONTENT_KEYS: ReadonlyArray<keyof SiteContent> = [
-    'brandName',
-    'brandSub',
-    'heroEyebrow',
-    'heroTitleStart',
-    'heroTitleAccent',
-    'heroTitleEnd',
-    'heroDesc',
-    'heroImage',
-    'heroStat1Value',
-    'heroStat1Label',
-    'heroStat2Value',
-    'heroStat2Label',
-    'heroStat3Value',
-    'heroStat3Label',
-    'kitEyebrow',
-    'kitTitle',
-    'kitDesc1',
-    'kitDesc2',
-    'kitImage',
-    'kitBrands',
-    'footerDesc',
-    'footerAddress',
-    'footerHours',
-    'footerInstagram',
-    'footerPhone',
-    'footerEmail',
-    'footerCopyright',
-    'portfolio',
-    'packages',
-    'testimonials',
-    'adminLabels',
-  ];
-
-  const BOOKING_KEYS: ReadonlyArray<keyof BookingItem> = [
-    'id',
-    'clientName',
-    'phone',
-    'clientEmail',
-    'bookingDate',
-    'createdAt',
-    'bookingSeq',
-    'eventDate',
-    'eventTime',
-    'service',
-    'location',
-    'totalPrice',
-    'dpPaid',
-    'dpPaidDate',
-    'dpPaidTime',
-    'settlementPaidDate',
-    'status',
-    'dpLunas',
-    'settlementLunas',
-    'dpPosted',
-    'settlementPosted',
-    'lookNotes',
-    'reminderSent',
-  ];
-
-  const INVENTORY_KEYS: ReadonlyArray<keyof InventoryItem> = [
-    'id',
-    'name',
-    'brand',
-    'category',
-    'brandCountry',
-    'productType',
-    'shade',
-    'stock',
-    'minStock',
-    'unit',
-    'unitPrice',
-    'supplier',
-    'lastRestocked',
-    'expiryDate',
-    'restockHistory',
-  ];
-
-  const EXPENSE_KEYS: ReadonlyArray<keyof ExpenseItem> = [
-    'id',
-    'date',
-    'type',
-    'category',
-    'description',
-    'amount',
-    'receiptImage',
-    'bookingId',
-    'debitAccountCode',
-    'creditAccountCode',
-    'journalLines',
-    'taxInvoiceNumber',
-    'taxCounterparty',
-  ];
-
-  const pickAllowed = <T extends object>(
-    obj: T,
-    allowedKeys: ReadonlyArray<keyof T>
-  ): Record<string, unknown> => {
-    const out: Record<string, unknown> = {};
-    const src = obj as Record<string, unknown>;
-    for (const key of allowedKeys) {
-      const val = src[key as string];
-      if (val !== undefined) {
-        out[key as string] = val;
-      }
-    }
-    return out;
-  };
-
-  const sanitizePrintSettings = (ps: PrintSettings): PrintSettings => {
-    const inv = { ...DEFAULT_PRINT_SETTINGS.invoice, ...(ps?.invoice || {}) };
-    const fin = { ...DEFAULT_PRINT_SETTINGS.finance, ...(ps?.finance || {}) };
-    return {
-      invoice: {
-        docTitle: String(inv.docTitle || ''),
-        studioTagline: String(inv.studioTagline || ''),
-        billedToLabel: String(inv.billedToLabel || ''),
-        scheduleLabel: String(inv.scheduleLabel || ''),
-        serviceColLabel: String(inv.serviceColLabel || ''),
-        amountColLabel: String(inv.amountColLabel || ''),
-        paymentMethodTitle: String(inv.paymentMethodTitle || ''),
-        paymentMethodText: String(inv.paymentMethodText || ''),
-        termsTitle: String(inv.termsTitle || ''),
-        termsLines: Array.isArray(inv.termsLines) ? inv.termsLines.map(String) : [],
-        footerNote: String(inv.footerNote || ''),
-        paidLabel: String(inv.paidLabel || ''),
-        unpaidLabel: String(inv.unpaidLabel || ''),
-      },
-      finance: {
-        reportTitlePrefix: String(fin.reportTitlePrefix || ''),
-        showChart: Boolean(fin.showChart),
-        showCategoryBreakdown: Boolean(fin.showCategoryBreakdown),
-        showReceivables: Boolean(fin.showReceivables),
-        showSignature: Boolean(fin.showSignature),
-        signatureTitle: String(fin.signatureTitle || ''),
-        signatureName: String(fin.signatureName || ''),
-        footerNote: String(fin.footerNote || ''),
-      },
-    };
-  };
-
   const handleSyncAllToCloud = async () => {
-    const currentEmail = (user?.email || '').toLowerCase();
     if (!user) {
       setSyncStatus('Gagal sinkron: Anda belum login dengan akun Google.');
       return;
     }
-    if (currentEmail !== 'makeupartistbyagungayu@gmail.com') {
+
+    setSyncStatus('Memverifikasi sesi & menyinkronkan semua data ke Firestore...');
+
+    let claimEmail = (user.email || '').toLowerCase();
+    let claimVerified = Boolean(user.emailVerified);
+    try {
+      const tokenResult = await user.getIdTokenResult(true);
+      if (typeof tokenResult.claims.email === 'string') {
+        claimEmail = tokenResult.claims.email.toLowerCase();
+      }
+      if (typeof tokenResult.claims.email_verified === 'boolean') {
+        claimVerified = tokenResult.claims.email_verified;
+      }
+    } catch (tokenErr) {
       setSyncStatus(
-        `Gagal sinkron: Anda sedang login dengan ${user.email}, sedangkan database cloud hanya mengizinkan pemilik studio (makeupartistbyagungayu@gmail.com). Silakan Keluar (Logout) lalu masuk kembali menggunakan makeupartistbyagungayu@gmail.com.`
+        `Gagal sinkron (sesi login): ${
+          tokenErr instanceof Error ? tokenErr.message : 'Token login tidak valid.'
+        }. Silakan Keluar (Logout) lalu masuk kembali.`
       );
       return;
     }
 
-    setSyncStatus('Menyinkronkan semua data ke Firestore...');
-    let currentStep = 'siteContent';
+    if (claimEmail !== 'makeupartistbyagungayu@gmail.com') {
+      setSyncStatus(
+        `Gagal sinkron: Anda sedang login dengan ${claimEmail || user.email}, sedangkan database cloud hanya mengizinkan pemilik studio (makeupartistbyagungayu@gmail.com). Silakan Keluar (Logout) lalu masuk kembali menggunakan makeupartistbyagungayu@gmail.com.`
+      );
+      return;
+    }
+
+    if (!claimVerified) {
+      setSyncStatus(
+        `Gagal sinkron: Email ${claimEmail} belum terverifikasi di token Google. Silakan Keluar (Logout) lalu login kembali.`
+      );
+      return;
+    }
+
+    const okParts: string[] = [];
+    const errors: string[] = [];
+
+    // 1. siteContent/main
+    try {
+      const cleanContent = await sanitizeSiteContentForCloud(siteContent);
+      const sizeKb = Math.round(JSON.stringify(cleanContent).length / 1024);
+      try {
+        await setDoc(doc(db, 'siteContent', 'main'), cleanContent);
+        okParts.push('Konten');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push(`siteContent (${sizeKb}KB): ${msg}`);
+      }
+    } catch (err) {
+      errors.push(
+        `siteContent (proses data): ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+
+    // 2. studioSettings/print
     try {
       await setDoc(
-        doc(db, 'siteContent', 'main'),
-        pickAllowed(siteContent, SITE_CONTENT_KEYS)
-      );
-      currentStep = 'studioSettings/print';
-      await setDoc(
         doc(db, 'studioSettings', 'print'),
-        sanitizePrintSettings(printSettings)
+        sanitizePrintSettingsForCloud(printSettings)
       );
-      currentStep = 'bookings';
-      await Promise.all(
-        bookings.map((b) =>
-          setDoc(doc(db, 'bookings', b.id), pickAllowed(b, BOOKING_KEYS))
-        )
-      );
-      currentStep = 'inventory';
-      await Promise.all(
-        inventory.map((i) =>
-          setDoc(doc(db, 'inventory', i.id), pickAllowed(i, INVENTORY_KEYS))
-        )
-      );
-      currentStep = 'expenses';
-      await Promise.all(
-        expenses.map((e) =>
-          setDoc(doc(db, 'expenses', e.id), pickAllowed(e, EXPENSE_KEYS))
-        )
-      );
-      setSyncStatus('✓ Berhasil! Semua data sudah tersimpan di cloud & siap di semua perangkat.');
+      okParts.push('Format Cetak');
     } catch (err) {
+      errors.push(
+        `studioSettings/print: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+
+    // 3. bookings
+    try {
+      await Promise.all(
+        bookings.map((b) => {
+          const clean = sanitizeBookingForCloud(b);
+          return setDoc(doc(db, 'bookings', String(clean.id)), clean);
+        })
+      );
+      okParts.push(`${bookings.length} Booking`);
+    } catch (err) {
+      errors.push(`bookings: ${err instanceof Error ? err.message : String(err)}`);
+    }
+
+    // 4. inventory
+    try {
+      await Promise.all(
+        inventory.map((i) => {
+          const clean = sanitizeInventoryForCloud(i);
+          return setDoc(doc(db, 'inventory', String(clean.id)), clean);
+        })
+      );
+      okParts.push(`${inventory.length} Inventory`);
+    } catch (err) {
+      errors.push(`inventory: ${err instanceof Error ? err.message : String(err)}`);
+    }
+
+    // 5. expenses
+    try {
+      const cleanExpenses = await Promise.all(
+        expenses.map((e) => sanitizeExpenseForCloud(e))
+      );
+      await Promise.all(
+        cleanExpenses.map((clean) =>
+          setDoc(doc(db, 'expenses', String(clean.id)), clean)
+        )
+      );
+      okParts.push(`${expenses.length} Jurnal`);
+    } catch (err) {
+      errors.push(`expenses: ${err instanceof Error ? err.message : String(err)}`);
+    }
+
+    if (errors.length === 0) {
       setSyncStatus(
-        err instanceof Error
-          ? `Gagal sinkron (${currentStep}): ${err.message}`
-          : `Gagal menyinkronkan (${currentStep}) ke Firestore.`
+        `✓ Berhasil! Semua data sudah tersimpan di cloud & siap di semua perangkat (${okParts.join(', ')}).`
+      );
+    } else {
+      const okPrefix = okParts.length > 0 ? `Tersimpan: ${okParts.join(', ')}. ` : '';
+      setSyncStatus(
+        `Gagal sinkron: ${okPrefix}${errors.join(' | ')} [akun: ${claimEmail}, verified: ${claimVerified}]`
       );
     }
   };
@@ -441,6 +378,7 @@ export function App() {
       return { ok: false, message: msg };
     }
     try {
+      await user.getIdToken(true);
       const nextBookings = Array.isArray(payload.bookings)
         ? payload.bookings.filter((b) => b && typeof b.id === 'string' && b.id.trim())
         : null;
@@ -456,19 +394,15 @@ export function App() {
           : null;
       const nextPrintSettings: PrintSettings | null =
         payload.printSettings && typeof payload.printSettings === 'object'
-          ? sanitizePrintSettings(payload.printSettings as PrintSettings)
+          ? sanitizePrintSettingsForCloud(payload.printSettings as PrintSettings)
           : null;
 
       const ops: Promise<unknown>[] = [];
 
       if (nextSiteContent) {
         setSiteContent(nextSiteContent);
-        ops.push(
-          setDoc(
-            doc(db, 'siteContent', 'main'),
-            pickAllowed(nextSiteContent, SITE_CONTENT_KEYS)
-          )
-        );
+        const cleanSite = await sanitizeSiteContentForCloud(nextSiteContent);
+        ops.push(setDoc(doc(db, 'siteContent', 'main'), cleanSite));
       }
       if (nextPrintSettings) {
         setPrintSettings(nextPrintSettings);
@@ -481,7 +415,8 @@ export function App() {
           return Array.from(map.values()).sort((a, b) => b.id.localeCompare(a.id));
         });
         nextBookings.forEach((b) => {
-          ops.push(setDoc(doc(db, 'bookings', b.id), pickAllowed(b, BOOKING_KEYS)));
+          const clean = sanitizeBookingForCloud(b);
+          ops.push(setDoc(doc(db, 'bookings', String(clean.id)), clean));
         });
       }
       if (nextInventory) {
@@ -491,7 +426,8 @@ export function App() {
           return Array.from(map.values()).sort((a, b) => a.id.localeCompare(b.id));
         });
         nextInventory.forEach((i) => {
-          ops.push(setDoc(doc(db, 'inventory', i.id), pickAllowed(i, INVENTORY_KEYS)));
+          const clean = sanitizeInventoryForCloud(i);
+          ops.push(setDoc(doc(db, 'inventory', String(clean.id)), clean));
         });
       }
       if (nextExpenses) {
@@ -500,8 +436,11 @@ export function App() {
           nextExpenses.forEach((e) => map.set(e.id, e));
           return Array.from(map.values()).sort((a, b) => b.date.localeCompare(a.date));
         });
-        nextExpenses.forEach((e) => {
-          ops.push(setDoc(doc(db, 'expenses', e.id), pickAllowed(e, EXPENSE_KEYS)));
+        const cleanExpenses = await Promise.all(
+          nextExpenses.map((e) => sanitizeExpenseForCloud(e))
+        );
+        cleanExpenses.forEach((clean) => {
+          ops.push(setDoc(doc(db, 'expenses', String(clean.id)), clean));
         });
       }
 
@@ -527,16 +466,20 @@ export function App() {
 
   const handleSaveSiteContent = (next: SiteContent) => {
     setSiteContent(next);
-    setDoc(
-      doc(db, 'siteContent', 'main'),
-      pickAllowed(next, SITE_CONTENT_KEYS)
-    ).catch((err) => {
-      console.error('Gagal menyimpan siteContent:', err);
-    });
+    void sanitizeSiteContentForCloud(next)
+      .then((clean) => setDoc(doc(db, 'siteContent', 'main'), clean))
+      .catch((err) => {
+        console.error('Gagal menyimpan siteContent:', err);
+        setSyncStatus(
+          `Gagal sinkron (siteContent): ${
+            err instanceof Error ? err.message : 'Periksa koneksi / login Anda.'
+          }`
+        );
+      });
   };
 
   const handleSavePrintSettings = (next: PrintSettings) => {
-    const clean = sanitizePrintSettings(next);
+    const clean = sanitizePrintSettingsForCloud(next);
     setPrintSettings(clean);
     setDoc(doc(db, 'studioSettings', 'print'), clean).catch((err) => {
       console.error('Gagal menyimpan pengaturan format cetak:', err);
@@ -550,7 +493,9 @@ export function App() {
 
   const handleResetSiteContent = () => {
     setSiteContent(DEFAULT_SITE_CONTENT);
-    setDoc(doc(db, 'siteContent', 'main'), DEFAULT_SITE_CONTENT).catch(() => {});
+    void sanitizeSiteContentForCloud(DEFAULT_SITE_CONTENT)
+      .then((clean) => setDoc(doc(db, 'siteContent', 'main'), clean))
+      .catch(() => {});
   };
 
   const handleAddBooking = (booking: Omit<BookingItem, 'id' | 'reminderSent'>) => {
@@ -568,7 +513,7 @@ export function App() {
       reminderSent: false,
     };
     setBookings((prev) => [newItem, ...prev]);
-    setDoc(doc(db, 'bookings', nextId), newItem).catch((err) => {
+    setDoc(doc(db, 'bookings', nextId), sanitizeBookingForCloud(newItem)).catch((err) => {
       console.error('Gagal menyimpan booking ke Firestore:', err);
     });
   };
@@ -772,7 +717,7 @@ export function App() {
     const nextId = `INV-${Date.now().toString().slice(-6)}`;
     const newItem: InventoryItem = { ...item, id: nextId };
     setInventory((prev) => [newItem, ...prev]);
-    setDoc(doc(db, 'inventory', nextId), newItem).catch((err) => {
+    setDoc(doc(db, 'inventory', nextId), sanitizeInventoryForCloud(newItem)).catch((err) => {
       console.error('Gagal menyimpan inventory ke Firestore:', err);
     });
 
@@ -800,9 +745,11 @@ export function App() {
         taxCounterparty: expenseMeta?.taxCounterparty || undefined,
       });
       setExpenses((prev) => [autoExpense, ...prev]);
-      setDoc(doc(db, 'expenses', expId), autoExpense).catch((err) => {
-        console.error('Gagal menyimpan jurnal pembelian ke Firestore:', err);
-      });
+      void sanitizeExpenseForCloud(autoExpense)
+        .then((clean) => setDoc(doc(db, 'expenses', expId), clean))
+        .catch((err) => {
+          console.error('Gagal menyimpan jurnal pembelian ke Firestore:', err);
+        });
     }
   };
 
@@ -851,7 +798,9 @@ export function App() {
         amount: stockDelta * price,
       };
       setExpenses((prev) => [autoExpense, ...prev]);
-      setDoc(doc(db, 'expenses', expId), autoExpense).catch(() => {});
+      void sanitizeExpenseForCloud(autoExpense)
+        .then((clean) => setDoc(doc(db, 'expenses', expId), clean))
+        .catch(() => {});
     }
 
     setInventory((prev) =>
@@ -915,16 +864,20 @@ export function App() {
       taxCounterparty: expenseMeta?.taxCounterparty || undefined,
     });
     setExpenses((prev) => [autoExpense, ...prev]);
-    setDoc(doc(db, 'expenses', expId), autoExpense).catch(() => {});
+    void sanitizeExpenseForCloud(autoExpense)
+      .then((clean) => setDoc(doc(db, 'expenses', expId), clean))
+      .catch(() => {});
   };
 
   const handleAddExpense = (expense: Omit<ExpenseItem, 'id'>) => {
     const nextId = `EXP-${Date.now().toString().slice(-6)}`;
     const newItem: ExpenseItem = stripUndefined({ ...expense, id: nextId });
     setExpenses((prev) => [newItem, ...prev]);
-    setDoc(doc(db, 'expenses', nextId), newItem).catch((err) => {
-      console.error('Gagal menyimpan jurnal ke Firestore:', err);
-    });
+    void sanitizeExpenseForCloud(newItem)
+      .then((clean) => setDoc(doc(db, 'expenses', nextId), clean))
+      .catch((err) => {
+        console.error('Gagal menyimpan jurnal ke Firestore:', err);
+      });
   };
 
   const handleUpdateExpense = (id: string, updated: Partial<ExpenseItem>) => {

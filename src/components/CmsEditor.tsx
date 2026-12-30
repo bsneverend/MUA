@@ -14,31 +14,7 @@ interface CmsEditorProps {
 
 type CmsSection = 'hero' | 'kit' | 'portfolio' | 'packages' | 'footer' | 'print';
 
-function compressImageToDataUrl(file: File, maxWidth = 1200, quality = 0.78): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const scale = Math.min(1, maxWidth / img.width);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(reader.result as string);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.onerror = reject;
-      img.src = reader.result as string;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
+import { compressFileToDataUrl } from '../utils/cloudSync';
 
 const ImageUploadField: React.FC<{
   label: string;
@@ -53,7 +29,7 @@ const ImageUploadField: React.FC<{
     if (!file) return;
     setUploading(true);
     try {
-      const dataUrl = await compressImageToDataUrl(file);
+      const dataUrl = await compressFileToDataUrl(file, 220_000, 960);
       onChange(dataUrl);
     } finally {
       setUploading(false);
