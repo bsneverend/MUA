@@ -189,13 +189,24 @@ export async function sanitizeSiteContentForCloud(
     }))
   );
 
-  const testimonials = Array.isArray(merged.testimonials)
-    ? merged.testimonials.slice(0, 100).map((t) => ({
-        id: clampStr(t?.id || `t-${Date.now()}`, 100),
-        quote: clampStr(t?.quote, 1000),
-        author: clampStr(t?.author, 150),
-        event: clampStr(t?.event, 150),
-      }))
+  let testimonials = Array.isArray(merged.testimonials)
+    ? await Promise.all(
+        merged.testimonials.slice(0, 100).map(async (t) => ({
+          id: clampStr(t?.id || `t-${Date.now()}`, 100),
+          quote: clampStr(t?.quote, 1000),
+          author: clampStr(t?.author, 150),
+          event: clampStr(t?.event, 150),
+          ...(t?.avatar
+            ? {
+                avatar: await compressDataUrlToBudget(
+                  clampStr(t.avatar, 2_000_000),
+                  55_000,
+                  360
+                ),
+              }
+            : {}),
+        }))
+      )
     : DEFAULT_SITE_CONTENT.testimonials;
 
   const kitBrands = Array.isArray(merged.kitBrands)
@@ -275,6 +286,14 @@ export async function sanitizeSiteContentForCloud(
         ...pkg,
         ...(pkg.sampleImage
           ? { sampleImage: await compressDataUrlToBudget(pkg.sampleImage, 45_000, 520) }
+          : {}),
+      }))
+    );
+    testimonials = await Promise.all(
+      testimonials.map(async (t) => ({
+        ...t,
+        ...(t.avatar
+          ? { avatar: await compressDataUrlToBudget(t.avatar, 28_000, 260) }
           : {}),
       }))
     );

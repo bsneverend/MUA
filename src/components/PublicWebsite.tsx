@@ -120,14 +120,6 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               <LayoutDashboard size={14} />
               Studio Admin
             </button>
-            <button
-              type="button"
-              id="btn-nav-reserve"
-              className="btn-primary btn-sm"
-              onClick={() => openBookingWithPackage(defaultPkg)}
-            >
-              Reservasi
-            </button>
           </div>
         </div>
       </header>
@@ -422,13 +414,37 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           </div>
 
           <div className="testimonial-grid">
-            {content.testimonials.map((item) => (
-              <div key={item.id} className="testimonial-card">
-                <p className="testimonial-quote">“{item.quote}”</p>
-                <div className="testimonial-author">{item.author}</div>
-                <div className="testimonial-event">{item.event}</div>
-              </div>
-            ))}
+            {content.testimonials.map((item) => {
+              const initials = (item.author || 'K')
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w[0]?.toUpperCase() || '')
+                .join('');
+              return (
+                <article key={item.id} className="testimonial-card">
+                  <p className="testimonial-quote">“{item.quote}”</p>
+                  <div className="testimonial-person">
+                    {item.avatar ? (
+                      <img
+                        src={item.avatar}
+                        alt={item.author}
+                        className="testimonial-avatar"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="testimonial-avatar-fallback" aria-hidden="true">
+                        {initials || 'K'}
+                      </span>
+                    )}
+                    <div style={{ minWidth: 0 }}>
+                      <div className="testimonial-author">{item.author}</div>
+                      <div className="testimonial-event">{item.event}</div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>

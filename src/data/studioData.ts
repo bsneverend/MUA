@@ -272,6 +272,7 @@ export interface TestimonialItem {
   quote: string;
   author: string;
   event: string;
+  avatar?: string;
 }
 
 export interface AdminSectionLabel {

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Plus, Printer, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
-import { formatIDR, type PrintSettings, type SiteContent, type PortfolioLook } from '../data/studioData';
+import { formatIDR, type PrintSettings, type SiteContent, type PortfolioLook, type TestimonialItem } from '../data/studioData';
 import { PrintSettingsPanel } from './PrintSettingsPanel';
 import { buildPricelistPrintHtml, downloadPricelistPdf } from '../utils/pricelistPdf';
 
@@ -12,7 +12,7 @@ interface CmsEditorProps {
   onReset: () => void;
 }
 
-type CmsSection = 'hero' | 'kit' | 'portfolio' | 'packages' | 'footer' | 'print';
+type CmsSection = 'hero' | 'kit' | 'portfolio' | 'packages' | 'testimonials' | 'footer' | 'print';
 
 import { compressFileToDataUrl } from '../utils/cloudSync';
 
@@ -197,6 +197,62 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
     });
   };
 
+  const handleUpdateTestimonial = (idx: number, patch: Partial<TestimonialItem>) => {
+    setDraft((prev) => ({
+      ...prev,
+      testimonials: (prev.testimonials || []).map((item, i) =>
+        i === idx ? { ...item, ...patch } : item
+      ),
+    }));
+  };
+
+  const handleAddTestimonial = () => {
+    const newItem: TestimonialItem = {
+      id: `t-${Date.now()}`,
+      quote: 'Hasil makeup sangat halus, tahan lama, dan sesuai keinginan.',
+      author: 'Nama Klien',
+      event: 'Bridal Client · Jakarta',
+      avatar: '',
+    };
+    setDraft((prev) => ({
+      ...prev,
+      testimonials: [...(prev.testimonials || []), newItem],
+    }));
+  };
+
+  const handleDeleteTestimonial = (idx: number) => {
+    setDraft((prev) => ({
+      ...prev,
+      testimonials: (prev.testimonials || []).filter((_, i) => i !== idx),
+    }));
+  };
+
+  const handleMoveTestimonial = (idx: number, dir: -1 | 1) => {
+    const list = draft.testimonials || [];
+    const target = idx + dir;
+    if (target < 0 || target >= list.length) return;
+    setDraft((prev) => {
+      const next = [...(prev.testimonials || [])];
+      const [item] = next.splice(idx, 1);
+      next.splice(target, 0, item);
+      return { ...prev, testimonials: next };
+    });
+  };
+
+  const handleUploadTestimonialAvatar = async (
+    idx: number,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressFileToDataUrl(file, 55_000, 360);
+      handleUpdateTestimonial(idx, { avatar: dataUrl });
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   return (
     <div>
       {/* Section Tabs & Save Bar */}
@@ -218,6 +274,7 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
               ['kit', 'Pro-Kit & Narasi'],
               ['portfolio', 'Foto Portofolio'],
               ['packages', 'Paket & Harga'],
+              ['testimonials', 'Ulasan & Testimoni'],
               ['footer', 'Footer & Kontak'],
               ['print', 'Format Cetak'],
             ] as const
@@ -972,6 +1029,204 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                 onChange={(e) => setDraft({ ...draft, footerCopyright: e.target.value })}
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TESTIMONIALS / ULASAN EDITOR */}
+      {section === 'testimonials' && (
+        <div className="panel">
+          <div className="panel-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <h2 className="panel-title">Ulasan &amp; Testimoni Klien</h2>
+              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                Tambahkan foto profil klien, ubah kutipan ulasan, atau atur urutan kapan saja lalu klik Simpan Perubahan.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn-primary btn-sm"
+              onClick={handleAddTestimonial}
+            >
+              <Plus size={14} /> Tambah Ulasan
+            </button>
+          </div>
+          <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {(draft.testimonials || []).length === 0 ? (
+              <div
+                style={{
+                  padding: '28px 16px',
+                  textAlign: 'center',
+                  border: '1px dashed var(--border-strong)',
+                  borderRadius: 'var(--radius-md)',
+                  color: 'var(--text-muted)',
+                  fontSize: '0.84rem',
+                }}
+              >
+                Belum ada ulasan. Klik <strong>Tambah Ulasan</strong> untuk menambahkan testimoni klien.
+              </div>
+            ) : (
+              (draft.testimonials || []).map((item, idx) => {
+                const initials = (item.author || 'K')
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((w) => w[0]?.toUpperCase() || '')
+                  .join('');
+                return (
+                  <div
+                    key={item.id}
+                    style={{
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 'var(--radius-md)',
+                      padding: 18,
+                      background: 'var(--bg-surface)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        marginBottom: 14,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        {item.avatar ? (
+                          <img
+                            src={item.avatar}
+                            alt={item.author}
+                            style={{
+                              width: 48,
+                              height: 48,
+                              borderRadius: '50%',
+                              objectFit: 'cover',
+                              border: '1px solid var(--border-strong)',
+                              flexShrink: 0,
+                            }}
+                          />
+                        ) : (
+                          <span
+                            style={{
+                              width: 48,
+                              height: 48,
+                              borderRadius: '50%',
+                              background: '#141414',
+                              color: '#ffffff',
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {initials || 'K'}
+                          </span>
+                        )}
+                        <div>
+                          <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>
+                            Ulasan #{idx + 1} · {item.author || 'Klien'}
+                          </div>
+                          <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+                            <label
+                              className="btn-outline btn-sm"
+                              style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                            >
+                              <Upload size={13} />
+                              {item.avatar ? 'Ganti Foto Profil' : 'Upload Foto Profil'}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                style={{ display: 'none' }}
+                                onChange={(e) => handleUploadTestimonialAvatar(idx, e)}
+                              />
+                            </label>
+                            {item.avatar && (
+                              <button
+                                type="button"
+                                className="btn-outline btn-sm"
+                                style={{ color: 'var(--status-danger)' }}
+                                onClick={() => handleUpdateTestimonial(idx, { avatar: '' })}
+                              >
+                                Hapus Foto
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <button
+                          type="button"
+                          className="btn-outline btn-sm"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveTestimonial(idx, -1)}
+                          title="Pindah ke atas"
+                        >
+                          <ArrowUp size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-outline btn-sm"
+                          disabled={idx === (draft.testimonials || []).length - 1}
+                          onClick={() => handleMoveTestimonial(idx, 1)}
+                          title="Pindah ke bawah"
+                        >
+                          <ArrowDown size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-outline btn-sm"
+                          style={{ color: 'var(--status-danger)' }}
+                          onClick={() => handleDeleteTestimonial(idx)}
+                          title="Hapus ulasan"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="form-grid">
+                      <div className="form-group">
+                        <label className="form-label">Nama Klien</label>
+                        <input
+                          className="form-input"
+                          value={item.author}
+                          onChange={(e) =>
+                            handleUpdateTestimonial(idx, { author: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Acara / Lokasi Klien</label>
+                        <input
+                          className="form-input"
+                          placeholder="mis. Bridal Client · Jakarta Selatan"
+                          value={item.event}
+                          onChange={(e) =>
+                            handleUpdateTestimonial(idx, { event: e.target.value })
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Isi Ulasan / Testimoni</label>
+                      <textarea
+                        className="form-textarea"
+                        rows={3}
+                        value={item.quote}
+                        onChange={(e) =>
+                          handleUpdateTestimonial(idx, { quote: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
       )}
