@@ -222,7 +222,7 @@ export const SERVICE_PACKAGES: ServicePackage[] = [
   {
     id: 'pkg-bridal',
     name: 'Signature Bridal',
-    tag: 'Paling Diminati',
+    tag: '',
     price: 7500000,
     duration: '3.5 – 4 Jam · Akad & Resepsi',
     featured: true,

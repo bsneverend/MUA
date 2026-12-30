@@ -295,13 +295,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                           <div className="atelier-pkg-tab-name">{pkg.name}</div>
                           <div className="atelier-pkg-tab-sub">
                             <span className="atelier-pkg-tab-sub-price">{formatIDR(pkg.price)}</span>
-                            <span className="atelier-pkg-tab-sub-price">·</span>
-                            <span>{pkg.tag}</span>
                             {pkg.duration && (
-                              <>
-                                <span className="atelier-pkg-tab-sub-desk">·</span>
-                                <span className="atelier-pkg-tab-sub-desk">{pkg.duration}</span>
-                              </>
+                              <span className="atelier-pkg-tab-sub-desk">{pkg.duration}</span>
                             )}
                           </div>
                         </div>
@@ -332,22 +327,14 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                       alt={activePkg.name}
                       loading="lazy"
                     />
-                    {activePkg.featured && (
-                      <span className="atelier-pkg-media-badge">
-                        Signature Selection
-                      </span>
-                    )}
                   </div>
                 )}
 
                 <div className="atelier-pkg-stage-body">
                   <div className="atelier-pkg-pills">
                     <span className="atelier-pill">
-                      {String(activePkgIndex + 1).padStart(2, '0')} · {activePkg.tag}
+                      Paket {String(activePkgIndex + 1).padStart(2, '0')}
                     </span>
-                    {activePkg.featured && (
-                      <span className="atelier-pill is-dark">Signature</span>
-                    )}
                     {activePkg.duration && (
                       <span className="atelier-pill is-outline">
                         {activePkg.duration}
