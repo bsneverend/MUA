@@ -27,10 +27,19 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   onOpenAdmin,
 }) => {
   const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]>('Semua');
+  const [selectedPkgId, setSelectedPkgId] = useState<string>(
+    () => content.packages.find((p) => p.featured)?.id || content.packages[0]?.id || ''
+  );
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [bookingSubmitted, setBookingSubmitted] = useState(false);
 
   const defaultPkg = content.packages[0]?.name || 'Signature Bridal';
+  const activePkg =
+    content.packages.find((p) => p.id === selectedPkgId) || content.packages[0];
+  const activePkgIndex = Math.max(
+    0,
+    content.packages.findIndex((p) => p.id === activePkg?.id)
+  );
 
   const [formData, setFormData] = useState({
     clientName: '',
@@ -251,79 +260,152 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       </section>
 
       {/* Packages */}
-      <section id="layanan" className="section section-cream">
+      <section id="layanan" className="section atelier-pkg-section">
         <div className="container">
-          <div className="section-header pkg-section-header">
+          <div className="atelier-pkg-header">
             <div>
-              <span className="eyebrow">Investasi Kecantikan</span>
+              <span className="atelier-pkg-eyebrow">
+                <span className="atelier-pkg-dot" />
+                Services &amp; Rate Card
+              </span>
               <h2 className="section-title">Layanan &amp; Paket</h2>
             </div>
             <p className="section-subtitle">
-              Setiap paket dapat disesuaikan dengan kebutuhan acara, lokasi home service,
-              serta jumlah pendamping keluarga.
+              Pilih paket untuk melihat rincian layanan. Setiap sesi dapat disesuaikan
+              dengan lokasi home service dan pendamping keluarga.
             </p>
           </div>
 
-          <div className="pkg-grid">
-            {content.packages.map((pkg, idx) => {
-              const num = String(idx + 1).padStart(2, '0');
-              const hasPhoto = Boolean(pkg.sampleImage && pkg.sampleImage.trim());
-              return (
-                <article
-                  key={pkg.id}
-                  className={`pkg-card ${pkg.featured ? 'is-featured' : ''}`}
-                >
-                  {hasPhoto && (
-                    <div className="pkg-card-media">
-                      <img src={pkg.sampleImage} alt={pkg.name} loading="lazy" />
-                    </div>
-                  )}
+          {activePkg && (
+            <div className="atelier-pkg-shell">
+              {/* Left Service Index (Desktop) / Horizontal Pill Switcher (Mobile) */}
+              <div
+                className="atelier-pkg-index"
+                role="tablist"
+                aria-label="Daftar Paket Layanan"
+              >
+                {content.packages.map((pkg, idx) => {
+                  const num = String(idx + 1).padStart(2, '0');
+                  const isActive = pkg.id === activePkg.id;
+                  return (
+                    <button
+                      key={pkg.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      className={`atelier-pkg-tab ${isActive ? 'is-active' : ''}`}
+                      onClick={() => setSelectedPkgId(pkg.id)}
+                    >
+                      <div className="atelier-pkg-tab-left">
+                        <span className="atelier-pkg-tab-num">{num}</span>
+                        <div className="atelier-pkg-tab-text">
+                          <div className="atelier-pkg-tab-name">{pkg.name}</div>
+                          <div className="atelier-pkg-tab-sub">
+                            <span className="atelier-pkg-tab-sub-price">{formatIDR(pkg.price)}</span>
+                            <span className="atelier-pkg-tab-sub-price">·</span>
+                            <span>{pkg.tag}</span>
+                            {pkg.duration && (
+                              <>
+                                <span className="atelier-pkg-tab-sub-desk">·</span>
+                                <span className="atelier-pkg-tab-sub-desk">{pkg.duration}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="atelier-pkg-tab-right">
+                        <span className="atelier-pkg-tab-price">
+                          {formatIDR(pkg.price)}
+                        </span>
+                        <span className="atelier-pkg-tab-arrow" aria-hidden="true">
+                          <ArrowRight size={13} />
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
 
-                  <div className="pkg-card-body">
-                    <div className="pkg-card-meta">
-                      <span className="pkg-card-num">{num}</span>
-                      <span className="pkg-card-tag">{pkg.tag}</span>
-                      {pkg.featured && (
-                        <span className="pkg-card-badge">Signature</span>
-                      )}
-                    </div>
+              {/* Right Floating Architectural Detail Stage */}
+              <article
+                key={activePkg.id}
+                className="atelier-pkg-stage"
+                role="tabpanel"
+              >
+                {Boolean(activePkg.sampleImage && activePkg.sampleImage.trim()) && (
+                  <div className="atelier-pkg-media">
+                    <img
+                      src={activePkg.sampleImage}
+                      alt={activePkg.name}
+                      loading="lazy"
+                    />
+                    {activePkg.featured && (
+                      <span className="atelier-pkg-media-badge">
+                        Signature Selection
+                      </span>
+                    )}
+                  </div>
+                )}
 
-                    <h3 className="pkg-card-title">{pkg.name}</h3>
-                    <div className="pkg-card-duration">{pkg.duration}</div>
+                <div className="atelier-pkg-stage-body">
+                  <div className="atelier-pkg-pills">
+                    <span className="atelier-pill">
+                      {String(activePkgIndex + 1).padStart(2, '0')} · {activePkg.tag}
+                    </span>
+                    {activePkg.featured && (
+                      <span className="atelier-pill is-dark">Signature</span>
+                    )}
+                    {activePkg.duration && (
+                      <span className="atelier-pill is-outline">
+                        {activePkg.duration}
+                      </span>
+                    )}
+                  </div>
 
-                    <div className="pkg-card-price-wrap">
-                      <span className="pkg-card-price-label">Investasi</span>
-                      <div className="pkg-card-price">{formatIDR(pkg.price)}</div>
-                    </div>
-
-                    <ul className="pkg-card-features">
-                      {pkg.features.filter(Boolean).map((feat) => (
-                        <li key={feat}>
-                          <Check size={14} className="pkg-card-check" />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    <div className="pkg-card-footer">
-                      <button
-                        type="button"
-                        className={`pkg-card-cta ${pkg.featured ? 'is-featured' : ''}`}
-                        onClick={() => openBookingWithPackage(pkg.name)}
-                      >
-                        <span>Reservasi Paket</span>
-                        <ArrowRight size={14} />
-                      </button>
+                  <div className="atelier-pkg-stage-head">
+                    <h3 className="atelier-pkg-stage-title">{activePkg.name}</h3>
+                    <div className="atelier-pkg-stage-price-wrap">
+                      <span className="atelier-pkg-stage-price-label">Investasi</span>
+                      <div className="atelier-pkg-stage-price">
+                        {formatIDR(activePkg.price)}
+                      </div>
                     </div>
                   </div>
-                </article>
-              );
-            })}
-          </div>
 
-          <p className="pkg-footnote">
-            DP 50% untuk mengunci jadwal · Tersedia layanan home service &amp; tambahan makeup keluarga sesuai kebutuhan.
-          </p>
+                  <div className="atelier-pkg-inc-label">
+                    Yang Termasuk Dalam Paket
+                  </div>
+
+                  <ul className="atelier-pkg-features">
+                    {activePkg.features.filter(Boolean).map((feat, fIdx) => (
+                      <li key={feat}>
+                        <span className="atelier-pkg-feat-idx">
+                          {String(fIdx + 1).padStart(2, '0')}
+                        </span>
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="atelier-pkg-stage-bar">
+                  <p className="atelier-pkg-note">
+                    DP 50% untuk mengunci slot jadwal · Tersedia layanan home service &amp; tambahan makeup keluarga.
+                  </p>
+                  <button
+                    type="button"
+                    className="atelier-pkg-cta"
+                    onClick={() => openBookingWithPackage(activePkg.name)}
+                  >
+                    <span>Reservasi Paket Ini</span>
+                    <span className="atelier-pkg-cta-circle" aria-hidden="true">
+                      <ArrowRight size={14} />
+                    </span>
+                  </button>
+                </div>
+              </article>
+            </div>
+          )}
         </div>
       </section>
 
