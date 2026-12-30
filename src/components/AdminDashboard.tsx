@@ -1510,34 +1510,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="brand-name" style={{ fontSize: '0.92rem', color: '#f5f5f5', letterSpacing: '0.05em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {siteContent.brandName}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <div className="lang-switch is-dark" role="group" aria-label={ui.langSwitchAria}>
-            <button
-              type="button"
-              className={`lang-switch-btn ${adminLang === 'id' ? 'is-active' : ''}`}
-              aria-pressed={adminLang === 'id'}
-              onClick={() => handleSelectAdminLang('id')}
-            >
-              ID
-            </button>
-            <button
-              type="button"
-              className={`lang-switch-btn ${adminLang === 'en' ? 'is-active' : ''}`}
-              aria-pressed={adminLang === 'en'}
-              onClick={() => handleSelectAdminLang('en')}
-            >
-              EN
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={onBackToSite}
-            aria-label={ui.publicWebsite}
-            style={{ color: '#e5e5e5', display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.74rem' }}
-          >
-            <ArrowLeft size={15} /> {ui.publicWebShort}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onBackToSite}
+          aria-label={ui.publicWebsite}
+          style={{ color: '#e5e5e5', display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.74rem', flexShrink: 0 }}
+        >
+          <ArrowLeft size={15} /> {ui.publicWebShort}
+        </button>
       </header>
 
       {/* Sidebar (Desktop) */}
