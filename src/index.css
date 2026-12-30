@@ -2459,213 +2459,294 @@ img {
   cursor: pointer;
 }
 
-/* Modern Editorial Rate Card Rows (Public Website) */
-.ratecard-list {
+/* Minimalist Modern Package Cards (Public Website) */
+.pkg-section-header {
+  margin-bottom: 40px;
+}
+
+.pkg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+
+.pkg-card {
   display: flex;
   flex-direction: column;
-  border-top: 1.5px solid #111111;
-}
-
-.ratecard-row {
-  display: grid;
-  grid-template-columns: 310px minmax(0, 1fr);
-  gap: 48px;
-  padding: 44px 0;
-  border-bottom: 1px solid #d4d4d4;
-  align-items: center;
-}
-
-.ratecard-row.is-rev {
-  grid-template-columns: minmax(0, 1fr) 310px;
-}
-
-.ratecard-row.is-rev .ratecard-media {
-  order: 2;
-}
-
-.ratecard-row.is-rev .ratecard-copy {
-  order: 1;
-}
-
-.ratecard-row.is-featured {
-  position: relative;
-  padding-left: 24px;
-  border-left: 3px solid #111111;
-}
-
-.ratecard-media {
-  position: relative;
-  aspect-ratio: 3 / 4;
-  width: 100%;
-  background: #ebebeb;
+  background: #ffffff;
+  border: 1px solid #e4e4e4;
+  border-radius: 14px;
   overflow: hidden;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s ease;
 }
 
-.ratecard-media img {
+.pkg-card:hover {
+  transform: translateY(-4px);
+  border-color: #c6c6c6;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.06);
+}
+
+.pkg-card.is-featured {
+  background: #141414;
+  border-color: #141414;
+  color: #f5f5f5;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.14);
+}
+
+.pkg-card.is-featured:hover {
+  border-color: #2b2b2b;
+  box-shadow: 0 26px 56px rgba(0, 0, 0, 0.2);
+}
+
+.pkg-card-media {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #ececec;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.pkg-card.is-featured .pkg-card-media {
+  background: #1e1e1e;
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.pkg-card-media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.6s ease;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.ratecard-row:hover .ratecard-media img {
-  transform: scale(1.03);
+.pkg-card:hover .pkg-card-media img {
+  transform: scale(1.035);
 }
 
-.ratecard-media-empty {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-serif);
-  font-size: 4rem;
-  color: #b0b0b0;
-}
-
-.ratecard-flag {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  background: #111111;
-  color: #ffffff;
-  font-size: 0.64rem;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  padding: 8px 14px;
-}
-
-.ratecard-copy {
+.pkg-card-body {
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  flex: 1;
+  padding: 28px 26px 26px;
 }
 
-.ratecard-kicker {
+.pkg-card-meta {
   display: flex;
-  align-items: baseline;
-  gap: 14px;
-  margin-bottom: 12px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
-.ratecard-num {
+.pkg-card-num {
   font-family: var(--font-serif);
-  font-size: 2rem;
-  font-weight: 400;
-  color: #8c8c8c;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: #9a9a9a;
   line-height: 1;
 }
 
-.ratecard-tag {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: #444444;
+.pkg-card.is-featured .pkg-card-num {
+  color: rgba(255, 255, 255, 0.45);
 }
 
-.ratecard-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
-.ratecard-name {
-  font-family: var(--font-serif);
-  font-size: 2.35rem;
-  font-weight: 500;
-  line-height: 1.05;
-  color: #111111;
-}
-
-.ratecard-duration {
-  font-size: 0.75rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #777777;
-  margin-top: 6px;
-}
-
-.ratecard-price-block {
-  text-align: right;
-}
-
-.ratecard-price-label {
-  display: block;
-  font-size: 0.62rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: #888888;
-  margin-bottom: 2px;
-}
-
-.ratecard-price {
-  font-size: 1.38rem;
+.pkg-card-tag {
+  font-size: 0.66rem;
   font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #666666;
+}
+
+.pkg-card.is-featured .pkg-card-tag {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.pkg-card-badge {
+  margin-left: auto;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.pkg-card-title {
+  font-family: var(--font-serif);
+  font-size: 1.85rem;
+  font-weight: 500;
+  line-height: 1.12;
   letter-spacing: -0.01em;
   color: #111111;
-  white-space: nowrap;
 }
 
-.ratecard-rule {
-  width: 52px;
-  height: 1px;
-  background: #111111;
-  margin: 20px 0 18px;
+.pkg-card.is-featured .pkg-card-title {
+  color: #ffffff;
 }
 
-.ratecard-features {
+.pkg-card-duration {
+  font-size: 0.76rem;
+  color: #777777;
+  margin-top: 6px;
+  letter-spacing: 0.02em;
+}
+
+.pkg-card.is-featured .pkg-card-duration {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.pkg-card-price-wrap {
+  margin: 22px 0 20px;
+  padding: 16px 0;
+  border-top: 1px solid #eeeeee;
+  border-bottom: 1px solid #eeeeee;
+}
+
+.pkg-card.is-featured .pkg-card-price-wrap {
+  border-top-color: rgba(255, 255, 255, 0.12);
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+.pkg-card-price-label {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #8c8c8c;
+  margin-bottom: 4px;
+}
+
+.pkg-card.is-featured .pkg-card-price-label {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.pkg-card-price {
+  font-size: 1.52rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #111111;
+  line-height: 1.2;
+}
+
+.pkg-card.is-featured .pkg-card-price {
+  color: #ffffff;
+}
+
+.pkg-card-features {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  font-size: 0.88rem;
-  color: #333333;
+  gap: 11px;
+  font-size: 0.84rem;
+  color: #444444;
+  line-height: 1.5;
+  flex: 1;
   margin-bottom: 26px;
 }
 
-.ratecard-features li {
+.pkg-card.is-featured .pkg-card-features {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.pkg-card-features li {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  line-height: 1.5;
 }
 
-.ratecard-dash {
-  color: #888888;
+.pkg-card-check {
+  color: #111111;
   flex-shrink: 0;
+  margin-top: 3px;
+  opacity: 0.7;
 }
 
-.ratecard-cta {
-  display: flex;
+.pkg-card.is-featured .pkg-card-check {
+  color: #ffffff;
+  opacity: 0.75;
 }
 
-@media (max-width: 860px) {
-  .ratecard-row,
-  .ratecard-row.is-rev {
+.pkg-card-footer {
+  margin-top: auto;
+}
+
+.pkg-card-cta {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-radius: 9px;
+  border: 1px solid #d2d2d2;
+  background: transparent;
+  color: #111111;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.22s ease, color 0.22s ease, border-color 0.22s ease, gap 0.22s ease;
+}
+
+.pkg-card-cta:hover {
+  background: #111111;
+  border-color: #111111;
+  color: #ffffff;
+  gap: 11px;
+}
+
+.pkg-card-cta.is-featured {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #111111;
+}
+
+.pkg-card-cta.is-featured:hover {
+  background: #ececec;
+  border-color: #ececec;
+  color: #111111;
+}
+
+.pkg-footnote {
+  margin-top: 28px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #777777;
+  letter-spacing: 0.01em;
+}
+
+@media (max-width: 1024px) {
+  .pkg-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+@media (max-width: 680px) {
+  .pkg-section-header {
+    margin-bottom: 26px;
+  }
+  .pkg-grid {
     grid-template-columns: 1fr;
-    gap: 22px;
-    padding: 32px 0;
+    gap: 16px;
   }
-  .ratecard-row.is-rev .ratecard-media,
-  .ratecard-row.is-rev .ratecard-copy {
-    order: initial;
+  .pkg-card-body {
+    padding: 22px 20px 20px;
   }
-  .ratecard-row.is-featured {
-    padding-left: 16px;
+  .pkg-card-title {
+    font-size: 1.6rem;
   }
-  .ratecard-media {
-    aspect-ratio: 4 / 3;
-  }
-  .ratecard-name {
-    font-size: 1.9rem;
-  }
-  .ratecard-price-block {
-    text-align: left;
+  .pkg-card-price {
+    font-size: 1.38rem;
   }
 }
 

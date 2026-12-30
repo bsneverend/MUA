@@ -253,10 +253,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       {/* Packages */}
       <section id="layanan" className="section section-cream">
         <div className="container">
-          <div className="section-header">
+          <div className="section-header pkg-section-header">
             <div>
               <span className="eyebrow">Investasi Kecantikan</span>
-              <h2 className="section-title">Layanan & Paket</h2>
+              <h2 className="section-title">Layanan &amp; Paket</h2>
             </div>
             <p className="section-subtitle">
               Setiap paket dapat disesuaikan dengan kebutuhan acara, lokasi home service,
@@ -264,62 +264,55 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             </p>
           </div>
 
-          <div className="ratecard-list">
+          <div className="pkg-grid">
             {content.packages.map((pkg, idx) => {
               const num = String(idx + 1).padStart(2, '0');
-              const isRev = idx % 2 === 1;
+              const hasPhoto = Boolean(pkg.sampleImage && pkg.sampleImage.trim());
               return (
                 <article
                   key={pkg.id}
-                  className={`ratecard-row ${isRev ? 'is-rev' : ''} ${pkg.featured ? 'is-featured' : ''}`}
+                  className={`pkg-card ${pkg.featured ? 'is-featured' : ''}`}
                 >
-                  <div className="ratecard-media">
-                    {pkg.sampleImage ? (
-                      <img src={pkg.sampleImage} alt={pkg.name} />
-                    ) : (
-                      <div className="ratecard-media-empty">{num}</div>
-                    )}
-                    {pkg.featured && (
-                      <span className="ratecard-flag">Signature Selection</span>
-                    )}
-                  </div>
+                  {hasPhoto && (
+                    <div className="pkg-card-media">
+                      <img src={pkg.sampleImage} alt={pkg.name} loading="lazy" />
+                    </div>
+                  )}
 
-                  <div className="ratecard-copy">
-                    <div className="ratecard-kicker">
-                      <span className="ratecard-num">{num}</span>
-                      <span className="ratecard-tag">{pkg.tag}</span>
+                  <div className="pkg-card-body">
+                    <div className="pkg-card-meta">
+                      <span className="pkg-card-num">{num}</span>
+                      <span className="pkg-card-tag">{pkg.tag}</span>
+                      {pkg.featured && (
+                        <span className="pkg-card-badge">Signature</span>
+                      )}
                     </div>
 
-                    <div className="ratecard-head">
-                      <div>
-                        <h3 className="ratecard-name">{pkg.name}</h3>
-                        <div className="ratecard-duration">{pkg.duration}</div>
-                      </div>
-                      <div className="ratecard-price-block">
-                        <span className="ratecard-price-label">Investment</span>
-                        <div className="ratecard-price">{formatIDR(pkg.price)}</div>
-                      </div>
+                    <h3 className="pkg-card-title">{pkg.name}</h3>
+                    <div className="pkg-card-duration">{pkg.duration}</div>
+
+                    <div className="pkg-card-price-wrap">
+                      <span className="pkg-card-price-label">Investasi</span>
+                      <div className="pkg-card-price">{formatIDR(pkg.price)}</div>
                     </div>
 
-                    <div className="ratecard-rule" />
-
-                    <ul className="ratecard-features">
+                    <ul className="pkg-card-features">
                       {pkg.features.filter(Boolean).map((feat) => (
                         <li key={feat}>
-                          <span className="ratecard-dash">&mdash;</span>
+                          <Check size={14} className="pkg-card-check" />
                           <span>{feat}</span>
                         </li>
                       ))}
                     </ul>
 
-                    <div className="ratecard-cta">
+                    <div className="pkg-card-footer">
                       <button
                         type="button"
-                        className={pkg.featured ? 'btn-primary' : 'btn-outline'}
-                        style={{ borderRadius: 0, letterSpacing: '0.14em', textTransform: 'uppercase', fontSize: '0.74rem', padding: '12px 26px' }}
+                        className={`pkg-card-cta ${pkg.featured ? 'is-featured' : ''}`}
                         onClick={() => openBookingWithPackage(pkg.name)}
                       >
-                        Reservasi Paket Ini <ArrowRight size={14} />
+                        <span>Reservasi Paket</span>
+                        <ArrowRight size={14} />
                       </button>
                     </div>
                   </div>
@@ -327,6 +320,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               );
             })}
           </div>
+
+          <p className="pkg-footnote">
+            DP 50% untuk mengunci jadwal · Tersedia layanan home service &amp; tambahan makeup keluarga sesuai kebutuhan.
+          </p>
         </div>
       </section>
 
