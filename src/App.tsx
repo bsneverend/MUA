@@ -233,22 +233,196 @@ export function App() {
     navigateView('public');
   };
 
+  const SITE_CONTENT_KEYS: ReadonlyArray<keyof SiteContent> = [
+    'brandName',
+    'brandSub',
+    'heroEyebrow',
+    'heroTitleStart',
+    'heroTitleAccent',
+    'heroTitleEnd',
+    'heroDesc',
+    'heroImage',
+    'heroStat1Value',
+    'heroStat1Label',
+    'heroStat2Value',
+    'heroStat2Label',
+    'heroStat3Value',
+    'heroStat3Label',
+    'kitEyebrow',
+    'kitTitle',
+    'kitDesc1',
+    'kitDesc2',
+    'kitImage',
+    'kitBrands',
+    'footerDesc',
+    'footerAddress',
+    'footerHours',
+    'footerInstagram',
+    'footerPhone',
+    'footerEmail',
+    'footerCopyright',
+    'portfolio',
+    'packages',
+    'testimonials',
+    'adminLabels',
+  ];
+
+  const BOOKING_KEYS: ReadonlyArray<keyof BookingItem> = [
+    'id',
+    'clientName',
+    'phone',
+    'clientEmail',
+    'bookingDate',
+    'createdAt',
+    'bookingSeq',
+    'eventDate',
+    'eventTime',
+    'service',
+    'location',
+    'totalPrice',
+    'dpPaid',
+    'dpPaidDate',
+    'dpPaidTime',
+    'settlementPaidDate',
+    'status',
+    'dpLunas',
+    'settlementLunas',
+    'dpPosted',
+    'settlementPosted',
+    'lookNotes',
+    'reminderSent',
+  ];
+
+  const INVENTORY_KEYS: ReadonlyArray<keyof InventoryItem> = [
+    'id',
+    'name',
+    'brand',
+    'category',
+    'brandCountry',
+    'productType',
+    'shade',
+    'stock',
+    'minStock',
+    'unit',
+    'unitPrice',
+    'supplier',
+    'lastRestocked',
+    'expiryDate',
+    'restockHistory',
+  ];
+
+  const EXPENSE_KEYS: ReadonlyArray<keyof ExpenseItem> = [
+    'id',
+    'date',
+    'type',
+    'category',
+    'description',
+    'amount',
+    'receiptImage',
+    'bookingId',
+    'debitAccountCode',
+    'creditAccountCode',
+    'journalLines',
+    'taxInvoiceNumber',
+    'taxCounterparty',
+  ];
+
+  const pickAllowed = <T extends object>(
+    obj: T,
+    allowedKeys: ReadonlyArray<keyof T>
+  ): Record<string, unknown> => {
+    const out: Record<string, unknown> = {};
+    const src = obj as Record<string, unknown>;
+    for (const key of allowedKeys) {
+      const val = src[key as string];
+      if (val !== undefined) {
+        out[key as string] = val;
+      }
+    }
+    return out;
+  };
+
+  const sanitizePrintSettings = (ps: PrintSettings): PrintSettings => {
+    const inv = { ...DEFAULT_PRINT_SETTINGS.invoice, ...(ps?.invoice || {}) };
+    const fin = { ...DEFAULT_PRINT_SETTINGS.finance, ...(ps?.finance || {}) };
+    return {
+      invoice: {
+        docTitle: String(inv.docTitle || ''),
+        studioTagline: String(inv.studioTagline || ''),
+        billedToLabel: String(inv.billedToLabel || ''),
+        scheduleLabel: String(inv.scheduleLabel || ''),
+        serviceColLabel: String(inv.serviceColLabel || ''),
+        amountColLabel: String(inv.amountColLabel || ''),
+        paymentMethodTitle: String(inv.paymentMethodTitle || ''),
+        paymentMethodText: String(inv.paymentMethodText || ''),
+        termsTitle: String(inv.termsTitle || ''),
+        termsLines: Array.isArray(inv.termsLines) ? inv.termsLines.map(String) : [],
+        footerNote: String(inv.footerNote || ''),
+        paidLabel: String(inv.paidLabel || ''),
+        unpaidLabel: String(inv.unpaidLabel || ''),
+      },
+      finance: {
+        reportTitlePrefix: String(fin.reportTitlePrefix || ''),
+        showChart: Boolean(fin.showChart),
+        showCategoryBreakdown: Boolean(fin.showCategoryBreakdown),
+        showReceivables: Boolean(fin.showReceivables),
+        showSignature: Boolean(fin.showSignature),
+        signatureTitle: String(fin.signatureTitle || ''),
+        signatureName: String(fin.signatureName || ''),
+        footerNote: String(fin.footerNote || ''),
+      },
+    };
+  };
+
   const handleSyncAllToCloud = async () => {
+    const currentEmail = (user?.email || '').toLowerCase();
+    if (!user) {
+      setSyncStatus('Gagal sinkron: Anda belum login dengan akun Google.');
+      return;
+    }
+    if (currentEmail !== 'makeupartistbyagungayu@gmail.com') {
+      setSyncStatus(
+        `Gagal sinkron: Anda sedang login dengan ${user.email}, sedangkan database cloud hanya mengizinkan pemilik studio (makeupartistbyagungayu@gmail.com). Silakan Keluar (Logout) lalu masuk kembali menggunakan makeupartistbyagungayu@gmail.com.`
+      );
+      return;
+    }
+
     setSyncStatus('Menyinkronkan semua data ke Firestore...');
+    let currentStep = 'siteContent';
     try {
-      await setDoc(doc(db, 'siteContent', 'main'), siteContent);
-      await setDoc(doc(db, 'studioSettings', 'print'), printSettings);
-      await Promise.all([
-        ...bookings.map((b) => setDoc(doc(db, 'bookings', b.id), b)),
-        ...inventory.map((i) => setDoc(doc(db, 'inventory', i.id), i)),
-        ...expenses.map((e) => setDoc(doc(db, 'expenses', e.id), e)),
-      ]);
+      await setDoc(
+        doc(db, 'siteContent', 'main'),
+        pickAllowed(siteContent, SITE_CONTENT_KEYS)
+      );
+      currentStep = 'studioSettings/print';
+      await setDoc(
+        doc(db, 'studioSettings', 'print'),
+        sanitizePrintSettings(printSettings)
+      );
+      currentStep = 'bookings';
+      await Promise.all(
+        bookings.map((b) =>
+          setDoc(doc(db, 'bookings', b.id), pickAllowed(b, BOOKING_KEYS))
+        )
+      );
+      currentStep = 'inventory';
+      await Promise.all(
+        inventory.map((i) =>
+          setDoc(doc(db, 'inventory', i.id), pickAllowed(i, INVENTORY_KEYS))
+        )
+      );
+      currentStep = 'expenses';
+      await Promise.all(
+        expenses.map((e) =>
+          setDoc(doc(db, 'expenses', e.id), pickAllowed(e, EXPENSE_KEYS))
+        )
+      );
       setSyncStatus('✓ Berhasil! Semua data sudah tersimpan di cloud & siap di semua perangkat.');
     } catch (err) {
       setSyncStatus(
         err instanceof Error
-          ? `Gagal sinkron: ${err.message}`
-          : 'Gagal menyinkronkan ke Firestore. Pastikan sudah login Google.'
+          ? `Gagal sinkron (${currentStep}): ${err.message}`
+          : `Gagal menyinkronkan (${currentStep}) ke Firestore.`
       );
     }
   };
@@ -260,6 +434,12 @@ export function App() {
     siteContent?: Partial<SiteContent>;
     printSettings?: Partial<PrintSettings>;
   }): Promise<{ ok: boolean; message: string }> => {
+    const currentEmail = (user?.email || '').toLowerCase();
+    if (!user || currentEmail !== 'makeupartistbyagungayu@gmail.com') {
+      const msg = `Gagal restore: Anda sedang login dengan ${user?.email || 'tamu'}. Silakan login menggunakan makeupartistbyagungayu@gmail.com.`;
+      setSyncStatus(msg);
+      return { ok: false, message: msg };
+    }
     try {
       const nextBookings = Array.isArray(payload.bookings)
         ? payload.bookings.filter((b) => b && typeof b.id === 'string' && b.id.trim())
@@ -276,23 +456,19 @@ export function App() {
           : null;
       const nextPrintSettings: PrintSettings | null =
         payload.printSettings && typeof payload.printSettings === 'object'
-          ? {
-              invoice: {
-                ...DEFAULT_PRINT_SETTINGS.invoice,
-                ...(payload.printSettings.invoice || {}),
-              },
-              finance: {
-                ...DEFAULT_PRINT_SETTINGS.finance,
-                ...(payload.printSettings.finance || {}),
-              },
-            }
+          ? sanitizePrintSettings(payload.printSettings as PrintSettings)
           : null;
 
       const ops: Promise<unknown>[] = [];
 
       if (nextSiteContent) {
         setSiteContent(nextSiteContent);
-        ops.push(setDoc(doc(db, 'siteContent', 'main'), stripUndefined(nextSiteContent as unknown as Record<string, unknown>)));
+        ops.push(
+          setDoc(
+            doc(db, 'siteContent', 'main'),
+            pickAllowed(nextSiteContent, SITE_CONTENT_KEYS)
+          )
+        );
       }
       if (nextPrintSettings) {
         setPrintSettings(nextPrintSettings);
@@ -305,7 +481,7 @@ export function App() {
           return Array.from(map.values()).sort((a, b) => b.id.localeCompare(a.id));
         });
         nextBookings.forEach((b) => {
-          ops.push(setDoc(doc(db, 'bookings', b.id), stripUndefined(b as unknown as Record<string, unknown>)));
+          ops.push(setDoc(doc(db, 'bookings', b.id), pickAllowed(b, BOOKING_KEYS)));
         });
       }
       if (nextInventory) {
@@ -315,7 +491,7 @@ export function App() {
           return Array.from(map.values()).sort((a, b) => a.id.localeCompare(b.id));
         });
         nextInventory.forEach((i) => {
-          ops.push(setDoc(doc(db, 'inventory', i.id), stripUndefined(i as unknown as Record<string, unknown>)));
+          ops.push(setDoc(doc(db, 'inventory', i.id), pickAllowed(i, INVENTORY_KEYS)));
         });
       }
       if (nextExpenses) {
@@ -325,7 +501,7 @@ export function App() {
           return Array.from(map.values()).sort((a, b) => b.date.localeCompare(a.date));
         });
         nextExpenses.forEach((e) => {
-          ops.push(setDoc(doc(db, 'expenses', e.id), stripUndefined(e as unknown as Record<string, unknown>)));
+          ops.push(setDoc(doc(db, 'expenses', e.id), pickAllowed(e, EXPENSE_KEYS)));
         });
       }
 
@@ -351,14 +527,18 @@ export function App() {
 
   const handleSaveSiteContent = (next: SiteContent) => {
     setSiteContent(next);
-    setDoc(doc(db, 'siteContent', 'main'), next).catch((err) => {
+    setDoc(
+      doc(db, 'siteContent', 'main'),
+      pickAllowed(next, SITE_CONTENT_KEYS)
+    ).catch((err) => {
       console.error('Gagal menyimpan siteContent:', err);
     });
   };
 
   const handleSavePrintSettings = (next: PrintSettings) => {
-    setPrintSettings(next);
-    setDoc(doc(db, 'studioSettings', 'print'), next).catch((err) => {
+    const clean = sanitizePrintSettings(next);
+    setPrintSettings(clean);
+    setDoc(doc(db, 'studioSettings', 'print'), clean).catch((err) => {
       console.error('Gagal menyimpan pengaturan format cetak:', err);
       alert(
         `Gagal menyimpan pengaturan format cetak ke cloud: ${
