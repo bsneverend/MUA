@@ -1201,9 +1201,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const getEntryPeriodKey = (dateStr: string, mode: FinancePeriodMode) => {
     if (mode === 'all') return 'all';
     if (mode === 'custom') return `${customStartDate}_${customEndDate}`;
+    if (!dateStr) return 'tanpa-tanggal';
+    if (mode === 'day') return dateStr.slice(0, 10);
     if (mode === 'week') return getWeekKeyFromDate(dateStr);
-    if (mode === 'month') return dateStr ? dateStr.slice(0, 7) : 'tanpa-tanggal';
-    return dateStr ? dateStr.slice(0, 4) : 'tanpa-tanggal';
+    if (mode === 'month') return dateStr.slice(0, 7);
+    if (mode === 'quarter') {
+      const y = dateStr.slice(0, 4);
+      const m = parseInt(dateStr.slice(5, 7), 10);
+      if (!y || Number.isNaN(m) || m < 1 || m > 12) return 'tanpa-tanggal';
+      return `${y}-Q${Math.floor((m - 1) / 3) + 1}`;
+    }
+    if (mode === 'semester') {
+      const y = dateStr.slice(0, 4);
+      const m = parseInt(dateStr.slice(5, 7), 10);
+      if (!y || Number.isNaN(m) || m < 1 || m > 12) return 'tanpa-tanggal';
+      return `${y}-S${m <= 6 ? 1 : 2}`;
+    }
+    return dateStr.slice(0, 4);
   };
 
   const changeFinancePeriod = (nextMode: FinancePeriodMode) => {
@@ -1211,10 +1225,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const today = getTodayIso();
     if (nextMode === 'all') setSelectedPeriodKey('all');
     else if (nextMode === 'custom') setSelectedPeriodKey(`${customStartDate}_${customEndDate}`);
-    else if (nextMode === 'week') setSelectedPeriodKey(getWeekKeyFromDate(today));
-    else if (nextMode === 'month') setSelectedPeriodKey(today.slice(0, 7));
-    else setSelectedPeriodKey(today.slice(0, 4));
+    else setSelectedPeriodKey(getEntryPeriodKey(today, nextMode));
   };
+
+  const availableYears = useMemo(() => {
+    const years = new Set<string>();
+    const currentYear = parseInt(getTodayIso().slice(0, 4), 10) || 2026;
+    for (let y = Math.min(2023, currentYear - 3); y <= Math.max(2030, currentYear + 4); y++) {
+      years.add(String(y));
+    }
+    for (const row of ledgerEntries) {
+      if (row.date && /^\d{4}/.test(row.date)) years.add(row.date.slice(0, 4));
+    }
+    return Array.from(years).sort((a, b) => b.localeCompare(a));
+  }, [ledgerEntries]);
 
   const availablePeriodOptions = useMemo(() => {
     if (financePeriod === 'all') {
@@ -1245,9 +1269,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const activePeriodKey = useMemo(() => {
     if (financePeriod === 'all') return 'all';
     if (financePeriod === 'custom') return `${customStartDate}_${customEndDate}`;
-    const exists = availablePeriodOptions.some((o) => o.key === selectedPeriodKey);
-    return exists ? selectedPeriodKey : availablePeriodOptions[0]?.key || 'all';
-  }, [financePeriod, selectedPeriodKey, availablePeriodOptions, customStartDate, customEndDate]);
+    const validPatterns: Record<Exclude<FinancePeriodMode, 'all' | 'custom'>, RegExp> = {
+      day: /^\d{4}-\d{2}-\d{2}$/,
+      week: /^\d{4}-W\d{2}$/,
+      month: /^\d{4}-\d{2}$/,
+      quarter: /^\d{4}-Q[1-4]$/,
+      semester: /^\d{4}-S[1-2]$/,
+      year: /^\d{4}$/,
+    };
+    if (validPatterns[financePeriod].test(selectedPeriodKey)) {
+      return selectedPeriodKey;
+    }
+    return getEntryPeriodKey(getTodayIso(), financePeriod);
+  }, [financePeriod, selectedPeriodKey, customStartDate, customEndDate]);
 
   const activePeriodLabel = useMemo(
     () => formatPeriodLabel(financePeriod, activePeriodKey, customStartDate, customEndDate),
@@ -3125,6 +3159,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             financePeriod={financePeriod}
             onChangeFinancePeriod={changeFinancePeriod}
             availablePeriodOptions={availablePeriodOptions}
+            availableYears={availableYears}
             activePeriodKey={activePeriodKey}
             activePeriodLabel={activePeriodLabel}
             onSelectPeriodKey={setSelectedPeriodKey}
@@ -3253,228 +3288,180 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             TAB: PROFILE
            ===================================================== */}
         {activeTab === 'profile' && (
-          <div className="form-grid" style={{ alignItems: 'start', gap: 20 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              <div className="panel">
-                <div className="panel-header">
-                  <h2 className="panel-title">{labels.profile.panelTitle}</h2>
-                </div>
-                <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                    <div
-                      style={{
-                        width: 52,
-                        height: 52,
-                        borderRadius: '50%',
-                        background: 'var(--accent-gold-light)',
-                        color: 'var(--accent-gold-dark)',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <User size={22} />
+          <div className="admin-profile-grid">
+            <div className="admin-profile-col">
+              {/* Card 1: Akun Google & Cloud Sync */}
+              <div className="panel admin-profile-card">
+                <div className="admin-profile-card-head">
+                  <div className="admin-profile-identity">
+                    <div className="admin-profile-avatar">
+                      <User size={19} />
                     </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: '0.96rem', color: 'var(--text-primary)' }}>
+                    <div className="admin-profile-meta">
+                      <div className="admin-profile-email">
                         {userEmail || (adminLang === 'en' ? 'Authenticated Admin' : 'Admin Terautentikasi')}
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        {adminLang === 'en'
-                          ? 'Signed-in Google account (not company contact email)'
-                          : 'Akun Google yang sedang masuk (bukan email kontak perusahaan)'}
+                      <div className="admin-profile-sub">
+                        {adminLang === 'en' ? 'Google Sign-In · Sole Studio Owner' : 'Google Sign-In · Pemilik Studio'}
                       </div>
                     </div>
                   </div>
+                  <span className="admin-profile-status-pill">
+                    <span className="admin-profile-dot" />
+                    {adminLang === 'en' ? 'Active' : 'Aktif'}
+                  </span>
+                </div>
 
-                  <div className="detail-grid" style={{ marginBottom: 4 }}>
-                    <div className="detail-box">
-                      <div className="detail-box-label">{labels.profile.card1Label}</div>
-                      <div className="detail-box-value" style={{ color: 'var(--status-ok)' }}>
-                        {adminLang === 'en' ? 'Active (Google Auth)' : 'Aktif (Google Auth)'}
-                      </div>
-                    </div>
-                    <div className="detail-box">
-                      <div className="detail-box-label">{labels.profile.card2Label}</div>
-                      <div className="detail-box-value">Firestore Cloud</div>
-                    </div>
+                <div className="admin-profile-chips">
+                  <span className="admin-profile-chip">
+                    <span className="admin-profile-chip-label">{labels.profile.card1Label}:</span>{' '}
+                    <strong>Google Auth</strong>
+                  </span>
+                  <span className="admin-profile-chip">
+                    <span className="admin-profile-chip-label">{labels.profile.card2Label}:</span>{' '}
+                    <strong>byagnayu-mua-db</strong>
+                  </span>
+                </div>
+
+                {syncStatus && (
+                  <div
+                    className={`admin-profile-alert ${
+                      syncStatus.startsWith('✓')
+                        ? 'is-ok'
+                        : syncStatus.startsWith('Gagal')
+                        ? 'is-err'
+                        : 'is-info'
+                    }`}
+                  >
+                    {syncStatus}
                   </div>
+                )}
 
-                  {syncStatus && (
-                    <div
-                      style={{
-                        fontSize: '0.82rem',
-                        padding: '10px 12px',
-                        borderRadius: 'var(--radius-sm)',
-                        background: syncStatus.startsWith('✓')
-                          ? 'var(--status-ok-bg)'
-                          : syncStatus.startsWith('Gagal')
-                          ? 'var(--status-danger-bg)'
-                          : 'var(--accent-gold-light)',
-                        color: syncStatus.startsWith('✓')
-                          ? 'var(--status-ok)'
-                          : syncStatus.startsWith('Gagal')
-                          ? 'var(--status-danger)'
-                          : 'var(--accent-gold-dark)',
-                      }}
-                    >
-                      {syncStatus}
-                    </div>
-                  )}
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <button
-                      type="button"
-                      className="btn-gold"
-                      style={{ width: '100%' }}
-                      onClick={onSyncToCloud}
-                    >
-                      {adminLang === 'en'
-                        ? 'Sync All Data to Cloud'
-                        : 'Sinkronkan Semua Data ke Cloud'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-outline"
-                      style={{ width: '100%' }}
-                      onClick={onBackToSite}
-                    >
-                      <ArrowLeft size={15} />{' '}
-                      {adminLang === 'en' ? 'View Public Website' : 'Lihat Website Publik'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      style={{ width: '100%', background: 'var(--status-danger)' }}
-                      onClick={onLogout}
-                    >
-                      <LogOut size={15} />{' '}
-                      {adminLang === 'en' ? 'Sign Out (Logout)' : 'Keluar (Logout)'}
-                    </button>
-                  </div>
+                <div className="admin-profile-actions">
+                  <button
+                    type="button"
+                    className="btn-gold admin-profile-btn"
+                    onClick={onSyncToCloud}
+                  >
+                    {adminLang === 'en' ? 'Sync Cloud' : 'Sinkron Cloud'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline admin-profile-btn"
+                    onClick={onBackToSite}
+                  >
+                    <ArrowLeft size={14} />
+                    {adminLang === 'en' ? 'Public Web' : 'Web Publik'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline admin-profile-btn admin-profile-btn-logout"
+                    onClick={onLogout}
+                  >
+                    <LogOut size={14} />
+                    {adminLang === 'en' ? 'Sign Out' : 'Keluar'}
+                  </button>
                 </div>
               </div>
 
-              {/* Panel: Database & Backup (Unduh / Pulihkan JSON) */}
-              <div className="panel">
-                <div className="panel-header">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <Database size={16} />
-                    <h2 className="panel-title">Database &amp; Backup</h2>
+              {/* Card 2: Database & Backup */}
+              <div className="panel admin-profile-card">
+                <div className="admin-profile-card-head">
+                  <div className="admin-profile-title-row">
+                    <Database size={15} />
+                    <h2 className="admin-profile-section-title">Database &amp; Backup</h2>
                   </div>
-                  <span className="badge badge-ok">
+                  <span className="admin-profile-status-pill">
+                    <span className="admin-profile-dot" />
                     {adminLang === 'en' ? 'Cloud Active' : 'Cloud Aktif'}
                   </span>
                 </div>
-                <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <p style={{ fontSize: '0.79rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-                    {adminLang === 'en' ? (
-                      <>
-                        Download a complete copy of all studio data (Bookings, Inventory, Financial Journals, Website Content &amp; Print Templates) as a <code>.json</code> file to keep safely on your device or Google Drive.
-                      </>
-                    ) : (
-                      <>
-                        Unduh salinan lengkap seluruh data studio (Booking, Inventory, Jurnal Keuangan, Konten &amp; Format Cetak) ke file <code>.json</code> untuk disimpan aman di perangkat atau Google Drive Anda.
-                      </>
-                    )}
-                  </p>
 
+                <div className="admin-profile-stats">
+                  <div className="admin-profile-stat">
+                    <span className="admin-profile-stat-val">{bookings.length}</span>
+                    <span className="admin-profile-stat-lbl">Booking</span>
+                  </div>
+                  <div className="admin-profile-stat">
+                    <span className="admin-profile-stat-val">{inventory.length}</span>
+                    <span className="admin-profile-stat-lbl">Inventory</span>
+                  </div>
+                  <div className="admin-profile-stat">
+                    <span className="admin-profile-stat-val">{expenses.length}</span>
+                    <span className="admin-profile-stat-lbl">
+                      {adminLang === 'en' ? 'Journals' : 'Jurnal'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="admin-profile-backup-meta">
+                  {adminLang === 'en' ? 'Last backup:' : 'Backup terakhir:'}{' '}
+                  <strong>
+                    {lastBackupAt ||
+                      (adminLang === 'en' ? 'Not yet downloaded' : 'Belum pernah diunduh')}
+                  </strong>
+                </div>
+
+                {backupMsg && (
                   <div
+                    className={`admin-profile-alert ${
+                      backupMsg.startsWith('✓') ? 'is-ok' : 'is-err'
+                    }`}
+                  >
+                    {backupMsg}
+                  </div>
+                )}
+
+                <div className="admin-profile-backup-actions">
+                  <button
+                    type="button"
+                    className="btn-primary admin-profile-btn"
+                    onClick={handleDownloadDatabaseBackup}
+                  >
+                    <Download size={14} />
+                    {adminLang === 'en' ? 'Download .json' : 'Unduh .json'}
+                  </button>
+                  <label
+                    className="btn-outline admin-profile-btn"
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                      gap: 8,
+                      cursor: restoringBackup ? 'wait' : 'pointer',
+                      opacity: restoringBackup ? 0.65 : 1,
                     }}
                   >
-                    <div className="detail-box" style={{ textAlign: 'center', padding: '10px 8px' }}>
-                      <div className="detail-box-label">Booking</div>
-                      <div className="detail-box-value">{bookings.length}</div>
-                    </div>
-                    <div className="detail-box" style={{ textAlign: 'center', padding: '10px 8px' }}>
-                      <div className="detail-box-label">Inventory</div>
-                      <div className="detail-box-value">{inventory.length}</div>
-                    </div>
-                    <div className="detail-box" style={{ textAlign: 'center', padding: '10px 8px' }}>
-                      <div className="detail-box-label">
-                        {adminLang === 'en' ? 'Journals' : 'Jurnal'}
-                      </div>
-                      <div className="detail-box-value">{expenses.length}</div>
-                    </div>
-                  </div>
-
-                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                    {adminLang === 'en' ? 'Cloud Database:' : 'Database Cloud:'}{' '}
-                    <strong>byagnayu-mua-db</strong> ·{' '}
-                    {adminLang === 'en' ? 'Last backup:' : 'Backup terakhir:'}{' '}
-                    <strong>
-                      {lastBackupAt ||
-                        (adminLang === 'en' ? 'Never downloaded' : 'Belum pernah diunduh')}
-                    </strong>
-                  </div>
-
-                  {backupMsg && (
-                    <div
-                      style={{
-                        fontSize: '0.8rem',
-                        padding: '10px 12px',
-                        borderRadius: 'var(--radius-sm)',
-                        background: backupMsg.startsWith('✓')
-                          ? 'var(--status-ok-bg)'
-                          : 'var(--status-danger-bg)',
-                        color: backupMsg.startsWith('✓')
-                          ? 'var(--status-ok)'
-                          : 'var(--status-danger)',
-                      }}
-                    >
-                      {backupMsg}
-                    </div>
-                  )}
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      style={{ width: '100%' }}
-                      onClick={handleDownloadDatabaseBackup}
-                    >
-                      <Download size={15} /> Unduh Backup Database (.json)
-                    </button>
-                    <label
-                      className="btn-outline"
-                      style={{
-                        width: '100%',
-                        justifyContent: 'center',
-                        cursor: restoringBackup ? 'wait' : 'pointer',
-                        opacity: restoringBackup ? 0.65 : 1,
-                      }}
-                    >
-                      <Upload size={15} />
-                      {restoringBackup
-                        ? 'Memulihkan Data ke Cloud...'
-                        : 'Restore / Pulihkan dari File (.json)'}
-                      <input
-                        type="file"
-                        accept="application/json,.json"
-                        disabled={restoringBackup}
-                        onChange={handleRestoreDatabaseFile}
-                        style={{ display: 'none' }}
-                      />
-                    </label>
-                  </div>
+                    <Upload size={14} />
+                    {restoringBackup
+                      ? adminLang === 'en'
+                        ? 'Restoring...'
+                        : 'Memulihkan...'
+                      : 'Restore .json'}
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      disabled={restoringBackup}
+                      onChange={handleRestoreDatabaseFile}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
                 </div>
               </div>
             </div>
 
-            <div className="panel">
-              <div className="panel-header">
-                <h2 className="panel-title">{labels.profile.card3Label}</h2>
-              </div>
-              <div className="panel-body">
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 14 }}>
-                  Data ini tampil di Website Publik, Invoice (PDF/Cetak), dan Pricelist.
-                </p>
+            {/* Right Column: Identitas & Kontak Perusahaan */}
+            <div className="admin-profile-col">
+              <div className="panel admin-profile-card">
+                <div className="admin-profile-card-head" style={{ marginBottom: 4 }}>
+                  <div>
+                    <h2 className="admin-profile-section-title">{labels.profile.card3Label}</h2>
+                    <p className="admin-profile-sub" style={{ marginTop: 2 }}>
+                      {adminLang === 'en'
+                        ? 'Displayed on Public Website, Invoices (PDF/Print), and Pricelist.'
+                        : 'Tampil di Website Publik, Invoice (PDF/Cetak), dan Pricelist.'}
+                    </p>
+                  </div>
+                </div>
+
                 <form
+                  className="admin-profile-form"
                   onSubmit={(e) => {
                     e.preventDefault();
                     onSaveSiteContent({
@@ -3486,40 +3473,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       footerAddress: companyDraft.footerAddress.trim(),
                       footerHours: companyDraft.footerHours.trim(),
                     });
-                    setCompanySavedMsg('✓ Kontak perusahaan berhasil disimpan & disinkronkan.');
+                    setCompanySavedMsg(
+                      adminLang === 'en'
+                        ? '✓ Company contact saved & synced.'
+                        : '✓ Kontak perusahaan berhasil disimpan & disinkronkan.'
+                    );
                     setTimeout(() => setCompanySavedMsg(null), 4000);
                   }}
                 >
-                  <div className="form-group">
-                    <label className="form-label">Nama Studio / Brand</label>
-                    <input
-                      className="form-input"
-                      required
-                      value={companyDraft.brandName}
-                      onChange={(e) =>
-                        setCompanyDraft({ ...companyDraft, brandName: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Email Perusahaan</label>
-                    <input
-                      type="email"
-                      className="form-input"
-                      required
-                      placeholder="makeupartistbyagungayu@gmail.com"
-                      value={companyDraft.footerEmail}
-                      onChange={(e) =>
-                        setCompanyDraft({ ...companyDraft, footerEmail: e.target.value })
-                      }
-                    />
+                  <div className="form-grid">
+                    <div className="form-group">
+                      <label className="form-label">
+                        {adminLang === 'en' ? 'Studio / Brand Name' : 'Nama Studio / Brand'}
+                      </label>
+                      <input
+                        className="form-input"
+                        required
+                        value={companyDraft.brandName}
+                        onChange={(e) =>
+                          setCompanyDraft({ ...companyDraft, brandName: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">
+                        {adminLang === 'en' ? 'Company Email' : 'Email Perusahaan'}
+                      </label>
+                      <input
+                        type="email"
+                        className="form-input"
+                        required
+                        placeholder="makeupartistbyagungayu@gmail.com"
+                        value={companyDraft.footerEmail}
+                        onChange={(e) =>
+                          setCompanyDraft({ ...companyDraft, footerEmail: e.target.value })
+                        }
+                      />
+                    </div>
                   </div>
                   <div className="form-grid">
                     <div className="form-group">
-                      <label className="form-label">No. HP / WhatsApp</label>
+                      <label className="form-label">
+                        {adminLang === 'en' ? 'Phone / WhatsApp' : 'No. HP / WhatsApp'}
+                      </label>
                       <input
                         className="form-input"
-                        placeholder="mis. 0812-3456-7890"
+                        placeholder="0812-3456-7890"
                         value={companyDraft.footerPhone}
                         onChange={(e) =>
                           setCompanyDraft({ ...companyDraft, footerPhone: e.target.value })
@@ -3539,7 +3538,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Alamat Studio</label>
+                    <label className="form-label">
+                      {adminLang === 'en' ? 'Studio Address' : 'Alamat Studio'}
+                    </label>
                     <input
                       className="form-input"
                       value={companyDraft.footerAddress}
@@ -3549,7 +3550,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Jam Operasional</label>
+                    <label className="form-label">
+                      {adminLang === 'en' ? 'Operating Hours' : 'Jam Operasional'}
+                    </label>
                     <input
                       className="form-input"
                       value={companyDraft.footerHours}
@@ -3559,22 +3562,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                   {companySavedMsg && (
-                    <div
-                      style={{
-                        fontSize: '0.8rem',
-                        padding: '9px 12px',
-                        borderRadius: 'var(--radius-sm)',
-                        background: 'var(--status-ok-bg)',
-                        color: 'var(--status-ok)',
-                        marginBottom: 12,
-                      }}
-                    >
-                      {companySavedMsg}
-                    </div>
+                    <div className="admin-profile-alert is-ok">{companySavedMsg}</div>
                   )}
-                  <button type="submit" className="btn-primary" style={{ width: '100%' }}>
-                    Simpan Kontak Perusahaan
-                  </button>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+                    <button type="submit" className="btn-primary admin-profile-save-btn">
+                      {adminLang === 'en' ? 'Save Company Contact' : 'Simpan Kontak Perusahaan'}
+                    </button>
+                  </div>
                 </form>
               </div>
             </div>

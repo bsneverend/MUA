@@ -411,11 +411,11 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
 
   return (
     <div>
-      {/* Section Tabs & Save Bar */}
+      {/* Section Selector & Save Bar */}
       <div
         className="panel cms-section-tabs"
         style={{
-          padding: '16px 20px',
+          padding: '14px 18px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -423,32 +423,30 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {(
-            [
-              ['hero', ui.cmsTabHero],
-              ['portfolio', ui.cmsTabPortfolio],
-              ['kit', ui.cmsTabKit],
-              ['packages', ui.cmsTabPackages],
-              ['testimonials', ui.cmsTabTestimonials],
-              ['profile', ui.cmsTabProfile],
-              ['language', ui.cmsTabLanguage],
-              ['music', ui.cmsTabMusic],
-              ['print', ui.cmsTabPrint],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={`filter-btn ${section === id ? 'active' : ''}`}
-              onClick={() => setSection(id)}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="accounting-select-wrap" style={{ flex: '1 1 260px' }}>
+          <label htmlFor="cms-section-select" className="accounting-select-label">
+            {adminLang === 'en' ? 'Edit Section:' : 'Pilih Bagian:'}
+          </label>
+          <select
+            id="cms-section-select"
+            className="form-select accounting-view-select"
+            value={section}
+            onChange={(e) => setSection(e.target.value as CmsSection)}
+            aria-label={adminLang === 'en' ? 'Select website section to edit' : 'Pilih bagian website yang ingin diedit'}
+          >
+            <option value="hero">{ui.cmsTabHero}</option>
+            <option value="portfolio">{ui.cmsTabPortfolio}</option>
+            <option value="kit">{ui.cmsTabKit}</option>
+            <option value="packages">{ui.cmsTabPackages}</option>
+            <option value="testimonials">{ui.cmsTabTestimonials}</option>
+            <option value="profile">{ui.cmsTabProfile}</option>
+            <option value="language">{ui.cmsTabLanguage}</option>
+            <option value="music">{ui.cmsTabMusic}</option>
+            <option value="print">{ui.cmsTabPrint}</option>
+          </select>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {savedNotice && (
             <span className="badge badge-ok">
               <Check size={13} /> {ui.cmsSavedLive}

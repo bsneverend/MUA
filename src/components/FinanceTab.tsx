@@ -75,6 +75,7 @@ interface FinanceTabProps {
   financePeriod: FinancePeriodMode;
   onChangeFinancePeriod: (mode: FinancePeriodMode) => void;
   availablePeriodOptions: PeriodOption[];
+  availableYears?: string[];
   activePeriodKey: string;
   activePeriodLabel: string;
   onSelectPeriodKey: (key: string) => void;
@@ -117,7 +118,8 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   bookings,
   financePeriod,
   onChangeFinancePeriod,
-  availablePeriodOptions,
+  availablePeriodOptions: _availablePeriodOptions,
+  availableYears,
   activePeriodKey,
   activePeriodLabel,
   onSelectPeriodKey,
@@ -271,31 +273,360 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
     });
   };
 
+  // Parse activePeriodKey into separate Year + Sub-period parts
+  const yearList = useMemo(() => {
+    if (availableYears && availableYears.length > 0) return availableYears;
+    return ['2030', '2029', '2028', '2027', '2026', '2025', '2024', '2023'];
+  }, [availableYears]);
+
+  const parsedYear = useMemo(() => {
+    const m = activePeriodKey.match(/^(\d{4})/);
+    return m ? m[1] : yearList[0] || '2026';
+  }, [activePeriodKey, yearList]);
+
+  const parsedMonth = useMemo(() => {
+    const m = activePeriodKey.match(/^\d{4}-(\d{2})$/);
+    return m ? m[1] : '01';
+  }, [activePeriodKey]);
+
+  const parsedWeek = useMemo(() => {
+    const m = activePeriodKey.match(/^\d{4}-W(\d{2})$/);
+    return m ? m[1] : '01';
+  }, [activePeriodKey]);
+
+  const parsedQuarter = useMemo(() => {
+    const m = activePeriodKey.match(/^\d{4}-Q([1-4])$/);
+    return m ? m[1] : '1';
+  }, [activePeriodKey]);
+
+  const parsedSemester = useMemo(() => {
+    const m = activePeriodKey.match(/^\d{4}-S([1-2])$/);
+    return m ? m[1] : '1';
+  }, [activePeriodKey]);
+
+  const monthOptions = useMemo(
+    () =>
+      (isEn
+        ? [
+            'January',
+            'February',
+            'March',
+            'April',
+            'May',
+            'June',
+            'July',
+            'August',
+            'September',
+            'October',
+            'November',
+            'December',
+          ]
+        : [
+            'Januari',
+            'Februari',
+            'Maret',
+            'April',
+            'Mei',
+            'Juni',
+            'Juli',
+            'Agustus',
+            'September',
+            'Oktober',
+            'November',
+            'Desember',
+          ]
+      ).map((label, idx) => ({
+        value: String(idx + 1).padStart(2, '0'),
+        label,
+      })),
+    [isEn]
+  );
+
+  const weekOptions = useMemo(() => {
+    const y = parseInt(parsedYear, 10) || 2026;
+    const shortMonths = isEn
+      ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      : ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const maxEnd = new Date(y, 11, 31);
+    const list: Array<{ value: string; label: string }> = [];
+    for (let w = 1; w <= 53; w++) {
+      const start = new Date(y, 0, 1 + (w - 1) * 7);
+      if (start > maxEnd) break;
+      const end = new Date(y, 0, 1 + (w - 1) * 7 + 6);
+      const actualEnd = end > maxEnd ? maxEnd : end;
+      const fmt = (d: Date) => `${d.getDate()} ${shortMonths[d.getMonth()]}`;
+      const val = String(w).padStart(2, '0');
+      list.push({
+        value: val,
+        label: `${isEn ? 'Week' : 'Minggu'} ${val} (${fmt(start)}–${fmt(actualEnd)})`,
+      });
+    }
+    return list;
+  }, [parsedYear, isEn]);
+
+  const quarterOptions = useMemo(
+    () =>
+      isEn
+        ? [
+            { value: '1', label: 'Q1 (Jan–Mar)' },
+            { value: '2', label: 'Q2 (Apr–Jun)' },
+            { value: '3', label: 'Q3 (Jul–Sep)' },
+            { value: '4', label: 'Q4 (Oct–Dec)' },
+          ]
+        : [
+            { value: '1', label: 'Q1 (Jan–Mar)' },
+            { value: '2', label: 'Q2 (Apr–Jun)' },
+            { value: '3', label: 'Q3 (Jul–Sep)' },
+            { value: '4', label: 'Q4 (Okt–Des)' },
+          ],
+    [isEn]
+  );
+
+  const semesterOptions = useMemo(
+    () =>
+      isEn
+        ? [
+            { value: '1', label: 'Semester 1 (Jan–Jun)' },
+            { value: '2', label: 'Semester 2 (Jul–Dec)' },
+          ]
+        : [
+            { value: '1', label: 'Semester 1 (Jan–Jun)' },
+            { value: '2', label: 'Semester 2 (Jul–Des)' },
+          ],
+    [isEn]
+  );
+
+  const handleYearChange = (nextYear: string) => {
+    if (financePeriod === 'year') onSelectPeriodKey(nextYear);
+    else if (financePeriod === 'month') onSelectPeriodKey(`${nextYear}-${parsedMonth}`);
+    else if (financePeriod === 'week') onSelectPeriodKey(`${nextYear}-W${parsedWeek}`);
+    else if (financePeriod === 'quarter') onSelectPeriodKey(`${nextYear}-Q${parsedQuarter}`);
+    else if (financePeriod === 'semester') onSelectPeriodKey(`${nextYear}-S${parsedSemester}`);
+  };
+
   return (
     <>
-      {/* 1. Filter Periode & Custom Tanggal (Menu Pilihan Ringkas) */}
+      {/* 1. Filter Periode & Custom Tanggal (Menu Pilihan Lengkap & Terpisah) */}
       <div className="finance-period-bar">
-        <div className="accounting-select-wrap">
-          <label htmlFor="finance-period-mode" className="accounting-select-label">
-            {isEn ? 'Period:' : 'Periode:'}
-          </label>
-          <select
-            id="finance-period-mode"
-            className="form-select finance-period-mode-select"
-            aria-label={isEn ? 'Select financial report period' : 'Pilih mode periode laporan keuangan'}
-            value={financePeriod}
-            onChange={(e) =>
-              onChangeFinancePeriod(e.target.value as FinancePeriodMode)
-            }
-          >
-            <option value="week">{isEn ? 'Weekly' : 'Mingguan'}</option>
-            <option value="month">{isEn ? 'Monthly' : 'Bulanan'}</option>
-            <option value="year">{isEn ? 'Yearly' : 'Tahunan'}</option>
-            <option value="custom">{isEn ? 'Custom Dates' : 'Custom Tanggal'}</option>
-            <option value="all">{isEn ? 'All Periods' : 'Semua Periode'}</option>
-          </select>
+        <div className="accounting-select-wrap finance-period-controls-wrap">
+          <div className="finance-period-field">
+            <label htmlFor="finance-period-mode" className="accounting-select-label">
+              {isEn ? 'Period:' : 'Periode:'}
+            </label>
+            <select
+              id="finance-period-mode"
+              className="form-select finance-period-mode-select"
+              aria-label={isEn ? 'Select financial report period' : 'Pilih mode periode laporan keuangan'}
+              value={financePeriod}
+              onChange={(e) =>
+                onChangeFinancePeriod(e.target.value as FinancePeriodMode)
+              }
+            >
+              <option value="day">{isEn ? 'Daily' : 'Harian'}</option>
+              <option value="week">{isEn ? 'Weekly' : 'Mingguan'}</option>
+              <option value="month">{isEn ? 'Monthly' : 'Bulanan'}</option>
+              <option value="quarter">{isEn ? 'Quarterly' : 'Kuartalan'}</option>
+              <option value="semester">Semester</option>
+              <option value="year">{isEn ? 'Yearly' : 'Tahunan'}</option>
+              <option value="custom">{isEn ? 'Custom Dates' : 'Custom Tanggal'}</option>
+              <option value="all">{isEn ? 'All Periods' : 'Semua Periode'}</option>
+            </select>
+          </div>
 
-          {financePeriod === 'custom' ? (
+          {financePeriod === 'day' && (
+            <div className="finance-period-field">
+              <label htmlFor="finance-period-day" className="accounting-select-label">
+                {isEn ? 'Date:' : 'Tanggal:'}
+              </label>
+              <input
+                id="finance-period-day"
+                type="date"
+                className="form-input custom-date-input"
+                value={/^\d{4}-\d{2}-\d{2}$/.test(activePeriodKey) ? activePeriodKey : ''}
+                onChange={(e) => {
+                  if (e.target.value) onSelectPeriodKey(e.target.value);
+                }}
+              />
+            </div>
+          )}
+
+          {financePeriod === 'month' && (
+            <>
+              <div className="finance-period-field">
+                <label htmlFor="finance-period-month" className="accounting-select-label">
+                  {isEn ? 'Month:' : 'Bulan:'}
+                </label>
+                <select
+                  id="finance-period-month"
+                  className="form-select finance-period-sub-select"
+                  value={parsedMonth}
+                  onChange={(e) => onSelectPeriodKey(`${parsedYear}-${e.target.value}`)}
+                >
+                  {monthOptions.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="finance-period-field">
+                <label htmlFor="finance-period-year" className="accounting-select-label">
+                  {isEn ? 'Year:' : 'Tahun:'}
+                </label>
+                <select
+                  id="finance-period-year"
+                  className="form-select finance-period-year-select"
+                  value={parsedYear}
+                  onChange={(e) => handleYearChange(e.target.value)}
+                >
+                  {yearList.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
+
+          {financePeriod === 'week' && (
+            <>
+              <div className="finance-period-field">
+                <label htmlFor="finance-period-week" className="accounting-select-label">
+                  {isEn ? 'Week:' : 'Minggu:'}
+                </label>
+                <select
+                  id="finance-period-week"
+                  className="form-select finance-period-sub-select"
+                  value={parsedWeek}
+                  onChange={(e) => onSelectPeriodKey(`${parsedYear}-W${e.target.value}`)}
+                >
+                  {weekOptions.map((w) => (
+                    <option key={w.value} value={w.value}>
+                      {w.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="finance-period-field">
+                <label htmlFor="finance-period-year" className="accounting-select-label">
+                  {isEn ? 'Year:' : 'Tahun:'}
+                </label>
+                <select
+                  id="finance-period-year"
+                  className="form-select finance-period-year-select"
+                  value={parsedYear}
+                  onChange={(e) => handleYearChange(e.target.value)}
+                >
+                  {yearList.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
+
+          {financePeriod === 'quarter' && (
+            <>
+              <div className="finance-period-field">
+                <label htmlFor="finance-period-quarter" className="accounting-select-label">
+                  {isEn ? 'Quarter:' : 'Kuartal:'}
+                </label>
+                <select
+                  id="finance-period-quarter"
+                  className="form-select finance-period-sub-select"
+                  value={parsedQuarter}
+                  onChange={(e) => onSelectPeriodKey(`${parsedYear}-Q${e.target.value}`)}
+                >
+                  {quarterOptions.map((q) => (
+                    <option key={q.value} value={q.value}>
+                      {q.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="finance-period-field">
+                <label htmlFor="finance-period-year" className="accounting-select-label">
+                  {isEn ? 'Year:' : 'Tahun:'}
+                </label>
+                <select
+                  id="finance-period-year"
+                  className="form-select finance-period-year-select"
+                  value={parsedYear}
+                  onChange={(e) => handleYearChange(e.target.value)}
+                >
+                  {yearList.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
+
+          {financePeriod === 'semester' && (
+            <>
+              <div className="finance-period-field">
+                <label htmlFor="finance-period-semester" className="accounting-select-label">
+                  Semester:
+                </label>
+                <select
+                  id="finance-period-semester"
+                  className="form-select finance-period-sub-select"
+                  value={parsedSemester}
+                  onChange={(e) => onSelectPeriodKey(`${parsedYear}-S${e.target.value}`)}
+                >
+                  {semesterOptions.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="finance-period-field">
+                <label htmlFor="finance-period-year" className="accounting-select-label">
+                  {isEn ? 'Year:' : 'Tahun:'}
+                </label>
+                <select
+                  id="finance-period-year"
+                  className="form-select finance-period-year-select"
+                  value={parsedYear}
+                  onChange={(e) => handleYearChange(e.target.value)}
+                >
+                  {yearList.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
+
+          {financePeriod === 'year' && (
+            <div className="finance-period-field">
+              <label htmlFor="finance-period-year" className="accounting-select-label">
+                {isEn ? 'Year:' : 'Tahun:'}
+              </label>
+              <select
+                id="finance-period-year"
+                className="form-select finance-period-year-select"
+                value={parsedYear}
+                onChange={(e) => handleYearChange(e.target.value)}
+              >
+                {yearList.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {financePeriod === 'custom' && (
             <div className="custom-date-range">
               <input
                 type="date"
@@ -315,20 +646,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 onChange={(e) => onChangeCustomEndDate(e.target.value)}
               />
             </div>
-          ) : financePeriod !== 'all' ? (
-            <select
-              className="form-select finance-period-select"
-              aria-label={isEn ? 'Select period' : 'Pilih periode laporan keuangan'}
-              value={activePeriodKey}
-              onChange={(e) => onSelectPeriodKey(e.target.value)}
-            >
-              {availablePeriodOptions.map((opt) => (
-                <option key={opt.key} value={opt.key}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          ) : null}
+          )}
         </div>
 
         <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>

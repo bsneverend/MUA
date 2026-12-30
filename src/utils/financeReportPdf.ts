@@ -14,7 +14,15 @@ import type {
 } from './accounting';
 import type { ChartSeriesPoint, FinanceChartType } from '../components/FinanceChartPanel';
 
-export type FinancePeriodMode = 'week' | 'month' | 'year' | 'custom' | 'all';
+export type FinancePeriodMode =
+  | 'day'
+  | 'week'
+  | 'month'
+  | 'quarter'
+  | 'semester'
+  | 'year'
+  | 'custom'
+  | 'all';
 
 export interface FinanceLedgerRow {
   id: string;
@@ -140,6 +148,7 @@ export function formatPeriodLabel(
     return `${s} – ${e}`;
   }
   if (mode === 'all' || key === 'all') return 'Semua Periode';
+  if (mode === 'day') return formatIndonesianShortDate(key);
   if (mode === 'year') return `Tahun ${key}`;
   if (mode === 'month') {
     const parts = key.split('-');
@@ -147,6 +156,23 @@ export function formatPeriodLabel(
       const y = parts[0];
       const m = parseInt(parts[1], 10);
       if (m >= 1 && m <= 12) return `${ID_MONTHS[m - 1]} ${y}`;
+    }
+    return key;
+  }
+  if (mode === 'quarter') {
+    const qMatch = key.match(/^(\d{4})-Q([1-4])$/);
+    if (qMatch) {
+      const qLabels = ['Jan–Mar', 'Apr–Jun', 'Jul–Sep', 'Okt–Des'];
+      const qIdx = parseInt(qMatch[2], 10) - 1;
+      return `Kuartal ${qMatch[2]} (${qLabels[qIdx]}) ${qMatch[1]}`;
+    }
+    return key;
+  }
+  if (mode === 'semester') {
+    const sMatch = key.match(/^(\d{4})-S([1-2])$/);
+    if (sMatch) {
+      const sLabel = sMatch[2] === '1' ? 'Jan–Jun' : 'Jul–Des';
+      return `Semester ${sMatch[2]} (${sLabel}) ${sMatch[1]}`;
     }
     return key;
   }
@@ -165,8 +191,11 @@ export function formatPeriodLabel(
 }
 
 export function getPeriodModeTitle(mode: FinancePeriodMode): string {
+  if (mode === 'day') return 'Harian';
   if (mode === 'week') return 'Mingguan';
   if (mode === 'month') return 'Bulanan';
+  if (mode === 'quarter') return 'Kuartalan';
+  if (mode === 'semester') return 'Semester';
   if (mode === 'year') return 'Tahunan';
   if (mode === 'custom') return 'Periode Khusus';
   return 'Keseluruhan';
