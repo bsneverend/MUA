@@ -107,6 +107,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             <a href="#filosofi">Pro Kit</a>
             <a href="#layanan">Layanan</a>
             <a href="#testimoni">Testimoni</a>
+            <a href="#lokasi">Lokasi</a>
           </nav>
 
           <div className="nav-actions">
@@ -431,6 +432,130 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Studio Location & Interactive Google Maps */}
+      {(() => {
+        const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+        const rawAddress = (content.footerAddress || '').trim();
+        const isDirectUrl = /^https?:\/\//i.test(rawAddress);
+        const mapsHref = rawAddress
+          ? isDirectUrl
+            ? rawAddress
+            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rawAddress)}`
+          : '';
+        const embedQuery = isDirectUrl ? content.brandName : rawAddress;
+        const embedParams =
+          mapsApiKey && embedQuery
+            ? new URLSearchParams({
+                key: mapsApiKey,
+                q: embedQuery,
+                zoom: '16',
+                language: 'id',
+                region: 'ID',
+                solution_id: 'gmp_git_agentskills_v1',
+              })
+            : null;
+        const embedSrc = embedParams
+          ? `https://www.google.com/maps/embed/v1/place?${embedParams.toString()}`
+          : '';
+        const studioWaHref = (() => {
+          const raw = (content.footerPhone || '').replace(/\D/g, '');
+          if (!raw) return '';
+          const waNum = raw.startsWith('0') ? `62${raw.slice(1)}` : raw;
+          const greeting = `Halo ${content.brandName}, saya ingin bertanya mengenai lokasi studio & jadwal makeup.`;
+          return `https://wa.me/${waNum}?text=${encodeURIComponent(greeting)}`;
+        })();
+
+        return (
+          <section id="lokasi" className="section studio-map-section">
+            <div className="container">
+              <div className="studio-map-shell">
+                <div className="studio-map-info">
+                  <span className="atelier-pkg-eyebrow">
+                    <span className="atelier-pkg-dot" />
+                    Lokasi Studio
+                  </span>
+                  <h2 className="section-title" style={{ marginBottom: 14 }}>
+                    Kunjungi Studio Kami
+                  </h2>
+                  <p className="studio-map-address">
+                    <MapPin size={16} style={{ flexShrink: 0, marginTop: 3 }} />
+                    <span>{rawAddress || 'Alamat studio belum diatur.'}</span>
+                  </p>
+                  {content.footerHours && (
+                    <p className="studio-map-hours">
+                      <Calendar size={15} style={{ flexShrink: 0, marginTop: 3 }} />
+                      <span>{content.footerHours}</span>
+                    </p>
+                  )}
+
+                  <div className="studio-map-actions">
+                    {mapsHref && (
+                      <a
+                        href={mapsHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="atelier-pkg-cta"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        <span>Buka Google Maps</span>
+                        <span className="atelier-pkg-cta-circle" aria-hidden="true">
+                          <ArrowUpRight size={14} />
+                        </span>
+                      </a>
+                    )}
+                    {studioWaHref && (
+                      <a
+                        href={studioWaHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="studio-map-wa-btn"
+                      >
+                        <Phone size={14} />
+                        <span>Chat WhatsApp</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <div className="studio-map-frame-wrap">
+                  {embedSrc ? (
+                    <iframe
+                      title={`Peta Lokasi ${content.brandName}`}
+                      src={embedSrc}
+                      className="studio-map-iframe"
+                      style={{ border: 0 }}
+                      loading="lazy"
+                      allowFullScreen
+                      referrerPolicy="strict-origin-when-cross-origin"
+                    />
+                  ) : (
+                    <div role="alert" className="studio-map-alert">
+                      <strong>Tampilan Google Maps belum tersedia.</strong>
+                      <span>
+                        {!mapsApiKey
+                          ? 'Konfigurasi VITE_GOOGLE_MAPS_API_KEY belum terpasang.'
+                          : 'Alamat studio belum diisi di menu Profile / Edit.'}
+                      </span>
+                      {mapsHref && (
+                        <a
+                          href={mapsHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-outline btn-sm"
+                          style={{ marginTop: 8 }}
+                        >
+                          Buka di Google Maps <ArrowUpRight size={13} />
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Footer */}
       <footer className="site-footer">
