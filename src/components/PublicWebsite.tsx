@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
   Check,
   Calendar,
   MapPin,
@@ -455,11 +456,29 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               >
                 Studio
               </div>
-              <p style={{ fontSize: '0.85rem', color: 'rgba(245,245,245,0.75)', display: 'flex', gap: 8, marginBottom: 8 }}>
-                <MapPin size={15} /> {content.footerAddress}
-              </p>
+              {content.footerAddress && (
+                <div>
+                  <a
+                    href={
+                      /^https?:\/\//i.test(content.footerAddress.trim())
+                        ? content.footerAddress.trim()
+                        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                            content.footerAddress.trim()
+                          )}`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="footer-link"
+                    title="Buka lokasi studio di Google Maps"
+                  >
+                    <MapPin size={15} style={{ flexShrink: 0, marginTop: 3 }} />
+                    <span className="footer-link-text">{content.footerAddress}</span>
+                    <ArrowUpRight size={13} className="footer-link-arrow" />
+                  </a>
+                </div>
+              )}
               <p style={{ fontSize: '0.85rem', color: 'rgba(245,245,245,0.75)', display: 'flex', gap: 8 }}>
-                <Calendar size={15} /> {content.footerHours}
+                <Calendar size={15} style={{ flexShrink: 0, marginTop: 3 }} /> {content.footerHours}
               </p>
             </div>
             <div>
@@ -475,16 +494,58 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 Kontak
               </div>
               {content.footerPhone && (
-                <p style={{ fontSize: '0.85rem', color: 'rgba(245,245,245,0.75)', display: 'flex', gap: 8, marginBottom: 8 }}>
-                  <Phone size={15} /> {content.footerPhone}
-                </p>
+                <div>
+                  <a
+                    href={(() => {
+                      const raw = content.footerPhone.replace(/\D/g, '');
+                      const waNum = raw.startsWith('0') ? `62${raw.slice(1)}` : raw;
+                      const greeting = `Halo ${content.brandName}, saya ingin bertanya mengenai layanan & jadwal makeup.`;
+                      return `https://wa.me/${waNum}?text=${encodeURIComponent(greeting)}`;
+                    })()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="footer-link"
+                    title="Chat langsung via WhatsApp"
+                  >
+                    <Phone size={15} style={{ flexShrink: 0, marginTop: 3 }} />
+                    <span className="footer-link-text">{content.footerPhone}</span>
+                    <ArrowUpRight size={13} className="footer-link-arrow" />
+                  </a>
+                </div>
               )}
-              <p style={{ fontSize: '0.85rem', color: 'rgba(245,245,245,0.75)', display: 'flex', gap: 8, marginBottom: 8 }}>
-                <Camera size={15} /> {content.footerInstagram}
-              </p>
-              <p style={{ fontSize: '0.85rem', color: 'rgba(245,245,245,0.75)', display: 'flex', gap: 8 }}>
-                <Mail size={15} /> {content.footerEmail}
-              </p>
+              {content.footerInstagram && (
+                <div>
+                  <a
+                    href={
+                      /^https?:\/\//i.test(content.footerInstagram.trim())
+                        ? content.footerInstagram.trim()
+                        : `https://www.instagram.com/${content.footerInstagram
+                            .trim()
+                            .replace(/^@+/, '')}/`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="footer-link"
+                    title="Buka profil Instagram"
+                  >
+                    <Camera size={15} style={{ flexShrink: 0, marginTop: 3 }} />
+                    <span className="footer-link-text">{content.footerInstagram}</span>
+                    <ArrowUpRight size={13} className="footer-link-arrow" />
+                  </a>
+                </div>
+              )}
+              {content.footerEmail && (
+                <div>
+                  <a
+                    href={`mailto:${content.footerEmail.trim()}`}
+                    className="footer-link"
+                    title="Kirim email"
+                  >
+                    <Mail size={15} style={{ flexShrink: 0, marginTop: 3 }} />
+                    <span className="footer-link-text">{content.footerEmail}</span>
+                  </a>
+                </div>
+              )}
             </div>
           </div>
           <div className="footer-bottom">

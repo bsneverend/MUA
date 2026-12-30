@@ -2991,6 +2991,38 @@ img {
   }
 }
 
+.footer-link {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: rgba(245, 245, 245, 0.78);
+  text-decoration: none;
+  margin-bottom: 8px;
+  transition: color 0.2s ease;
+}
+
+.footer-link:hover {
+  color: #ffffff;
+}
+
+.footer-link:hover .footer-link-text {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footer-link-arrow {
+  opacity: 0.5;
+  flex-shrink: 0;
+  margin-top: 3px;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.footer-link:hover .footer-link-arrow {
+  opacity: 1;
+  transform: translate(1px, -1px);
+}
+
 @media (max-width: 640px) {
   .pkg-editor-head {
     flex-wrap: wrap;

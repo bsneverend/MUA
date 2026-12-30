@@ -1957,10 +1957,41 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {b.eventDate} · {b.eventTime} WIB
                         </div>
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                          {b.phone}
+                          {b.phone ? (
+                            <a
+                              href={`https://wa.me/${(() => {
+                                const d = b.phone.replace(/\D/g, '');
+                                return d.startsWith('0') ? `62${d.slice(1)}` : d;
+                              })()}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Chat klien via WhatsApp"
+                              style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                            >
+                              {b.phone}
+                            </a>
+                          ) : (
+                            '-'
+                          )}
                         </div>
                         <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)' }}>
-                          {b.location}
+                          {b.location ? (
+                            <a
+                              href={
+                                /^https?:\/\//i.test(b.location.trim())
+                                  ? b.location.trim()
+                                  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.location.trim())}`
+                              }
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Buka lokasi di Google Maps"
+                              style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                            >
+                              {b.location}
+                            </a>
+                          ) : (
+                            '-'
+                          )}
                         </div>
                       </td>
                       <td style={{ wordBreak: 'break-word', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>
@@ -2294,8 +2325,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-primary)' }}>
                         {b.clientName}
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                        {b.phone} · {b.location}
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2, display: 'flex', flexWrap: 'wrap', gap: '4px 6px', alignItems: 'center' }}>
+                        {b.phone && (
+                          <a
+                            href={`https://wa.me/${(() => {
+                              const d = b.phone.replace(/\D/g, '');
+                              return d.startsWith('0') ? `62${d.slice(1)}` : d;
+                            })()}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                          >
+                            {b.phone}
+                          </a>
+                        )}
+                        {b.phone && b.location && <span>·</span>}
+                        {b.location && (
+                          <a
+                            href={
+                              /^https?:\/\//i.test(b.location.trim())
+                                ? b.location.trim()
+                                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.location.trim())}`
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                          >
+                            {b.location}
+                          </a>
+                        )}
                       </div>
                     </div>
 
