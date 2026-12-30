@@ -234,6 +234,30 @@ export async function sanitizeSiteContentForCloud(
     }
   }
 
+  let artistProfileImage = merged.artistProfile?.image
+    ? await compressDataUrlToBudget(
+        clampStr(merged.artistProfile.image, 2_000_000),
+        160_000,
+        840
+      )
+    : '';
+  if (artistProfileImage.length > 260_000) artistProfileImage = '';
+
+  const buildArtistProfile = () =>
+    merged.artistProfile && typeof merged.artistProfile === 'object'
+      ? stripUndefinedDeep({
+          eyebrow: clampStr(merged.artistProfile.eyebrow, 120),
+          name: clampStr(merged.artistProfile.name, 150),
+          role: clampStr(merged.artistProfile.role, 200),
+          bio1: clampStr(merged.artistProfile.bio1, 1500),
+          bio2: clampStr(merged.artistProfile.bio2, 1500),
+          ...(artistProfileImage ? { image: artistProfileImage } : {}),
+          credentials: Array.isArray(merged.artistProfile.credentials)
+            ? merged.artistProfile.credentials.slice(0, 15).map((c) => clampStr(c, 120))
+            : [],
+        })
+      : undefined;
+
   const buildPayload = () =>
     stripUndefinedDeep({
       brandName: clampStr(merged.brandName, 150),
@@ -267,6 +291,7 @@ export async function sanitizeSiteContentForCloud(
       packages,
       testimonials,
       ...(cleanAdminLabels ? { adminLabels: cleanAdminLabels } : {}),
+      ...(buildArtistProfile() ? { artistProfile: buildArtistProfile() } : {}),
     });
 
   let payload = buildPayload();
@@ -275,6 +300,9 @@ export async function sanitizeSiteContentForCloud(
   if (JSON.stringify(payload).length > 820_000) {
     heroImage = await compressDataUrlToBudget(heroImage, 120_000, 720);
     kitImage = await compressDataUrlToBudget(kitImage, 120_000, 720);
+    if (artistProfileImage) {
+      artistProfileImage = await compressDataUrlToBudget(artistProfileImage, 70_000, 560);
+    }
     portfolio = await Promise.all(
       portfolio.map(async (item) => ({
         ...item,

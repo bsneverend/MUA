@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
 } from 'lucide-react';
 import {
+  DEFAULT_ARTIST_PROFILE,
   formatIDR,
   type SiteContent,
 } from '../data/studioData';
@@ -41,6 +42,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
     0,
     content.packages.findIndex((p) => p.id === activePkg?.id)
   );
+  const artistProfile = {
+    ...DEFAULT_ARTIST_PROFILE,
+    ...(content.artistProfile || {}),
+  };
 
   const [formData, setFormData] = useState({
     clientName: '',
@@ -103,23 +108,12 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           </a>
 
           <nav className="nav-links" aria-label="Navigasi utama">
+            <a href="#profile">Profile</a>
             <a href="#portofolio">Portofolio</a>
             <a href="#filosofi">Pro Kit</a>
             <a href="#layanan">Layanan</a>
             <a href="#testimoni">Testimoni</a>
           </nav>
-
-          <div className="nav-actions">
-            <button
-              type="button"
-              id="btn-switch-admin"
-              className="btn-outline btn-sm"
-              onClick={onOpenAdmin}
-            >
-              <LayoutDashboard size={14} />
-              Studio Admin
-            </button>
-          </div>
         </div>
       </header>
 
@@ -147,12 +141,9 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 className="btn-primary"
                 onClick={() => openBookingWithPackage(defaultPkg)}
               >
-                Cek Jadwal & Reservasi
+                Cek Jadwal &amp; Reservasi
                 <ArrowRight size={15} />
               </button>
-              <a href="#portofolio" className="btn-outline">
-                Lihat Portofolio
-              </a>
             </div>
 
             <div className="hero-meta">
@@ -168,6 +159,55 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 <div className="hero-meta-value">{content.heroStat3Value}</div>
                 <div className="hero-meta-label">{content.heroStat3Label}</div>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Artist Profile */}
+      <section id="profile" className="section artist-profile-section">
+        <div className="container">
+          <div
+            className={`artist-profile-grid ${
+              artistProfile.image && artistProfile.image.trim() ? '' : 'no-photo'
+            }`}
+          >
+            {artistProfile.image && artistProfile.image.trim() && (
+              <div className="artist-profile-media">
+                <img
+                  src={artistProfile.image}
+                  alt={artistProfile.name}
+                  loading="lazy"
+                />
+              </div>
+            )}
+            <div>
+              <span className="atelier-pkg-eyebrow">
+                <span className="atelier-pkg-dot" />
+                {artistProfile.eyebrow || 'Profile Artist'}
+              </span>
+              <h2 className="section-title" style={{ marginBottom: 8 }}>
+                {artistProfile.name}
+              </h2>
+              {artistProfile.role && (
+                <div className="artist-profile-role">{artistProfile.role}</div>
+              )}
+              {artistProfile.bio1 && (
+                <p className="artist-profile-bio">{artistProfile.bio1}</p>
+              )}
+              {artistProfile.bio2 && (
+                <p className="artist-profile-bio">{artistProfile.bio2}</p>
+              )}
+              {Array.isArray(artistProfile.credentials) &&
+                artistProfile.credentials.filter(Boolean).length > 0 && (
+                  <div className="artist-profile-creds">
+                    {artistProfile.credentials.filter(Boolean).map((cred) => (
+                      <span key={cred} className="artist-profile-cred">
+                        {cred}
+                      </span>
+                    ))}
+                  </div>
+                )}
             </div>
           </div>
         </div>
@@ -567,10 +607,18 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             <span>{content.footerCopyright}</span>
             <button
               type="button"
-              style={{ color: '#e5e5e5', fontSize: '0.78rem' }}
+              id="btn-switch-admin"
+              style={{
+                color: '#e5e5e5',
+                fontSize: '0.78rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
               onClick={onOpenAdmin}
             >
-              Masuk ke Dashboard Studio →
+              <LayoutDashboard size={13} />
+              Studio Admin →
             </button>
           </div>
         </div>

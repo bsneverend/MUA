@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Download, Plus, Printer, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
-import { formatIDR, type PrintSettings, type SiteContent, type PortfolioLook, type TestimonialItem } from '../data/studioData';
+import { DEFAULT_ARTIST_PROFILE, formatIDR, type ArtistProfile, type PrintSettings, type SiteContent, type PortfolioLook, type TestimonialItem } from '../data/studioData';
 import { PrintSettingsPanel } from './PrintSettingsPanel';
 import { buildPricelistPrintHtml, downloadPricelistPdf } from '../utils/pricelistPdf';
 
@@ -12,7 +12,7 @@ interface CmsEditorProps {
   onReset: () => void;
 }
 
-type CmsSection = 'hero' | 'kit' | 'portfolio' | 'packages' | 'testimonials' | 'footer' | 'print';
+type CmsSection = 'hero' | 'profile' | 'kit' | 'portfolio' | 'packages' | 'testimonials' | 'footer' | 'print';
 
 import { compressFileToDataUrl } from '../utils/cloudSync';
 
@@ -113,9 +113,28 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
     setDraftPrint(printSettings);
   }, [printSettings]);
   const [brandsText, setBrandsText] = useState(content.kitBrands.join(', '));
+  const [profileCredsText, setProfileCredsText] = useState(
+    (content.artistProfile?.credentials || DEFAULT_ARTIST_PROFILE.credentials).join(', ')
+  );
   const [savedNotice, setSavedNotice] = useState(false);
   const [expandedPkgId, setExpandedPkgId] = useState<string | null>(null);
   const [downloadingPricelistPdf, setDownloadingPricelistPdf] = useState(false);
+
+  const artistProfileDraft: ArtistProfile = {
+    ...DEFAULT_ARTIST_PROFILE,
+    ...(draft.artistProfile || {}),
+  };
+
+  const updateArtistProfile = (patch: Partial<ArtistProfile>) => {
+    setDraft((prev) => ({
+      ...prev,
+      artistProfile: {
+        ...DEFAULT_ARTIST_PROFILE,
+        ...(prev.artistProfile || {}),
+        ...patch,
+      },
+    }));
+  };
 
   const handleSaveAll = () => {
     const updated: SiteContent = {
@@ -124,6 +143,13 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
+      artistProfile: {
+        ...artistProfileDraft,
+        credentials: profileCredsText
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      },
     };
     onSave(updated);
     onSavePrintSettings(draftPrint);
@@ -271,6 +297,7 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
           {(
             [
               ['hero', 'Header & Hero'],
+              ['profile', 'Profile MUA'],
               ['kit', 'Pro-Kit & Narasi'],
               ['portfolio', 'Foto Portofolio'],
               ['packages', 'Paket & Harga'],
@@ -1227,6 +1254,164 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                 );
               })
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ARTIST PROFILE EDITOR */}
+      {section === 'profile' && (
+        <div className="panel">
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Profile Makeup Artist</h2>
+              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                Tampil di menu Profile website publik. Unggah foto profil &amp; perbarui bio/sertifikasi kapan saja.
+              </p>
+            </div>
+          </div>
+          <div className="panel-body">
+            <div className="form-group">
+              <label className="form-label">Foto Profil MUA (Opsional)</label>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 14,
+                  padding: 12,
+                  border: '1px solid var(--border-strong)',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--bg-ivory)',
+                  flexWrap: 'wrap',
+                }}
+              >
+                {artistProfileDraft.image ? (
+                  <img
+                    src={artistProfileDraft.image}
+                    alt={artistProfileDraft.name}
+                    style={{
+                      width: 68,
+                      height: 82,
+                      objectFit: 'cover',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-subtle)',
+                      flexShrink: 0,
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: 68,
+                      height: 82,
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px dashed var(--border-strong)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '0.68rem',
+                      color: 'var(--text-muted)',
+                      textAlign: 'center',
+                      padding: 6,
+                      flexShrink: 0,
+                    }}
+                  >
+                    Belum ada foto
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <label
+                    className="btn-outline btn-sm"
+                    style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  >
+                    <Upload size={13} />
+                    {artistProfileDraft.image ? 'Ganti Foto Profile' : 'Upload Foto Profile'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const dataUrl = await compressFileToDataUrl(file, 160_000, 840);
+                          updateArtistProfile({ image: dataUrl });
+                        } finally {
+                          e.target.value = '';
+                        }
+                      }}
+                    />
+                  </label>
+                  {artistProfileDraft.image && (
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      style={{ color: 'var(--status-danger)' }}
+                      onClick={() => updateArtistProfile({ image: '' })}
+                    >
+                      Hapus Foto
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Label Atas (Eyebrow)</label>
+                <input
+                  className="form-input"
+                  value={artistProfileDraft.eyebrow}
+                  onChange={(e) => updateArtistProfile({ eyebrow: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Nama Lengkap / Artist</label>
+                <input
+                  className="form-input"
+                  value={artistProfileDraft.name}
+                  onChange={(e) => updateArtistProfile({ name: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Titel / Sertifikasi</label>
+              <input
+                className="form-input"
+                placeholder="mis. Professional · Certified Makeup Artist"
+                value={artistProfileDraft.role}
+                onChange={(e) => updateArtistProfile({ role: e.target.value })}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Paragraf Bio 1</label>
+              <textarea
+                className="form-textarea"
+                rows={3}
+                value={artistProfileDraft.bio1}
+                onChange={(e) => updateArtistProfile({ bio1: e.target.value })}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Paragraf Bio 2 (Opsional)</label>
+              <textarea
+                className="form-textarea"
+                rows={3}
+                value={artistProfileDraft.bio2}
+                onChange={(e) => updateArtistProfile({ bio2: e.target.value })}
+              />
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label">Highlight / Keunggulan (pisahkan dengan koma)</label>
+              <input
+                className="form-input"
+                placeholder="Certified Professional MUA, Bridal & Editorial Specialist"
+                value={profileCredsText}
+                onChange={(e) => setProfileCredsText(e.target.value)}
+              />
+            </div>
           </div>
         </div>
       )}

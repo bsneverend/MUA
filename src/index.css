@@ -3070,6 +3070,87 @@ img {
   transform: translate(1px, -1px);
 }
 
+/* Artist Profile Section (Public Website) */
+.artist-profile-section {
+  background: #ffffff;
+  border-bottom: 1px solid #ececec;
+}
+
+.artist-profile-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 38%) minmax(0, 62%);
+  gap: 52px;
+  align-items: center;
+}
+
+.artist-profile-grid.no-photo {
+  grid-template-columns: 1fr;
+  max-width: 780px;
+}
+
+.artist-profile-media {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #f2f2f2;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.06);
+}
+
+.artist-profile-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.artist-profile-role {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #666666;
+  margin-bottom: 18px;
+}
+
+.artist-profile-bio {
+  font-size: 0.94rem;
+  color: #444444;
+  line-height: 1.75;
+  margin-bottom: 14px;
+}
+
+.artist-profile-creds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.artist-profile-cred {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #f5f5f5;
+  color: #222222;
+  border: 1px solid #e5e5e5;
+}
+
+@media (max-width: 860px) {
+  .artist-profile-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .artist-profile-media {
+    max-width: 340px;
+    aspect-ratio: 4 / 4.5;
+  }
+}
+
 @media (max-width: 640px) {
   .pkg-editor-head {
     flex-wrap: wrap;

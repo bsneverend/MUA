@@ -418,6 +418,32 @@ export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
   },
 };
 
+export interface ArtistProfile {
+  eyebrow: string;
+  name: string;
+  role: string;
+  bio1: string;
+  bio2: string;
+  image?: string;
+  credentials: string[];
+}
+
+export const DEFAULT_ARTIST_PROFILE: ArtistProfile = {
+  eyebrow: 'Profile Artist',
+  name: 'I Gusti Agung Ayu Iswara',
+  role: 'Professional · Certified Makeup Artist',
+  bio1:
+    'Berpengalaman dalam tata rias pengantin, editorial, dan acara istimewa dengan fokus pada tampilan kulit yang sehat, bercahaya, dan menyatu alami di setiap pencahayaan.',
+  bio2:
+    'Mengutamakan ketelitian skin-prep, kurasi produk high-end & luxury berstandar higienis, serta pendekatan personal agar setiap klien tampil percaya diri sepanjang acara.',
+  image: '',
+  credentials: [
+    'Certified Professional MUA',
+    'Bridal & Editorial Specialist',
+    'Luxury & Hygienic Pro-Kit',
+  ],
+};
+
 export interface SiteContent {
   brandName: string;
   brandSub: string;
@@ -450,6 +476,7 @@ export interface SiteContent {
   packages: ServicePackage[];
   testimonials: TestimonialItem[];
   adminLabels?: AdminLabels;
+  artistProfile?: ArtistProfile;
 }
 
 export const TESTIMONIALS: TestimonialItem[] = [

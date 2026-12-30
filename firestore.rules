@@ -121,11 +121,13 @@ service cloud.firestore {
       let pk = data.get('packages', []);
       let ts = data.get('testimonials', []);
       let al = data.get('adminLabels', {});
+      let ap = data.get('artistProfile', {});
       return ((kb is list && kb.size() <= 50) || kb == null)
         && ((pf is list && pf.size() <= 100) || pf == null)
         && ((pk is list && pk.size() <= 50) || pk == null)
         && ((ts is list && ts.size() <= 100) || ts == null)
-        && ((al is map && al.size() <= 6 && al.keys().hasOnly(['overview', 'bookings', 'inventory', 'finance', 'cms', 'profile'])) || al == null);
+        && ((al is map && al.size() <= 6 && al.keys().hasOnly(['overview', 'bookings', 'inventory', 'finance', 'cms', 'profile'])) || al == null)
+        && ((ap is map && ap.size() <= 7 && ap.keys().hasOnly(['eyebrow', 'name', 'role', 'bio1', 'bio2', 'image', 'credentials'])) || ap == null);
     }
 
     function isValidSiteContent(data) {
@@ -160,7 +162,8 @@ service cloud.firestore {
         'portfolio',
         'packages',
         'testimonials',
-        'adminLabels'
+        'adminLabels',
+        'artistProfile'
       ])
       && isValidSiteHeroTexts(data)
       && isValidSiteHeroStatsAndKit(data)
