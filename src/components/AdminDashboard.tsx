@@ -1623,29 +1623,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </nav>
 
         <div style={{ marginTop: 18, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 8px 6px', gap: 8 }}>
-            <span style={{ fontSize: '0.68rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(245,245,245,0.5)' }}>
-              {adminLang === 'en' ? 'Language' : 'Bahasa'}
-            </span>
-            <div className="lang-switch is-dark" role="group" aria-label={ui.langSwitchAria}>
-              <button
-                type="button"
-                className={`lang-switch-btn ${adminLang === 'id' ? 'is-active' : ''}`}
-                aria-pressed={adminLang === 'id'}
-                onClick={() => handleSelectAdminLang('id')}
-              >
-                ID
-              </button>
-              <button
-                type="button"
-                className={`lang-switch-btn ${adminLang === 'en' ? 'is-active' : ''}`}
-                aria-pressed={adminLang === 'en'}
-                onClick={() => handleSelectAdminLang('en')}
-              >
-                EN
-              </button>
-            </div>
-          </div>
           {userEmail && (
             <div
               style={{
@@ -1807,6 +1784,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <StudioCalendar
               bookings={bookings}
               buildGoogleCalendarUrl={buildGoogleCalendarUrl}
+              adminLang={adminLang}
             />
 
             <div className="overview-digest-grid">
@@ -2019,21 +1997,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         | 'status'
                     )
                   }
-                  aria-label="Sortir booking"
+                  aria-label={adminLang === 'en' ? 'Sort bookings' : 'Sortir booking'}
                 >
-                  <option value="book-asc">Sortir: No. Book (Kecil–Besar)</option>
-                  <option value="book-desc">Sortir: No. Book (Besar–Kecil)</option>
-                  <option value="date-asc">Sortir: Tanggal Terdekat</option>
-                  <option value="date-desc">Sortir: Tanggal Terjauh</option>
-                  <option value="name">Sortir: Nama A–Z</option>
-                  <option value="price-desc">Sortir: Harga Tertinggi</option>
-                  <option value="status">Sortir: Status</option>
+                  <option value="book-asc">
+                    {adminLang === 'en' ? `Sort: ${ui.sortBookAsc}` : 'Sortir: No. Book (Kecil–Besar)'}
+                  </option>
+                  <option value="book-desc">
+                    {adminLang === 'en' ? `Sort: ${ui.sortBookDesc}` : 'Sortir: No. Book (Besar–Kecil)'}
+                  </option>
+                  <option value="date-asc">
+                    {adminLang === 'en' ? `Sort: ${ui.sortDateAsc}` : 'Sortir: Tanggal Terdekat'}
+                  </option>
+                  <option value="date-desc">
+                    {adminLang === 'en' ? `Sort: ${ui.sortDateDesc}` : 'Sortir: Tanggal Terjauh'}
+                  </option>
+                  <option value="name">
+                    {adminLang === 'en' ? `Sort: ${ui.sortName}` : 'Sortir: Nama A–Z'}
+                  </option>
+                  <option value="price-desc">
+                    {adminLang === 'en' ? `Sort: ${ui.sortPriceDesc}` : 'Sortir: Harga Tertinggi'}
+                  </option>
+                  <option value="status">
+                    {adminLang === 'en' ? `Sort: ${ui.sortStatus}` : 'Sortir: Status'}
+                  </option>
                 </select>
                 <div className="search-box">
                   <Search size={15} />
                   <input
                     type="text"
-                    placeholder="Cari nama klien, paket, venue..."
+                    placeholder={ui.searchBookingPlaceholder}
                     value={bookingSearch}
                     onChange={(e) => setBookingSearch(e.target.value)}
                   />
@@ -2044,11 +2036,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <table className="data-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
-                    <th style={{ width: '19%', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>Klien &amp; Jadwal</th>
-                    <th style={{ width: '16%', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>Paket &amp; Look</th>
-                    <th style={{ width: '41%', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>Payment</th>
-                    <th style={{ width: '16%', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>Status &amp; H-1</th>
-                    <th style={{ width: '8%', textAlign: 'center', padding: '12px 8px' }}>Aksi</th>
+                    <th style={{ width: '19%', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>
+                      {adminLang === 'en' ? 'Client & Schedule' : 'Klien & Jadwal'}
+                    </th>
+                    <th style={{ width: '16%', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>
+                      {adminLang === 'en' ? 'Package & Look' : 'Paket & Look'}
+                    </th>
+                    <th style={{ width: '41%', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>
+                      Payment
+                    </th>
+                    <th style={{ width: '16%', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>
+                      {adminLang === 'en' ? 'Status & D-1' : 'Status & H-1'}
+                    </th>
+                    <th style={{ width: '8%', textAlign: 'center', padding: '12px 8px' }}>
+                      {adminLang === 'en' ? 'Action' : 'Aksi'}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2761,19 +2763,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="kpi-card">
                 <div className="kpi-label">{labels.inventory.card1Label}</div>
                 <div className="kpi-value">{formatIDR(totalKitValue)}</div>
-                <div className="kpi-hint">Berdasarkan stok × harga satuan</div>
+                <div className="kpi-hint">
+                  {adminLang === 'en'
+                    ? 'Based on stock × unit price'
+                    : 'Berdasarkan stok × harga satuan'}
+                </div>
               </div>
               <div className="kpi-card">
                 <div className="kpi-label">{labels.inventory.card2Label}</div>
                 <div className="kpi-value" style={{ color: 'var(--status-danger)' }}>
-                  {restockItems.length} Produk
+                  {restockItems.length} {adminLang === 'en' ? 'Products' : 'Produk'}
                 </div>
-                <div className="kpi-hint">Di bawah atau sama dengan batas minimum</div>
+                <div className="kpi-hint">
+                  {adminLang === 'en'
+                    ? 'At or below minimum threshold'
+                    : 'Di bawah atau sama dengan batas minimum'}
+                </div>
               </div>
               <div className="kpi-card">
                 <div className="kpi-label">{labels.inventory.card3Label}</div>
                 <div className="kpi-value">{formatIDR(estRestockCost)}</div>
-                <div className="kpi-hint">Untuk mengembalikan stok ke level aman</div>
+                <div className="kpi-hint">
+                  {adminLang === 'en'
+                    ? 'To restore stock to safe levels'
+                    : 'Untuk mengembalikan stok ke level aman'}
+                </div>
               </div>
             </div>
 
@@ -2788,13 +2802,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     className={`filter-btn ${onlyRestock ? 'active' : ''}`}
                     onClick={() => setOnlyRestock(!onlyRestock)}
                   >
-                    {onlyRestock ? 'Tampilkan Semua' : 'Hanya Perlu Restock'}
+                    {onlyRestock
+                      ? adminLang === 'en'
+                        ? 'Show All'
+                        : 'Tampilkan Semua'
+                      : adminLang === 'en'
+                      ? 'Needs Restock Only'
+                      : 'Hanya Perlu Restock'}
                   </button>
                   <div className="search-box">
                     <Search size={15} />
                     <input
                       type="text"
-                      placeholder="Cari brand, produk, kategori..."
+                      placeholder={ui.searchInventoryPlaceholder}
                       value={invSearch}
                       onChange={(e) => setInvSearch(e.target.value)}
                     />
@@ -2807,11 +2827,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <thead>
                     <tr>
                       <th style={{ width: 44 }}>No</th>
-                      <th>Produk & Brand</th>
-                      <th>Kategori & Jenis</th>
-                      <th>Harga Beli</th>
-                      <th>Stok & Status</th>
-                      <th style={{ width: 64, textAlign: 'right' }}>Aksi</th>
+                      <th>{adminLang === 'en' ? 'Product & Brand' : 'Produk & Brand'}</th>
+                      <th>{adminLang === 'en' ? 'Category & Type' : 'Kategori & Jenis'}</th>
+                      <th>{adminLang === 'en' ? 'Unit Price' : 'Harga Beli'}</th>
+                      <th>{adminLang === 'en' ? 'Stock & Status' : 'Stok & Status'}</th>
+                      <th style={{ width: 64, textAlign: 'right' }}>
+                        {adminLang === 'en' ? 'Action' : 'Aksi'}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -3089,6 +3111,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {activeTab === 'finance' && (
           <FinanceTab
             labels={labels.finance}
+            adminLang={adminLang}
             bookings={bookings}
             financePeriod={financePeriod}
             onChangeFinancePeriod={changeFinancePeriod}
@@ -3246,10 +3269,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 600, fontSize: '0.96rem', color: 'var(--text-primary)' }}>
-                        {userEmail || 'Admin Terautentikasi'}
+                        {userEmail || (adminLang === 'en' ? 'Authenticated Admin' : 'Admin Terautentikasi')}
                       </div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        Akun Google yang sedang masuk (bukan email kontak perusahaan)
+                        {adminLang === 'en'
+                          ? 'Signed-in Google account (not company contact email)'
+                          : 'Akun Google yang sedang masuk (bukan email kontak perusahaan)'}
                       </div>
                     </div>
                   </div>
@@ -3258,7 +3283,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div className="detail-box">
                       <div className="detail-box-label">{labels.profile.card1Label}</div>
                       <div className="detail-box-value" style={{ color: 'var(--status-ok)' }}>
-                        Aktif (Google Auth)
+                        {adminLang === 'en' ? 'Active (Google Auth)' : 'Aktif (Google Auth)'}
                       </div>
                     </div>
                     <div className="detail-box">
@@ -3296,7 +3321,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       style={{ width: '100%' }}
                       onClick={onSyncToCloud}
                     >
-                      Sinkronkan Semua Data ke Cloud
+                      {adminLang === 'en'
+                        ? 'Sync All Data to Cloud'
+                        : 'Sinkronkan Semua Data ke Cloud'}
                     </button>
                     <button
                       type="button"
@@ -3304,7 +3331,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       style={{ width: '100%' }}
                       onClick={onBackToSite}
                     >
-                      <ArrowLeft size={15} /> Lihat Website Publik
+                      <ArrowLeft size={15} />{' '}
+                      {adminLang === 'en' ? 'View Public Website' : 'Lihat Website Publik'}
                     </button>
                     <button
                       type="button"
@@ -3312,7 +3340,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       style={{ width: '100%', background: 'var(--status-danger)' }}
                       onClick={onLogout}
                     >
-                      <LogOut size={15} /> Keluar (Logout)
+                      <LogOut size={15} />{' '}
+                      {adminLang === 'en' ? 'Sign Out (Logout)' : 'Keluar (Logout)'}
                     </button>
                   </div>
                 </div>
@@ -3325,11 +3354,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <Database size={16} />
                     <h2 className="panel-title">Database &amp; Backup</h2>
                   </div>
-                  <span className="badge badge-ok">Cloud Aktif</span>
+                  <span className="badge badge-ok">
+                    {adminLang === 'en' ? 'Cloud Active' : 'Cloud Aktif'}
+                  </span>
                 </div>
                 <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <p style={{ fontSize: '0.79rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-                    Unduh salinan lengkap seluruh data studio (Booking, Inventory, Jurnal Keuangan, Konten &amp; Format Cetak) ke file <code>.json</code> untuk disimpan aman di perangkat atau Google Drive Anda.
+                    {adminLang === 'en' ? (
+                      <>
+                        Download a complete copy of all studio data (Bookings, Inventory, Financial Journals, Website Content &amp; Print Templates) as a <code>.json</code> file to keep safely on your device or Google Drive.
+                      </>
+                    ) : (
+                      <>
+                        Unduh salinan lengkap seluruh data studio (Booking, Inventory, Jurnal Keuangan, Konten &amp; Format Cetak) ke file <code>.json</code> untuk disimpan aman di perangkat atau Google Drive Anda.
+                      </>
+                    )}
                   </p>
 
                   <div
@@ -3348,14 +3387,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div className="detail-box-value">{inventory.length}</div>
                     </div>
                     <div className="detail-box" style={{ textAlign: 'center', padding: '10px 8px' }}>
-                      <div className="detail-box-label">Jurnal</div>
+                      <div className="detail-box-label">
+                        {adminLang === 'en' ? 'Journals' : 'Jurnal'}
+                      </div>
                       <div className="detail-box-value">{expenses.length}</div>
                     </div>
                   </div>
 
                   <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                    Database Cloud: <strong>byagnayu-mua-db</strong> · Backup terakhir:{' '}
-                    <strong>{lastBackupAt || 'Belum pernah diunduh'}</strong>
+                    {adminLang === 'en' ? 'Cloud Database:' : 'Database Cloud:'}{' '}
+                    <strong>byagnayu-mua-db</strong> ·{' '}
+                    {adminLang === 'en' ? 'Last backup:' : 'Backup terakhir:'}{' '}
+                    <strong>
+                      {lastBackupAt ||
+                        (adminLang === 'en' ? 'Never downloaded' : 'Belum pernah diunduh')}
+                    </strong>
                   </div>
 
                   {backupMsg && (

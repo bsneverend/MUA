@@ -1,13 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { BookingItem } from '../data/studioData';
+import type { AdminLang } from '../utils/adminI18n';
 
 interface StudioCalendarProps {
   bookings: BookingItem[];
   buildGoogleCalendarUrl: (b: BookingItem) => string;
+  adminLang?: AdminLang;
 }
 
-const MONTH_NAMES = [
+const MONTH_NAMES_ID = [
   'Januari',
   'Februari',
   'Maret',
@@ -22,12 +24,32 @@ const MONTH_NAMES = [
   'Desember',
 ];
 
-const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const MONTH_NAMES_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const DAY_NAMES_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const DAY_NAMES_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export const StudioCalendar: React.FC<StudioCalendarProps> = ({
   bookings,
   buildGoogleCalendarUrl,
+  adminLang = 'id',
 }) => {
+  const isEn = adminLang === 'en';
+  const monthNames = isEn ? MONTH_NAMES_EN : MONTH_NAMES_ID;
+  const dayNames = isEn ? DAY_NAMES_EN : DAY_NAMES_ID;
   const todayStr = new Date().toISOString().slice(0, 10);
   const [cursor, setCursor] = useState(() => {
     const now = new Date();
@@ -77,24 +99,26 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
   return (
     <div className="panel">
       <div className="panel-header">
-        <h2 className="panel-title">Kalender Booking</h2>
+        <h2 className="panel-title">
+          {isEn ? 'Booking Calendar' : 'Kalender Booking'}
+        </h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
             type="button"
             className="action-trigger"
             onClick={prevMonth}
-            aria-label="Bulan sebelumnya"
+            aria-label={isEn ? 'Previous month' : 'Bulan sebelumnya'}
           >
             <ChevronLeft size={16} />
           </button>
           <span style={{ fontWeight: 600, fontSize: '0.88rem', minWidth: 120, textAlign: 'center' }}>
-            {MONTH_NAMES[cursor.month]} {cursor.year}
+            {monthNames[cursor.month]} {cursor.year}
           </span>
           <button
             type="button"
             className="action-trigger"
             onClick={nextMonth}
-            aria-label="Bulan berikutnya"
+            aria-label={isEn ? 'Next month' : 'Bulan berikutnya'}
           >
             <ChevronRight size={16} />
           </button>
@@ -111,7 +135,7 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
             marginBottom: 8,
           }}
         >
-          {DAY_NAMES.map((name) => (
+          {dayNames.map((name) => (
             <div
               key={name}
               style={{
@@ -195,12 +219,14 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
           }}
         >
           <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-            Jadwal Tanggal {selectedDate}
+            {isEn ? `Schedule for ${selectedDate}` : `Jadwal Tanggal ${selectedDate}`}
           </div>
 
           {selectedBookings.length === 0 ? (
             <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-              Tidak ada jadwal booking di tanggal ini.
+              {isEn
+                ? 'No bookings scheduled on this date.'
+                : 'Tidak ada jadwal booking di tanggal ini.'}
             </p>
           ) : (
             <div className="alert-list">

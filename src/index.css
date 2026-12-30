@@ -3229,6 +3229,12 @@ img {
   color: #141414;
 }
 
+@media (max-width: 768px) {
+  .admin-topbar .lang-switch {
+    display: none;
+  }
+}
+
 /* Redesigned Modern Luxury Editorial Profile & Contact Footer */
 .section {
   scroll-margin-top: 78px;

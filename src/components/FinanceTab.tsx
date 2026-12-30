@@ -25,6 +25,7 @@ import {
   type ChartSeriesPoint,
   type FinanceChartType,
 } from './FinanceChartPanel';
+import type { AdminLang } from '../utils/adminI18n';
 
 export interface LedgerEntryView {
   id: string;
@@ -69,6 +70,7 @@ type AccountingViewMode =
 
 interface FinanceTabProps {
   labels: AdminSectionLabel;
+  adminLang?: AdminLang;
   bookings: BookingItem[];
   financePeriod: FinancePeriodMode;
   onChangeFinancePeriod: (mode: FinancePeriodMode) => void;
@@ -111,6 +113,7 @@ interface FinanceTabProps {
 
 export const FinanceTab: React.FC<FinanceTabProps> = ({
   labels,
+  adminLang = 'id',
   bookings,
   financePeriod,
   onChangeFinancePeriod,
@@ -147,6 +150,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   exportingPdf,
   onExportCustomPdf,
 }) => {
+  const isEn = adminLang === 'en';
   const [chartType, setChartType] = useState<FinanceChartType>('donut');
   const [accountingTab, setAccountingTab] =
     useState<AccountingViewMode>('jurnal-umum');
@@ -273,22 +277,22 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
       <div className="finance-period-bar">
         <div className="accounting-select-wrap">
           <label htmlFor="finance-period-mode" className="accounting-select-label">
-            Periode:
+            {isEn ? 'Period:' : 'Periode:'}
           </label>
           <select
             id="finance-period-mode"
             className="form-select finance-period-mode-select"
-            aria-label="Pilih mode periode laporan keuangan"
+            aria-label={isEn ? 'Select financial report period' : 'Pilih mode periode laporan keuangan'}
             value={financePeriod}
             onChange={(e) =>
               onChangeFinancePeriod(e.target.value as FinancePeriodMode)
             }
           >
-            <option value="week">Mingguan</option>
-            <option value="month">Bulanan</option>
-            <option value="year">Tahunan</option>
-            <option value="custom">Custom Tanggal</option>
-            <option value="all">Semua Periode</option>
+            <option value="week">{isEn ? 'Weekly' : 'Mingguan'}</option>
+            <option value="month">{isEn ? 'Monthly' : 'Bulanan'}</option>
+            <option value="year">{isEn ? 'Yearly' : 'Tahunan'}</option>
+            <option value="custom">{isEn ? 'Custom Dates' : 'Custom Tanggal'}</option>
+            <option value="all">{isEn ? 'All Periods' : 'Semua Periode'}</option>
           </select>
 
           {financePeriod === 'custom' ? (
@@ -296,15 +300,17 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               <input
                 type="date"
                 className="form-input custom-date-input"
-                aria-label="Dari tanggal"
+                aria-label={isEn ? 'Start date' : 'Dari tanggal'}
                 value={customStartDate}
                 onChange={(e) => onChangeCustomStartDate(e.target.value)}
               />
-              <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>s/d</span>
+              <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                {isEn ? 'to' : 's/d'}
+              </span>
               <input
                 type="date"
                 className="form-input custom-date-input"
-                aria-label="Sampai tanggal"
+                aria-label={isEn ? 'End date' : 'Sampai tanggal'}
                 value={customEndDate}
                 onChange={(e) => onChangeCustomEndDate(e.target.value)}
               />
@@ -312,7 +318,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
           ) : financePeriod !== 'all' ? (
             <select
               className="form-select finance-period-select"
-              aria-label="Pilih periode laporan keuangan"
+              aria-label={isEn ? 'Select period' : 'Pilih periode laporan keuangan'}
               value={activePeriodKey}
               onChange={(e) => onSelectPeriodKey(e.target.value)}
             >
@@ -326,7 +332,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         </div>
 
         <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-          {periodEntriesCount} transaksi
+          {periodEntriesCount} {isEn ? 'transactions' : 'transaksi'}
         </span>
       </div>
 
@@ -339,7 +345,8 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               {formatIDR(periodIncome)}
             </div>
             <div className="rekap-sub">
-              {periodIncomeCount} masuk · Kontrak {formatIDR(totalRevenue)}
+              {periodIncomeCount} {isEn ? 'in · Contract' : 'masuk · Kontrak'}{' '}
+              {formatIDR(totalRevenue)}
             </div>
           </div>
 
@@ -349,7 +356,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               {formatIDR(periodExpense)}
             </div>
             <div className="rekap-sub">
-              {periodExpenseCount} keluar &amp; restock
+              {periodExpenseCount} {isEn ? 'out & restock' : 'keluar & restock'}
             </div>
           </div>
 
@@ -362,7 +369,13 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               {formatIDR(periodNet)}
             </div>
             <div className="rekap-sub">
-              {periodIncome > 0 ? `Margin laba ${periodMargin}%` : 'Pendapatan − Beban'}
+              {periodIncome > 0
+                ? isEn
+                  ? `Profit margin ${periodMargin}%`
+                  : `Margin laba ${periodMargin}%`
+                : isEn
+                ? 'Revenue − Expenses'
+                : 'Pendapatan − Beban'}
             </div>
           </div>
 
@@ -375,7 +388,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               {formatIDR(totalReceivables)}
             </div>
             <div className="rekap-sub">
-              {receivables.length} booking belum lunas
+              {receivables.length} {isEn ? 'unpaid bookings' : 'booking belum lunas'}
             </div>
           </div>
         </div>
@@ -396,7 +409,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         <div className="panel-header accounting-panel-header">
           <div className="accounting-select-wrap">
             <label htmlFor="accounting-view-select" className="accounting-select-label">
-              Tampilkan Laporan / Buku:
+              {isEn ? 'View Report / Ledger:' : 'Tampilkan Laporan / Buku:'}
             </label>
             <select
               id="accounting-view-select"
@@ -404,31 +417,49 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
               value={accountingTab}
               onChange={(e) => setAccountingTab(e.target.value as AccountingViewMode)}
             >
-              <optgroup label="Buku Harian & Entri">
+              <optgroup label={isEn ? 'Journal & Entries' : 'Buku Harian & Entri'}>
                 <option value="jurnal-umum">
-                  Jurnal Umum ({generalJournal.length} transaksi)
+                  {isEn
+                    ? `General Journal (${generalJournal.length} entries)`
+                    : `Jurnal Umum (${generalJournal.length} transaksi)`}
                 </option>
               </optgroup>
-              <optgroup label="01 · Laporan Statement">
-                <option value="neraca-keuangan">Neraca Keuangan (Posisi Keuangan)</option>
-                <option value="laba-rugi">Laba dan Rugi</option>
-                <option value="arus-kas">Laporan Alur Kas</option>
+              <optgroup label={isEn ? '01 · Financial Statements' : '01 · Laporan Statement'}>
+                <option value="neraca-keuangan">
+                  {isEn ? 'Balance Sheet (Financial Position)' : 'Neraca Keuangan (Posisi Keuangan)'}
+                </option>
+                <option value="laba-rugi">
+                  {isEn ? 'Profit & Loss Statement' : 'Laba dan Rugi'}
+                </option>
+                <option value="arus-kas">
+                  {isEn ? 'Cash Flow Statement' : 'Laporan Alur Kas'}
+                </option>
               </optgroup>
-              <optgroup label="02 · Buku Besar">
+              <optgroup label={isEn ? '02 · Ledgers' : '02 · Buku Besar'}>
                 <option value="buku-besar-umum">
-                  Buku Besar Umum ({generalLedger.length} akun)
+                  {isEn
+                    ? `General Ledger (${generalLedger.length} accounts)`
+                    : `Buku Besar Umum (${generalLedger.length} akun)`}
                 </option>
                 <option value="buku-besar-klien">
-                  Buku Besar Klien ({clientLedger.rows.length} klien)
+                  {isEn
+                    ? `Client Ledger (${clientLedger.rows.length} clients)`
+                    : `Buku Besar Klien (${clientLedger.rows.length} klien)`}
                 </option>
                 <option value="neraca-saldo">
-                  Neraca Saldo ({trialBalance.rows.length} akun)
+                  {isEn
+                    ? `Trial Balance (${trialBalance.rows.length} accounts)`
+                    : `Neraca Saldo (${trialBalance.rows.length} akun)`}
                 </option>
               </optgroup>
-              <optgroup label="03 · Pajak & Fiskal">
-                <option value="pajak-fiskal">Laporan Pajak &amp; Fiskal (PP 55/2022)</option>
+              <optgroup label={isEn ? '03 · Tax & Fiscal' : '03 · Pajak & Fiskal'}>
+                <option value="pajak-fiskal">
+                  {isEn ? 'Tax & Fiscal Report (PP 55/2022)' : 'Laporan Pajak & Fiskal (PP 55/2022)'}
+                </option>
                 <option value="faktur-pajak">
-                  Data Faktur Pajak · Coretax ({taxReport.taxInvoices.length})
+                  {isEn
+                    ? `Tax Invoices · Coretax (${taxReport.taxInvoices.length})`
+                    : `Data Faktur Pajak · Coretax (${taxReport.taxInvoices.length})`}
                 </option>
               </optgroup>
             </select>
@@ -442,7 +473,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 onClick={onOpenJournalModal}
               >
                 <Plus size={15} />
-                Entri Jurnal
+                {isEn ? 'New Journal Entry' : 'Entri Jurnal'}
               </button>
             )}
             {accountingTab === 'buku-besar-umum' && (
@@ -452,7 +483,9 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 value={selectedAccountCode}
                 onChange={(e) => setSelectedAccountCode(e.target.value)}
               >
-                <option value="all">Semua Akun ({generalLedger.length})</option>
+                <option value="all">
+                  {isEn ? `All Accounts (${generalLedger.length})` : `Semua Akun (${generalLedger.length})`}
+                </option>
                 {generalLedger.map((g) => (
                   <option key={g.account.code} value={g.account.code}>
                     {g.account.code} · {g.account.name}
@@ -462,12 +495,12 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             )}
             {accountingTab === 'buku-besar-klien' && (
               <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#7a5c36', whiteSpace: 'nowrap' }}>
-                Total Piutang: {formatIDR(clientLedger.totalReceivables)}
+                {isEn ? 'Total Receivables:' : 'Total Piutang:'} {formatIDR(clientLedger.totalReceivables)}
               </span>
             )}
             {accountingTab === 'neraca-keuangan' && (
               <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#111111', whiteSpace: 'nowrap' }}>
-                Total Aset: {formatIDR(statements.balanceSheet.totalAssets)}
+                {isEn ? 'Total Assets:' : 'Total Aset:'} {formatIDR(statements.balanceSheet.totalAssets)}
               </span>
             )}
             {accountingTab === 'laba-rugi' && (
