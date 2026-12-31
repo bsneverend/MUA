@@ -155,6 +155,43 @@ export async function trashDriveFile(fileId: string): Promise<void> {
   );
 }
 
+export async function findOrCreateDriveFolderByName(
+  folderName: string,
+  parentId?: string
+): Promise<DriveItem> {
+  const target = folderName.trim();
+  const parts: string[] = [
+    `mimeType = '${DRIVE_FOLDER_MIME}'`,
+    'trashed = false',
+    `name = '${escapeDriveQuery(target)}'`,
+  ];
+  if (parentId) {
+    parts.push(`'${escapeDriveQuery(parentId)}' in parents`);
+  }
+  const params = new URLSearchParams({
+    q: parts.join(' and '),
+    fields: 'files(id,name,mimeType,modifiedTime,webViewLink,parents)',
+    orderBy: 'modifiedTime desc',
+    pageSize: '10',
+  });
+  const data = await fetchWorkspaceApi<{ files?: DriveItem[] }>(
+    `https://www.googleapis.com/drive/v3/files?${params.toString()}`,
+    {},
+    { interactive: true }
+  );
+  if (data.files && data.files.length > 0) {
+    return data.files[0];
+  }
+
+  // Case-insensitive fallback scan of top folders
+  const all = await listDriveFolders({ parentId, pageSize: 80, interactive: true });
+  const normalized = target.toLowerCase();
+  const match = all.find((f) => f.name.trim().toLowerCase() === normalized);
+  if (match) return match;
+
+  return createDriveFolder(target, parentId);
+}
+
 export function formatDriveFileSize(sizeStr?: string): string {
   const bytes = Number(sizeStr || 0);
   if (!Number.isFinite(bytes) || bytes <= 0) return '';

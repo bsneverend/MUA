@@ -39,11 +39,16 @@ import {
 } from '../utils/invoicePdf';
 import {
   downloadFinanceReportPdf,
+  generateFinanceReportPdf,
   formatPeriodLabel,
   getWeekKeyFromDate,
   type FinancePeriodMode,
   type FinanceReportSelection,
 } from '../utils/financeReportPdf';
+import {
+  findOrCreateDriveFolderByName,
+  uploadFileToDrive,
+} from '../services/googleDrive';
 import {
   INDONESIAN_COA,
   PPN_KELUARAN_CODE,
@@ -347,6 +352,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     ).padStart(2, '0')}`;
   });
   const [exportingFinancePdf, setExportingFinancePdf] = useState(false);
+  const [archivingFinanceDrive, setArchivingFinanceDrive] = useState(false);
+  const [financeDriveNotice, setFinanceDriveNotice] = useState<{
+    ok: boolean;
+    text: string;
+    link?: string;
+  } | null>(null);
   const [exportingInvPdf, setExportingInvPdf] = useState(false);
 
   const [newInv, setNewInv] = useState({
@@ -1496,8 +1507,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return Object.values(groups).sort((a, b) => b.key.localeCompare(a.key));
   }, [ledgerEntries, periodEntries, financePeriod, adminLang]);
 
-  const handleExportFinancePdf = async (selection?: FinanceReportSelection) => {
-    setExportingFinancePdf(true);
+  const handleExportFinancePdf = async (
+    selection?: FinanceReportSelection,
+    options?: { archiveToDrive?: boolean; downloadPdf?: boolean }
+  ) => {
+    const shouldDownload = options?.downloadPdf !== false;
+    const shouldArchive = Boolean(options?.archiveToDrive);
+    if (shouldDownload) setExportingFinancePdf(true);
+    if (shouldArchive) {
+      setArchivingFinanceDrive(true);
+      setFinanceDriveNotice(null);
+    }
     try {
       const hasCustomOverride = Boolean(
         selection?.customStartDate && selection?.customEndDate
@@ -1566,7 +1586,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           expense: p.expense,
         }));
 
-      await downloadFinanceReportPdf({
+      const pdfPayload = {
         mode: expMode,
         periodKey: expPeriodKey,
         periodLabel: expPeriodLabel,
@@ -1601,11 +1621,50 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           address: siteContent.footerAddress,
         },
         formatSettings: printSettings?.finance,
-      });
+      };
+
+      if (shouldDownload) {
+        await downloadFinanceReportPdf(pdfPayload);
+      }
+
+      if (shouldArchive) {
+        try {
+          const { blob, filename } = generateFinanceReportPdf(pdfPayload);
+          const folder = await findOrCreateDriveFolderByName('Financial Reports');
+          const uploaded = await uploadFileToDrive(blob, {
+            fileName: filename,
+            mimeType: 'application/pdf',
+            parentFolderId: folder.id,
+          });
+          setFinanceDriveNotice({
+            ok: true,
+            text:
+              adminLang === 'en'
+                ? `Archived "${uploaded.name}" to Google Drive → Financial Reports.`
+                : `Berhasil diarsipkan "${uploaded.name}" ke Google Drive → Financial Reports.`,
+            link: uploaded.webViewLink,
+          });
+        } catch (driveErr) {
+          setFinanceDriveNotice({
+            ok: false,
+            text:
+              driveErr instanceof Error
+                ? driveErr.message
+                : adminLang === 'en'
+                ? 'Failed to archive PDF to Google Drive.'
+                : 'Gagal mengarsipkan PDF ke Google Drive.',
+          });
+        }
+      }
     } catch {
-      alert('Gagal membuat PDF laporan keuangan. Silakan coba lagi.');
+      alert(
+        adminLang === 'en'
+          ? 'Failed to generate financial report PDF. Please try again.'
+          : 'Gagal membuat PDF laporan keuangan. Silakan coba lagi.'
+      );
     } finally {
-      setExportingFinancePdf(false);
+      if (shouldDownload) setExportingFinancePdf(false);
+      if (shouldArchive) setArchivingFinanceDrive(false);
     }
   };
 
@@ -3433,7 +3492,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onDeleteExpense={onDeleteExpense}
             onPreviewReceipt={setReceiptPreview}
             exportingPdf={exportingFinancePdf}
-            onExportCustomPdf={handleExportFinancePdf}
+            archivingDrive={archivingFinanceDrive}
+            driveArchiveNotice={financeDriveNotice}
+            onClearDriveNotice={() => setFinanceDriveNotice(null)}
+            onExportCustomPdf={(sel, autoArchive) =>
+              void handleExportFinancePdf(sel, {
+                downloadPdf: true,
+                archiveToDrive: Boolean(autoArchive),
+              })
+            }
+            onArchiveToDrive={(sel) =>
+              void handleExportFinancePdf(sel, {
+                downloadPdf: false,
+                archiveToDrive: true,
+              })
+            }
           />
         )}
 

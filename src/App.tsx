@@ -8,6 +8,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import {
+  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
@@ -15,7 +16,7 @@ import {
 } from 'firebase/auth';
 import { Lock, ArrowLeft } from 'lucide-react';
 import { auth, db, googleProvider } from './firebase';
-import { clearAccessToken } from './services/googleAuth';
+import { clearAccessToken, setAccessToken } from './services/googleAuth';
 import { PublicWebsite } from './components/PublicWebsite';
 import { AdminDashboard } from './components/AdminDashboard';
 import {
@@ -265,7 +266,11 @@ export function App() {
   const handleGoogleSignIn = async () => {
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const result = await signInWithPopup(auth, googleProvider);
+      const cred = GoogleAuthProvider.credentialFromResult(result);
+      if (cred?.accessToken) {
+        setAccessToken(cred.accessToken);
+      }
     } catch (err) {
       setAuthError(
         err instanceof Error

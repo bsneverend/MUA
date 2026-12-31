@@ -146,50 +146,59 @@ export async function getAccessToken(
   if (!options.interactive) throw new Error('Not authenticated');
 
   const clientId = getConfiguredClientId();
-  if (!clientId) {
-    throw new Error(
-      'Google OAuth Client ID belum diatur. Masukkan OAuth Web Client ID (*.apps.googleusercontent.com) di Pengaturan Koneksi Google Drive.'
-    );
-  }
+  if (clientId) {
+    if (!authInitialized || initializedClientId !== clientId) initGoogleAuth(clientId);
+    if (tokenClient) {
+      if (inFlightRequest) return inFlightRequest;
 
-  if (!authInitialized || initializedClientId !== clientId) initGoogleAuth(clientId);
-  if (!tokenClient) {
-    throw new Error(
-      'Google Identity Services belum siap. Muat ulang halaman lalu klik tombol Hubungkan Google Drive.'
-    );
-  }
-  if (inFlightRequest) return inFlightRequest;
+      const client = tokenClient;
+      inFlightRequest = new Promise<string>((resolve, reject) => {
+        const tid = window.setTimeout(() => {
+          if (!pendingReject) return;
+          pendingResolve = pendingReject = inFlightRequest = null;
+          reject(new Error('timeout: Popup otorisasi Google Drive melebihi batas waktu.'));
+        }, AUTH_TIMEOUT_MS);
 
-  const client = tokenClient;
-  inFlightRequest = new Promise<string>((resolve, reject) => {
-    const tid = window.setTimeout(() => {
-      if (!pendingReject) return;
-      pendingResolve = pendingReject = inFlightRequest = null;
-      reject(new Error('timeout: Popup otorisasi Google Drive melebihi batas waktu.'));
-    }, AUTH_TIMEOUT_MS);
-
-    pendingResolve = (t) => {
-      window.clearTimeout(tid);
-      inFlightRequest = null;
-      resolve(t);
-    };
-    pendingReject = (e) => {
-      window.clearTimeout(tid);
-      inFlightRequest = null;
-      reject(e);
-    };
-    try {
-      const reqCfg: { prompt?: string; hint?: string } = {};
-      if (options.prompt !== undefined) reqCfg.prompt = options.prompt;
-      if (options.hint) reqCfg.hint = options.hint;
-      client.requestAccessToken(reqCfg);
-    } catch (err) {
-      window.clearTimeout(tid);
-      pendingResolve = pendingReject = inFlightRequest = null;
-      reject(err instanceof Error ? err : new Error(String(err)));
+        pendingResolve = (t) => {
+          window.clearTimeout(tid);
+          inFlightRequest = null;
+          resolve(t);
+        };
+        pendingReject = (e) => {
+          window.clearTimeout(tid);
+          inFlightRequest = null;
+          reject(e);
+        };
+        try {
+          const reqCfg: { prompt?: string; hint?: string } = {};
+          if (options.prompt !== undefined) reqCfg.prompt = options.prompt;
+          if (options.hint) reqCfg.hint = options.hint;
+          client.requestAccessToken(reqCfg);
+        } catch (err) {
+          window.clearTimeout(tid);
+          pendingResolve = pendingReject = inFlightRequest = null;
+          reject(err instanceof Error ? err : new Error(String(err)));
+        }
+      });
+      return inFlightRequest;
     }
-  });
-  return inFlightRequest;
+  }
+
+  // Fallback: seed Drive access token directly via Firebase Google Sign-In popup
+  // (works out-of-the-box with zero manual OAuth Client ID setup)
+  const [{ GoogleAuthProvider, signInWithPopup }, { auth, googleProvider }] = await Promise.all([
+    import('firebase/auth'),
+    import('../firebase'),
+  ]);
+  const result = await signInWithPopup(auth, googleProvider);
+  const cred = GoogleAuthProvider.credentialFromResult(result);
+  if (!cred?.accessToken) {
+    throw new Error(
+      'Izin akses Google Drive tidak diterima. Silakan pilih akun makeupartistbyagungayu@gmail.com dan izinkan akses Google Drive.'
+    );
+  }
+  setAccessToken(cred.accessToken);
+  return cred.accessToken;
 }
 
 export async function fetchWorkspaceApi<T = unknown>(
