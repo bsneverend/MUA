@@ -168,11 +168,12 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
   const [editLangTab, setEditLangTab] = useState<'id' | 'en'>('en');
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [audioUploadError, setAudioUploadError] = useState('');
+  const [musicPreviewError, setMusicPreviewError] = useState('');
 
   useEffect(() => {
-    return () => {
-      ambientAudio.stopAndRelease();
-    };
+    return ambientAudio.subscribe((st) => {
+      setPreviewPlaying(st === 'playing');
+    });
   }, []);
 
   const artistProfileDraft: ArtistProfile = {
@@ -209,6 +210,7 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
       ...(draft.musicConfig || {}),
       ...patch,
     };
+    setMusicPreviewError('');
     setDraft((prev) => ({
       ...prev,
       musicConfig: nextMusic,
@@ -254,14 +256,31 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
   };
 
   const handleToggleMusicPreview = async () => {
+    setMusicPreviewError('');
     if (previewPlaying) {
-      ambientAudio.stopAndRelease();
+      ambientAudio.mute();
       setPreviewPlaying(false);
+      return;
+    }
+    if (musicDraft.preset === 'custom-audio' && !musicDraft.customAudioUrl?.trim()) {
+      setMusicPreviewError(
+        adminLang === 'en'
+          ? 'Please enter an audio URL (.mp3/.m4a) or upload an audio file first.'
+          : 'Masukkan link audio (.mp3/.m4a) atau upload file audio terlebih dahulu.'
+      );
       return;
     }
     ambientAudio.configure({ ...musicDraft, enabled: true });
     const ok = await ambientAudio.tryStart(true);
     setPreviewPlaying(ok);
+    if (!ok) {
+      setMusicPreviewError(
+        ambientAudio.getLastError() ||
+          (adminLang === 'en'
+            ? 'Unable to start audio. Check device volume or try another track.'
+            : 'Audio tidak dapat diputar. Pastikan volume perangkat aktif atau coba pilih lagu lain.')
+      );
+    }
   };
 
   const handleSaveAll = () => {
@@ -2118,6 +2137,22 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
             </button>
           </div>
           <div className="panel-body">
+            {musicPreviewError && (
+              <div
+                role="alert"
+                style={{
+                  marginBottom: 14,
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: '#faf2f2',
+                  border: '1px solid #e0c1c1',
+                  color: '#8c2f2f',
+                  fontSize: '0.8rem',
+                }}
+              >
+                {musicPreviewError}
+              </div>
+            )}
             <div className="form-grid" style={{ marginBottom: 16 }}>
               <label
                 style={{
@@ -2137,7 +2172,11 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                   checked={musicDraft.enabled}
                   onChange={(e) => updateMusicConfig({ enabled: e.target.checked })}
                 />
-                <span>Aktifkan musik latar di website publik</span>
+                <span>
+                  {adminLang === 'en'
+                    ? 'Enable background music on Website & Studio Admin'
+                    : 'Aktifkan musik latar di Website Publik & Studio Admin'}
+                </span>
               </label>
 
               <label

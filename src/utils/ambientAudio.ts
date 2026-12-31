@@ -198,7 +198,11 @@ const SYNTH_PROFILES: Record<Exclude<MusicPresetId, 'custom-audio'>, PresetSynth
 };
 
 const STEPS_PER_CHORD = 6;
-const BASE_SYNTH_GAIN = 0.38;
+const BASE_SYNTH_GAIN = 0.95;
+
+// Tiny silent WAV (44 bytes) to unlock iOS Safari media playback channel even when side ringer switch is muted
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 class AmbientAudioEngine {
   private ctx: AudioContext | null = null;
@@ -206,17 +210,23 @@ class AmbientAudioEngine {
   private dryGain: GainNode | null = null;
   private convolver: ConvolverNode | null = null;
   private htmlAudio: HTMLAudioElement | null = null;
+  private iosUnlocker: HTMLAudioElement | null = null;
   private timerId: number | null = null;
   private chordIndex = 0;
   private stepInChord = 0;
   private isMutedByUser = false;
   private isRunning = false;
   private state: AmbientAudioState = 'blocked';
+  private lastError: string | null = null;
   private listeners = new Set<StateListener>();
   private config: WebsiteMusicConfig = { ...DEFAULT_MUSIC_CONFIG };
 
   public getState(): AmbientAudioState {
     return this.state;
+  }
+
+  public getLastError(): string | null {
+    return this.lastError;
   }
 
   public getConfig(): WebsiteMusicConfig {
@@ -237,6 +247,34 @@ class AmbientAudioEngine {
     this.listeners.forEach((fn) => fn(next));
   }
 
+  private unlockIosMediaChannel() {
+    if (typeof window === 'undefined') return;
+    try {
+      if (!this.iosUnlocker) {
+        const el = new Audio(SILENT_WAV_DATA_URI);
+        el.loop = true;
+        el.volume = 0.01;
+        el.setAttribute('playsinline', 'true');
+        this.iosUnlocker = el;
+      }
+      if (this.iosUnlocker.paused) {
+        void this.iosUnlocker.play().catch(() => {});
+      }
+    } catch {
+      // Ignore unlocker errors
+    }
+  }
+
+  private pauseIosMediaChannel() {
+    if (this.iosUnlocker) {
+      try {
+        this.iosUnlocker.pause();
+      } catch {
+        // Ignore
+      }
+    }
+  }
+
   public configure(nextConfig: Partial<WebsiteMusicConfig>) {
     const prev = this.config;
     const merged: WebsiteMusicConfig = {
@@ -254,9 +292,10 @@ class AmbientAudioEngine {
     if (this.masterGain && this.ctx && this.state === 'playing') {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.linearRampToValueAtTime(
+      this.masterGain.gain.setTargetAtTime(
         BASE_SYNTH_GAIN * this.config.volume,
-        now + 0.2
+        now,
+        0.08
       );
     }
     if (this.htmlAudio) {
@@ -265,7 +304,6 @@ class AmbientAudioEngine {
 
     if (!merged.enabled) {
       this.stopAndRelease();
-      this.setState('muted');
       return;
     }
 
@@ -277,7 +315,7 @@ class AmbientAudioEngine {
     }
   }
 
-  private createImpulseResponse(ctx: AudioContext, duration = 2.6, decay = 2.8): AudioBuffer {
+  private createImpulseResponse(ctx: AudioContext, duration = 2.0, decay = 2.4): AudioBuffer {
     const sampleRate = ctx.sampleRate;
     const length = Math.floor(sampleRate * duration);
     const impulse = ctx.createBuffer(2, length, sampleRate);
@@ -296,7 +334,7 @@ class AmbientAudioEngine {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
-    if (this.ctx) return this.ctx;
+    if (this.ctx && this.ctx.state !== 'closed') return this.ctx;
 
     const AudioCtx =
       window.AudioContext ||
@@ -305,14 +343,21 @@ class AmbientAudioEngine {
     if (!AudioCtx) return null;
 
     const ctx = new AudioCtx();
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.setValueAtTime(-14, ctx.currentTime);
+    compressor.knee.setValueAtTime(18, ctx.currentTime);
+    compressor.ratio.setValueAtTime(3.5, ctx.currentTime);
+    compressor.attack.setValueAtTime(0.005, ctx.currentTime);
+    compressor.release.setValueAtTime(0.18, ctx.currentTime);
+
     const masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
 
     const dryGain = ctx.createGain();
-    dryGain.gain.setValueAtTime(0.58, ctx.currentTime);
+    dryGain.gain.setValueAtTime(0.85, ctx.currentTime);
 
     const wetGain = ctx.createGain();
-    wetGain.gain.setValueAtTime(0.52, ctx.currentTime);
+    wetGain.gain.setValueAtTime(0.45, ctx.currentTime);
 
     const convolver = ctx.createConvolver();
     convolver.buffer = this.createImpulseResponse(ctx);
@@ -320,7 +365,8 @@ class AmbientAudioEngine {
     dryGain.connect(masterGain);
     convolver.connect(wetGain);
     wetGain.connect(masterGain);
-    masterGain.connect(ctx.destination);
+    masterGain.connect(compressor);
+    compressor.connect(ctx.destination);
 
     this.ctx = ctx;
     this.masterGain = masterGain;
@@ -355,17 +401,17 @@ class AmbientAudioEngine {
     osc2.frequency.setValueAtTime(freq * 2, startTime);
 
     const osc2Gain = ctx.createGain();
-    osc2Gain.gain.setValueAtTime(0.11, startTime);
+    osc2Gain.gain.setValueAtTime(0.18, startTime);
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(profile.filterStart, startTime);
-    filter.frequency.exponentialRampToValueAtTime(profile.filterEnd, startTime + duration);
+    filter.frequency.setValueAtTime(Math.max(2200, profile.filterStart * 1.4), startTime);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(750, profile.filterEnd * 1.4), startTime + duration);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, startTime);
     env.gain.linearRampToValueAtTime(velocity, startTime + profile.attack);
-    env.gain.exponentialRampToValueAtTime(0.0008, startTime + duration);
+    env.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
 
     osc1.connect(filter);
     osc2.connect(osc2Gain);
@@ -395,14 +441,14 @@ class AmbientAudioEngine {
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(idx === 0 ? 320 : 620, startTime);
+      filter.frequency.setValueAtTime(idx === 0 ? 520 : 1100, startTime);
 
       const env = ctx.createGain();
-      const peak = idx === 0 ? 0.095 : 0.042;
+      const peak = idx === 0 ? 0.19 : 0.095;
       env.gain.setValueAtTime(0.0001, startTime);
-      env.gain.linearRampToValueAtTime(peak, startTime + 1.8);
-      env.gain.setValueAtTime(peak * 0.85, startTime + Math.max(2.0, duration - 1.6));
-      env.gain.exponentialRampToValueAtTime(0.0005, startTime + duration + 0.4);
+      env.gain.linearRampToValueAtTime(peak, startTime + 0.9);
+      env.gain.setValueAtTime(peak * 0.85, startTime + Math.max(1.2, duration - 1.2));
+      env.gain.exponentialRampToValueAtTime(0.0008, startTime + duration + 0.35);
 
       oscA.connect(filter);
       oscB.connect(filter);
@@ -412,30 +458,30 @@ class AmbientAudioEngine {
 
       oscA.start(startTime);
       oscB.start(startTime);
-      oscA.stop(startTime + duration + 0.5);
-      oscB.stop(startTime + duration + 0.5);
+      oscA.stop(startTime + duration + 0.45);
+      oscB.stop(startTime + duration + 0.45);
     });
   }
 
   private scheduleTick() {
     if (!this.ctx || !this.isRunning || this.ctx.state !== 'running') return;
     const profile = this.getActiveSynthProfile();
-    const now = this.ctx.currentTime + 0.04;
+    const now = this.ctx.currentTime + 0.03;
     const chord = profile.chords[this.chordIndex % profile.chords.length];
 
     if (this.stepInChord === 0) {
       this.playWarmPadChord(chord.pad, chord.bass, now, profile.stepSeconds * STEPS_PER_CHORD);
-      this.playSynthNote(chord.bass * 2, now, 0.14, profile, 4.2);
+      this.playSynthNote(chord.bass * 2, now, 0.28, profile, 3.8);
     }
 
     const arpFreq = chord.arp[this.stepInChord % chord.arp.length];
     if (this.stepInChord !== 4 || this.chordIndex % 2 === 0) {
-      const velocity = this.stepInChord === 0 ? 0.21 : this.stepInChord === 2 ? 0.17 : 0.13;
+      const velocity = this.stepInChord === 0 ? 0.42 : this.stepInChord === 2 ? 0.35 : 0.28;
       this.playSynthNote(arpFreq, now, velocity, profile);
     }
 
     if (this.stepInChord === 3 && this.chordIndex % 2 === 1) {
-      this.playSynthNote(arpFreq * 2, now + 0.12, 0.065, profile, 3.8);
+      this.playSynthNote(arpFreq * 2, now + 0.12, 0.16, profile, 3.4);
     }
 
     this.stepInChord += 1;
@@ -478,6 +524,7 @@ class AmbientAudioEngine {
   private stopCurrentPlayback() {
     this.stopSynthLoop();
     this.stopHtmlAudio();
+    this.pauseIosMediaChannel();
     if (this.ctx && this.masterGain) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
@@ -489,24 +536,31 @@ class AmbientAudioEngine {
     if (typeof window === 'undefined' || !url.trim()) return false;
     this.stopSynthLoop();
     this.stopHtmlAudio();
+    this.lastError = null;
 
     const audio = new Audio(url.trim());
     audio.loop = true;
     audio.volume = Math.min(1, Math.max(0.05, this.config.volume));
     audio.preload = 'auto';
+    audio.setAttribute('playsinline', 'true');
     this.htmlAudio = audio;
 
     try {
       await audio.play();
       this.setState('playing');
       return true;
-    } catch {
+    } catch (err) {
+      this.lastError =
+        err instanceof Error
+          ? `Audio custom gagal diputar (${err.name}). Pastikan link mengarah langsung ke file .mp3 / .m4a atau upload file audio.`
+          : 'Audio custom gagal diputar. Pastikan link valid (.mp3/.m4a).';
       this.setState('blocked');
       return false;
     }
   }
 
   public async tryStart(fromUserGesture = false): Promise<boolean> {
+    this.lastError = null;
     if (!this.config.enabled && !fromUserGesture) {
       this.setState('muted');
       return false;
@@ -521,17 +575,22 @@ class AmbientAudioEngine {
     }
 
     // Custom MP3 / audio URL mode
-    if (
-      this.config.preset === 'custom-audio' &&
-      this.config.customAudioUrl &&
-      this.config.customAudioUrl.trim()
-    ) {
-      return this.tryStartCustomAudio(this.config.customAudioUrl);
+    if (this.config.preset === 'custom-audio') {
+      if (this.config.customAudioUrl && this.config.customAudioUrl.trim()) {
+        return this.tryStartCustomAudio(this.config.customAudioUrl);
+      }
+      this.lastError = 'URL atau file audio custom belum diisi.';
+      this.setState('blocked');
+      return false;
     }
 
     this.stopHtmlAudio();
+    if (fromUserGesture) {
+      this.unlockIosMediaChannel();
+    }
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) {
+      this.lastError = 'Browser tidak mendukung Web Audio API.';
       this.setState('muted');
       return false;
     }
@@ -551,7 +610,7 @@ class AmbientAudioEngine {
       this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
       this.masterGain.gain.linearRampToValueAtTime(
         BASE_SYNTH_GAIN * this.config.volume,
-        now + 1.0
+        now + 0.45
       );
       this.startSynthLoop();
       this.setState('playing');
@@ -565,11 +624,12 @@ class AmbientAudioEngine {
   public mute(): void {
     this.isMutedByUser = true;
     this.stopHtmlAudio();
+    this.pauseIosMediaChannel();
     if (this.ctx && this.masterGain) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-      this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.35);
+      this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.25);
     }
     this.stopSynthLoop();
     this.setState('muted');
@@ -585,7 +645,8 @@ class AmbientAudioEngine {
 
   public stopAndRelease(): void {
     this.stopCurrentPlayback();
-    if (this.ctx) {
+    this.setState('muted');
+    if (this.ctx && this.ctx.state === 'running') {
       try {
         void this.ctx.suspend();
       } catch {

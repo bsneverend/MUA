@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   LayoutDashboard,
   Calendar,
@@ -23,7 +23,10 @@ import {
   Upload,
   Database,
   Camera,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { ambientAudio, type AmbientAudioState } from '../utils/ambientAudio';
 import {
   inferJournalClassification,
   requestJournalAiSuggestion,
@@ -55,6 +58,7 @@ import {
 import { downloadInventoryReportPdf } from '../utils/inventoryPdf';
 import {
   DEFAULT_ADMIN_LABELS,
+  DEFAULT_MUSIC_CONFIG,
   DEFAULT_PRINT_SETTINGS,
   BRAND_TIERS,
   PRODUCT_TYPES,
@@ -217,6 +221,65 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setDraftLabels(labels);
     setLabelModalOpen(true);
   };
+
+  // Ambient Background Music in Studio Admin (synced with Website musicConfig)
+  const musicConfig = {
+    ...DEFAULT_MUSIC_CONFIG,
+    ...(siteContent.musicConfig || {}),
+  };
+  const [audioState, setAudioState] = useState<AmbientAudioState>(() =>
+    ambientAudio.getState()
+  );
+
+  useEffect(() => {
+    ambientAudio.configure(musicConfig);
+    const unsubscribe = ambientAudio.subscribe(setAudioState);
+    let unlocked = false;
+
+    const removeUnlockListeners = () => {
+      window.removeEventListener('pointerdown', unlockOnInteraction);
+      window.removeEventListener('touchstart', unlockOnInteraction);
+      window.removeEventListener('keydown', unlockOnInteraction);
+    };
+
+    const unlockOnInteraction = (ev: Event) => {
+      if (unlocked) return;
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest?.('.sound-toggle-btn')) {
+        unlocked = true;
+        removeUnlockListeners();
+        return;
+      }
+      unlocked = true;
+      removeUnlockListeners();
+      void ambientAudio.tryStart(true);
+    };
+
+    if (musicConfig.enabled && musicConfig.autoplay) {
+      void ambientAudio.tryStart(false).then((started) => {
+        if (started) {
+          unlocked = true;
+        } else {
+          window.addEventListener('pointerdown', unlockOnInteraction, { passive: true });
+          window.addEventListener('touchstart', unlockOnInteraction, { passive: true });
+          window.addEventListener('keydown', unlockOnInteraction, { passive: true });
+        }
+      });
+    } else if (!musicConfig.enabled) {
+      ambientAudio.stopAndRelease();
+    }
+
+    return () => {
+      removeUnlockListeners();
+      unsubscribe();
+    };
+  }, [
+    musicConfig.enabled,
+    musicConfig.autoplay,
+    musicConfig.preset,
+    musicConfig.customAudioUrl,
+    musicConfig.volume,
+  ]);
   const [bookingSearch, setBookingSearch] = useState('');
   const [bookingSort, setBookingSort] = useState<'date-asc' | 'date-desc' | 'book-asc' | 'book-desc' | 'name' | 'price-desc' | 'status'>('date-asc');
   const [paymentItem, setPaymentItem] = useState<BookingItem | null>(null);
@@ -1681,6 +1744,43 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <p className="admin-page-sub">{labels[activeTab].pageSubtitle}</p>
           </div>
           <div className="toolbar">
+            {musicConfig.enabled && (
+              <button
+                type="button"
+                className={`sound-toggle-btn ${
+                  audioState === 'playing' ? 'is-playing' : ''
+                }`}
+                onClick={() => void ambientAudio.toggle()}
+                aria-label={
+                  audioState === 'playing'
+                    ? adminLang === 'en'
+                      ? 'Mute studio music'
+                      : 'Matikan musik studio'
+                    : adminLang === 'en'
+                    ? 'Play studio music'
+                    : 'Putar musik studio'
+                }
+                title={
+                  audioState === 'playing'
+                    ? adminLang === 'en'
+                      ? 'Mute studio music'
+                      : 'Matikan musik studio'
+                    : adminLang === 'en'
+                    ? 'Play studio music'
+                    : 'Putar musik studio'
+                }
+              >
+                {audioState === 'playing' ? (
+                  <span className="sound-eq" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                ) : (
+                  <VolumeX size={14} />
+                )}
+              </button>
+            )}
             <div className="lang-switch" role="group" aria-label={ui.langSwitchAria}>
               <button
                 type="button"
@@ -5530,6 +5630,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <span>{labels.profile.mobileLabel}</span>
         </button>
       </nav>
+
+      {musicConfig.enabled && musicConfig.autoplay && audioState === 'blocked' && (
+        <button
+          type="button"
+          className="sound-unlock-pill"
+          onClick={() => void ambientAudio.tryStart(true)}
+          aria-label={adminLang === 'en' ? 'Play studio music' : 'Putar musik studio'}
+        >
+          <Volume2 size={14} />
+          <span>{adminLang === 'en' ? 'Play Music' : 'Putar Musik'}</span>
+        </button>
+      )}
     </div>
   );
 };
