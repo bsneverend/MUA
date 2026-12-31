@@ -287,7 +287,11 @@ function renderDonutCanvasDataUrl(income: number, expense: number): string | nul
     ctx.font = '600 18px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(total <= 0 ? 'BELUM ADA DATA' : 'MARGIN LABA', cx, cy - 18);
+    ctx.fillText(
+      total <= 0 ? 'BELUM ADA DATA' : net >= 0 ? 'SURPLUS KAS' : 'DEFISIT KAS',
+      cx,
+      cy - 18
+    );
 
     ctx.fillStyle = net < 0 ? '#8c2f2f' : '#111111';
     ctx.font = '700 42px sans-serif';
@@ -635,7 +639,7 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
     doc.rect(lx, ly - 2.4, 2.5, 2.5, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(34, 34, 34);
-    doc.text(`Pendapatan (${incomePct}%)`, lx + 4, ly);
+    doc.text(`Kas Masuk (${incomePct}%)`, lx + 4, ly);
     doc.setTextColor(47, 107, 71);
     doc.text(formatIDR(payload.income), pageW - marginX - 5, ly, { align: 'right' });
 
@@ -643,7 +647,7 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
     doc.setFillColor(34, 34, 34);
     doc.rect(lx, ly - 2.4, 2.5, 2.5, 'F');
     doc.setTextColor(34, 34, 34);
-    doc.text(`Beban (${expensePct}%)`, lx + 4, ly);
+    doc.text(`Kas Keluar (${expensePct}%)`, lx + 4, ly);
     doc.text(formatIDR(payload.expense), pageW - marginX - 5, ly, { align: 'right' });
 
     ly += 4.2;
@@ -652,7 +656,7 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
     ly += 5;
 
     doc.setTextColor(17, 17, 17);
-    doc.text(`Laba Bersih (${marginPct}%)`, lx, ly);
+    doc.text(`${net >= 0 ? 'Surplus Kas' : 'Defisit Kas'} (${marginPct}%)`, lx, ly);
     doc.setTextColor(net >= 0 ? 47 : 140, net >= 0 ? 107 : 47, net >= 0 ? 71 : 47);
     doc.text(formatIDR(net), pageW - marginX - 5, ly, { align: 'right' });
 
@@ -665,7 +669,7 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
         .slice(0, 3)
         .map((c) => `${c.category}: ${c.pct}%`)
         .join(' · ');
-      doc.text(doc.splitTextToSize(`Beban terbesar: ${topCats}`, pageW - marginX - 6 - lx), lx, ly);
+      doc.text(doc.splitTextToSize(`Pengeluaran terbesar: ${topCats}`, pageW - marginX - 6 - lx), lx, ly);
     }
 
     y += chartH + 7;
@@ -711,6 +715,18 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
         topBorder: true,
       }
     );
+    if (payload.income > is.totalRevenue) {
+      y += 2;
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(7);
+      doc.setTextColor(100, 100, 100);
+      const dpNote = doc.splitTextToSize(
+        'Catatan SAK EMKM: DP klien yang belum lunas (akun 2-101) tercatat di Arus Kas & Neraca (Liabilitas), dan otomatis diakui sebagai Pendapatan Usaha (4-1xx) saat pelunasan diposting.',
+        contentW
+      );
+      doc.text(dpNote, marginX, y + 3);
+      y += dpNote.length * 3.5 + 2;
+    }
     y += 7;
   }
 
