@@ -23,7 +23,6 @@ import {
   Upload,
   Database,
   Camera,
-  Volume2,
   VolumeX,
 } from 'lucide-react';
 import { ambientAudio, type AmbientAudioState } from '../utils/ambientAudio';
@@ -5631,18 +5630,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <span>{labels.profile.mobileLabel}</span>
         </button>
       </nav>
-
-      {musicConfig.enabled && musicConfig.autoplay && audioState === 'blocked' && (
-        <button
-          type="button"
-          className="sound-unlock-pill"
-          onClick={() => void ambientAudio.tryStart(true)}
-          aria-label={adminLang === 'en' ? 'Play studio music' : 'Putar musik studio'}
-        >
-          <Volume2 size={14} />
-          <span>{adminLang === 'en' ? 'Play Music' : 'Putar Musik'}</span>
-        </button>
-      )}
 
       <AiAssistantWidget
         mode="studio"

@@ -9,7 +9,6 @@ import {
   Camera,
   Mail,
   Phone,
-  Volume2,
   VolumeX,
   X,
   LayoutDashboard,
@@ -931,17 +930,6 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           </div>
         </div>
       </footer>
-
-      {musicConfig.enabled && musicConfig.autoplay && audioState === 'blocked' && (
-        <button
-          type="button"
-          className="sound-unlock-pill"
-          onClick={() => void ambientAudio.tryStart(true)}
-        >
-          <Volume2 size={14} />
-          <span>{t.soundTapToPlay}</span>
-        </button>
-      )}
 
       {/* Certificate Preview Lightbox */}
       {previewCert && (
