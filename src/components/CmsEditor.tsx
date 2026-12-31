@@ -2375,6 +2375,7 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                       <iframe
                         width="100%"
                         height="168"
+                        referrerPolicy="strict-origin-when-cross-origin"
                         src={`https://www.youtube.com/embed/${encodeURIComponent(ytId)}?rel=0&modestbranding=1&playsinline=1`}
                         title="YouTube Music Preview"
                         allow="autoplay; encrypted-media; picture-in-picture"

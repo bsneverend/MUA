@@ -641,11 +641,12 @@ class AmbientAudioEngine {
     const iframe = document.createElement('iframe');
     iframe.width = '200';
     iframe.height = '112';
-    iframe.src = src;
     iframe.title = 'Background Music';
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
     iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
     iframe.setAttribute('playsinline', 'true');
     iframe.style.border = '0';
+    iframe.src = src;
     iframe.onload = () => {
       const vol = Math.round(this.config.volume * 100);
       this.postYouTubeCommand('unMute');
