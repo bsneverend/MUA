@@ -688,9 +688,8 @@ const WA_COOLDOWN_MS = 12 * 60 * 60 * 1000; // 12 hours per sender
 
 function buildDefaultWaGreetingText(baseUrl) {
   const cleanOrigin = (baseUrl || waRuntimeConfig.publicBaseUrl).replace(/\/+$/, '');
-  const brand = waRuntimeConfig.brandName || 'Make Up Artist Byagnayu';
   return [
-    `Halo, terima kasih telah menghubungi *${brand}* 🤍`,
+    `Halo, terima kasih telah menghubungi *Makeupartist.Byagnayu* 🤍`,
     `Silakan kunjungi informasi lengkap layanan kami di bawah ini:`,
     ``,
     `🌐 *Website & Portofolio:*`,
@@ -699,12 +698,13 @@ function buildDefaultWaGreetingText(baseUrl) {
     `📅 *Link Reservasi Jadwal:*`,
     `${cleanOrigin}/?reserve=1`,
     ``,
-    `📄 *Daftar Paket & Layanan (PDF · ID & EN):*`,
+    `📄 *Daftar Paket & Layanan :*`,
     `${cleanOrigin}/api/pricelist.pdf`,
     ``,
+    `Kami akan segera membalas pesan Anda.`,
     `——————————————`,
     ``,
-    `Hello, thank you for contacting *${brand}* 🤍`,
+    `Hello, thank you for contacting *Makeupartist.Byagnayu* 🤍`,
     `Please explore our full portfolio, booking link, and bilingual rate card below:`,
     ``,
     `🌐 *Website & Portfolio:*`,
@@ -713,11 +713,57 @@ function buildDefaultWaGreetingText(baseUrl) {
     `📅 *Direct Reservation Link:*`,
     `${cleanOrigin}/?reserve=1`,
     ``,
-    `📄 *Service Packages & Rate Card (PDF · ID & EN):*`,
+    `📄 *Service Packages & Rate Card :*`,
     `${cleanOrigin}/api/pricelist.pdf`,
     ``,
-    `Kami akan segera membalas pesan Anda. / We will reply to your message shortly.`,
+    `We will reply to your message shortly.`,
   ].join('\n');
+}
+
+const PRICELIST_ID_TO_EN = {
+  '3.5 – 4 Jam · Akad & Resepsi': '3.5 - 4 Hours · Ceremony & Reception',
+  '3.5 - 4 Jam · Akad & Resepsi': '3.5 - 4 Hours · Ceremony & Reception',
+  '2 – 2.5 Jam': '2 - 2.5 Hours',
+  '2 - 2.5 Jam': '2 - 2.5 Hours',
+  '1.5 Jam': '1.5 Hours',
+  'Luxury skin prep (hydrating mask & lymphatic massage)':
+    'Luxury skin prep (hydrating mask & lymphatic massage)',
+  'Full waterproof complexion tahan hingga 14 jam':
+    'Full waterproof complexion lasting up to 14 hours',
+  '1x touch-up saat ganti busana / resepsi':
+    '1x touch-up during outfit change / reception',
+  'Custom premium lashes & hairdo / hijab styling':
+    'Custom premium lashes & hairdo / hijab styling',
+  'Konsultasi moodboard & shade matching (H-14)':
+    'Moodboard consultation & shade matching (D-14)',
+  'Skin prep khusus sesuai jenis kulit & pencahayaan kamera':
+    'Tailored skin prep matched to skin type & camera lighting',
+  'Pilihan look: Korean Dewy, Soft Glam, atau Classic Bold':
+    'Look options: Korean Dewy, Soft Glam, or Classic Bold',
+  'Lashes natural-fluffy & hairdo / hijab modern':
+    'Natural-fluffy lashes & modern hairdo / hijab styling',
+  'Produk high-end luxury (Armani, Dior, Charlotte Tilbury)':
+    'High-end luxury products (Armani, Dior, Charlotte Tilbury)',
+  'Free mini touch-up kit untuk klien':
+    'Complimentary mini touch-up kit for client',
+  'Complexion ringan & tahan kamera (anti flashback)':
+    'Lightweight, photo-friendly complexion (zero flashback)',
+  'Alis natural presisi & blush glowing sehat':
+    'Natural precision brows & healthy radiant blush',
+  'Transfer-resistant lip combo':
+    'Transfer-resistant lip combo',
+  'Termasuk hair styling simple / hijab rapi':
+    'Includes simple hair styling / neat hijab styling',
+  'Tersedia layanan home service dalam kota':
+    'In-city home service available',
+};
+
+function translatePricelistLineToEn(text) {
+  const clean = String(text || '').trim();
+  if (!clean) return '';
+  if (PRICELIST_ID_TO_EN[clean]) return PRICELIST_ID_TO_EN[clean];
+  if (/\bJam\b/i.test(clean)) return clean.replace(/\bJam\b/gi, 'Hours');
+  return '';
 }
 
 function buildBilingualPricelistPdfBuffer(origin) {
@@ -771,7 +817,7 @@ function buildBilingualPricelistPdfBuffer(origin) {
 
   pkgs.forEach((pkg, idx) => {
     const feats = Array.isArray(pkg.features) ? pkg.features.filter((f) => String(f || '').trim()) : [];
-    const estH = 22 + feats.length * 6;
+    const estH = 24 + feats.length * 8.5;
     if (y + estH > pageH - 28) {
       doc.addPage();
       drawHeader();
@@ -790,20 +836,35 @@ function buildBilingualPricelistPdfBuffer(origin) {
     y += 12.5;
 
     if (pkg.duration) {
+      const durId = String(pkg.duration).trim();
+      const durEn = translatePricelistLineToEn(durId);
+      const durLine = durEn && durEn !== durId && !durId.includes('/') ? `${durId}  /  ${durEn}` : durId;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.8);
       doc.setTextColor(85, 85, 85);
-      doc.text(`Durasi / Duration: ${String(pkg.duration)}`, marginX + 2, y);
+      doc.text(`Durasi / Duration: ${durLine}`, marginX + 2, y);
       y += 5.2;
     }
 
     feats.forEach((f) => {
+      const idText = String(f).trim();
+      const enText = translatePricelistLineToEn(idText);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.2);
       doc.setTextColor(25, 25, 25);
-      const lines = doc.splitTextToSize(`•  ${String(f)}`, contentW - 6);
+      const lines = doc.splitTextToSize(`•  ${idText}`, contentW - 6);
       doc.text(lines, marginX + 3, y);
-      y += lines.length * 4.3 + 0.8;
+      y += lines.length * 4.1;
+
+      if (enText && enText !== idText) {
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(7.5);
+        doc.setTextColor(105, 105, 105);
+        const enLines = doc.splitTextToSize(`   ${enText}`, contentW - 6);
+        doc.text(enLines, marginX + 3, y);
+        y += enLines.length * 3.7;
+      }
+      y += 0.8;
     });
 
     y += 4;

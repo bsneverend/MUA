@@ -729,17 +729,16 @@ export async function downloadPricelistPdf(content: SiteContent): Promise<void> 
  * including Website link, Direct Reservation link (?reserve=1), and Live Bilingual PDF link.
  */
 export function buildBilingualWhatsAppGreeting(
-  content: SiteContent,
+  _content: SiteContent,
   origin = 'https://makeupartist-byagnayu.cloud.run'
 ): string {
   const cleanOrigin = origin.replace(/\/+$/, '');
-  const brand = content.brandName || 'Make Up Artist Byagnayu';
   const websiteUrl = cleanOrigin;
   const reserveUrl = `${cleanOrigin}/?reserve=1`;
   const pdfUrl = `${cleanOrigin}/api/pricelist.pdf`;
 
   return [
-    `Halo, terima kasih telah menghubungi *${brand}* 🤍`,
+    `Halo, terima kasih telah menghubungi *Makeupartist.Byagnayu* 🤍`,
     `Silakan kunjungi informasi lengkap layanan kami di bawah ini:`,
     ``,
     `🌐 *Website & Portofolio:*`,
@@ -748,12 +747,13 @@ export function buildBilingualWhatsAppGreeting(
     `📅 *Link Reservasi Jadwal:*`,
     reserveUrl,
     ``,
-    `📄 *Daftar Paket & Layanan (PDF · ID & EN):*`,
+    `📄 *Daftar Paket & Layanan :*`,
     pdfUrl,
     ``,
+    `Kami akan segera membalas pesan Anda.`,
     `——————————————`,
     ``,
-    `Hello, thank you for contacting *${brand}* 🤍`,
+    `Hello, thank you for contacting *Makeupartist.Byagnayu* 🤍`,
     `Please explore our full portfolio, booking link, and bilingual rate card below:`,
     ``,
     `🌐 *Website & Portfolio:*`,
@@ -762,10 +762,10 @@ export function buildBilingualWhatsAppGreeting(
     `📅 *Direct Reservation Link:*`,
     reserveUrl,
     ``,
-    `📄 *Service Packages & Rate Card (PDF · ID & EN):*`,
+    `📄 *Service Packages & Rate Card :*`,
     pdfUrl,
     ``,
-    `Kami akan segera membalas pesan Anda. / We will reply to your message shortly.`,
+    `We will reply to your message shortly.`,
   ].join('\n');
 }
 

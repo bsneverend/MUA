@@ -21,7 +21,7 @@ interface WhatsAppAutoReplyPanelProps {
   siteContent: SiteContent;
 }
 
-const WA_GREETING_STORAGE_KEY = 'byagnayu_wa_greeting_v1';
+const WA_GREETING_STORAGE_KEY = 'byagnayu_wa_greeting_v2';
 const PUBLIC_BASE_URL = 'https://makeupartist-byagnayu.cloud.run';
 
 export const WhatsAppAutoReplyPanel: React.FC<WhatsAppAutoReplyPanelProps> = ({
