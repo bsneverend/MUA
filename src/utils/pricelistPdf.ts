@@ -812,7 +812,7 @@ async function loadBrowserImageDataUrl(
  */
 export async function downloadBilingualPricelistPdf(
   content: SiteContent,
-  origin = 'https://makeupartist-byagnayu.cloud.run'
+  _origin = 'https://makeupartist-byagnayu.cloud.run'
 ): Promise<{ blob: Blob; filename: string }> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
@@ -820,7 +820,6 @@ export async function downloadBilingualPricelistPdf(
   const marginX = 16;
   const contentW = pageW - marginX * 2;
   const editionYear = new Date().getFullYear();
-  const cleanOrigin = origin.replace(/\/+$/, '');
 
   const drawEditorialMasthead = () => {
     doc.setFillColor(17, 17, 17);
@@ -839,20 +838,19 @@ export async function downloadBilingualPricelistPdf(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.4);
     doc.setTextColor(17, 17, 17);
-    doc.text(`EDITION ${editionYear}`, marginX + contentW, 12.5, { align: 'right' });
+    doc.text(`EDITION ${editionYear}`, marginX + contentW, 11.5, { align: 'right' });
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.1);
-    doc.setTextColor(80, 80, 80);
-    doc.textWithLink('Website & Portfolio', marginX + contentW - 28, 17.8, {
-      url: cleanOrigin,
+    doc.setFontSize(7.0);
+    doc.setTextColor(40, 40, 40);
+    doc.text(`Harga berlaku mulai 1 Januari ${editionYear}`, marginX + contentW, 16.2, {
       align: 'right',
     });
-    doc.text('·', marginX + contentW - 25.5, 17.8, { align: 'center' });
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(17, 17, 17);
-    doc.textWithLink('Book / Reservasi', marginX + contentW, 17.8, {
-      url: `${cleanOrigin}/?reserve=1`,
+
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(6.6);
+    doc.setTextColor(115, 115, 115);
+    doc.text(`Prices valid starting January 1, ${editionYear}`, marginX + contentW, 20.4, {
       align: 'right',
     });
 

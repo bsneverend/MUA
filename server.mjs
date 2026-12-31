@@ -868,24 +868,23 @@ function buildBilingualPricelistPdfBuffer(origin) {
     doc.setTextColor(115, 115, 115);
     doc.text('PROFESSIONAL  ·  CERTIFICATED  ·  OFFICIAL RATE CARD (ID & EN)', marginX, 20.8);
 
-    // Right-aligned edition + direct clickable links
+    // Right-aligned edition + bilingual price validity notice
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.4);
     doc.setTextColor(17, 17, 17);
-    doc.text(`EDITION ${year}`, marginX + contentW, 12.5, { align: 'right' });
+    doc.text(`EDITION ${year}`, marginX + contentW, 11.5, { align: 'right' });
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.1);
-    doc.setTextColor(80, 80, 80);
-    doc.textWithLink('Website & Portfolio', marginX + contentW - 28, 17.8, {
-      url: cleanOrigin,
+    doc.setFontSize(7.0);
+    doc.setTextColor(40, 40, 40);
+    doc.text(`Harga berlaku mulai 1 Januari ${year}`, marginX + contentW, 16.2, {
       align: 'right',
     });
-    doc.text('·', marginX + contentW - 25.5, 17.8, { align: 'center' });
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(17, 17, 17);
-    doc.textWithLink('Book / Reservasi', marginX + contentW, 17.8, {
-      url: `${cleanOrigin}/?reserve=1`,
+
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(6.6);
+    doc.setTextColor(115, 115, 115);
+    doc.text(`Prices valid starting January 1, ${year}`, marginX + contentW, 20.4, {
       align: 'right',
     });
 
