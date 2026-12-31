@@ -902,8 +902,8 @@ function buildBilingualPricelistPdfBuffer(origin) {
       ? waRuntimeConfig.packages
       : DEFAULT_WA_PACKAGES;
 
-  const photoW = 44;
-  const photoH = 56;
+  const photoW = 45;
+  const photoH = 60;
   const gapX = 7;
   const rightX = marginX + photoW + gapX;
   const rightW = contentW - photoW - gapX;
@@ -912,16 +912,16 @@ function buildBilingualPricelistPdfBuffer(origin) {
     const feats = Array.isArray(pkg.features)
       ? pkg.features.filter((f) => String(f || '').trim())
       : [];
-    const estTextH = 18 + feats.length * 8.2;
+    const estTextH = 18 + feats.length * 7.4;
     const cardH = Math.max(photoH, estTextH);
 
     if (y + cardH > pageH - 36) {
       doc.addPage();
       drawEditorialMasthead();
-      y = 31;
+      y = 30;
     }
 
-    // Left: Real Portfolio Photo with subtle editorial frame
+    // Left: Exact 3:4 Portrait Portfolio Photo with whisper-thin editorial border
     const imgInfo = loadServerImageDataUri(pkg.sampleImage, idx);
     if (imgInfo) {
       try {
@@ -934,19 +934,19 @@ function buildBilingualPricelistPdfBuffer(origin) {
       doc.setFillColor(242, 242, 242);
       doc.rect(marginX, y, photoW, photoH, 'F');
     }
-    doc.setDrawColor(225, 225, 225);
+    doc.setDrawColor(228, 228, 228);
     doc.setLineWidth(0.25);
     doc.rect(marginX, y, photoW, photoH, 'S');
 
     // Right: Minimalist Editorial Typography
-    let ty = y + 3.5;
+    let ty = y + 3.2;
     const num = String(idx + 1).padStart(2, '0');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.8);
-    doc.setTextColor(125, 125, 125);
-    const metaLabel = pkg.tag ? `${num}  ·  ${String(pkg.tag).toUpperCase()}` : `PACKAGE ${num}`;
+    doc.setFontSize(6.6);
+    doc.setTextColor(130, 130, 130);
+    const metaLabel = pkg.tag ? `${num}  /  ${String(pkg.tag).toUpperCase()}` : `PACKAGE ${num}`;
     doc.text(metaLabel, rightX, ty);
-    ty += 6;
+    ty += 5.8;
 
     // Package Title (Editorial Serif) + Price (Right-aligned)
     doc.setFont('times', 'bold');
@@ -961,56 +961,56 @@ function buildBilingualPricelistPdfBuffer(origin) {
     doc.setFontSize(10.5);
     doc.setTextColor(17, 17, 17);
     doc.text(priceStr, rightX + rightW, ty, { align: 'right' });
-    ty += 4.5;
+    ty += 4.2;
 
     // Duration (ID / EN)
     if (pkg.duration) {
-      const durId = String(pkg.duration).trim();
-      const durEn = translatePricelistLineToEn(durId);
+      const durId = String(pkg.duration).trim().replace(/[–—]/g, '-');
+      const durEn = translatePricelistLineToEn(pkg.duration).replace(/[–—]/g, '-');
       const durLine =
-        durEn && durEn !== durId && !durId.includes('/') ? `${durId}  /  ${durEn}` : durId;
+        durEn && durEn !== durId && !durId.includes('/') ? `${durId}  |  ${durEn}` : durId;
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.4);
-      doc.setTextColor(100, 100, 100);
+      doc.setFontSize(7.2);
+      doc.setTextColor(105, 105, 105);
       doc.text(durLine, rightX, ty);
-      ty += 3.5;
+      ty += 3.2;
     }
 
     // Subtle Hairline Divider
     doc.setDrawColor(232, 232, 232);
     doc.setLineWidth(0.25);
     doc.line(rightX, ty, rightX + rightW, ty);
-    ty += 4.2;
+    ty += 4.0;
 
-    // Features (ID + EN paired cleanly)
+    // Features (ID + EN paired cleanly, iOS-safe ASCII bullets)
     feats.forEach((f) => {
       const idText = String(f).trim();
       const enText = translatePricelistLineToEn(idText);
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.8);
-      doc.setTextColor(28, 28, 28);
-      const idLines = doc.splitTextToSize(`—  ${idText}`, rightW);
+      doc.setFontSize(7.6);
+      doc.setTextColor(26, 26, 26);
+      const idLines = doc.splitTextToSize(`-  ${idText}`, rightW);
       doc.text(idLines, rightX, ty);
-      ty += idLines.length * 3.5;
+      ty += idLines.length * 3.3;
 
       if (enText && enText !== idText) {
         doc.setFont('helvetica', 'italic');
-        doc.setFontSize(7.0);
+        doc.setFontSize(6.8);
         doc.setTextColor(115, 115, 115);
-        const enLines = doc.splitTextToSize(`     ${enText}`, rightW);
+        const enLines = doc.splitTextToSize(`   ${enText}`, rightW);
         doc.text(enLines, rightX, ty);
-        ty += enLines.length * 3.2;
+        ty += enLines.length * 3.0;
       }
-      ty += 1.2;
+      ty += 1.0;
     });
 
-    y += Math.max(photoH, ty - y) + 6.5;
+    y += Math.max(photoH, ty - y) + 6.0;
 
     if (idx < pkgs.length - 1) {
       doc.setDrawColor(236, 236, 236);
       doc.setLineWidth(0.25);
-      doc.line(marginX, y - 3.2, marginX + contentW, y - 3.2);
+      doc.line(marginX, y - 3.0, marginX + contentW, y - 3.0);
     }
   });
 

@@ -869,21 +869,21 @@ export async function downloadBilingualPricelistPdf(
     packages.map((pkg, idx) => loadBrowserImageDataUrl(pkg.sampleImage, idx))
   );
 
-  const photoW = 44;
-  const photoH = 56;
+  const photoW = 45;
+  const photoH = 60;
   const gapX = 7;
   const rightX = marginX + photoW + gapX;
   const rightW = contentW - photoW - gapX;
 
   packages.forEach((pkg, idx) => {
     const features = (pkg.features || []).filter((f) => f.trim());
-    const estTextH = 18 + features.length * 8.2;
+    const estTextH = 18 + features.length * 7.4;
     const cardH = Math.max(photoH, estTextH);
 
     if (y + cardH > pageH - 36) {
       doc.addPage();
       drawEditorialMasthead();
-      y = 31;
+      y = 30;
     }
 
     const imgInfo = loadedImages[idx];
@@ -898,18 +898,18 @@ export async function downloadBilingualPricelistPdf(
       doc.setFillColor(242, 242, 242);
       doc.rect(marginX, y, photoW, photoH, 'F');
     }
-    doc.setDrawColor(225, 225, 225);
+    doc.setDrawColor(228, 228, 228);
     doc.setLineWidth(0.25);
     doc.rect(marginX, y, photoW, photoH, 'S');
 
-    let ty = y + 3.5;
+    let ty = y + 3.2;
     const num = String(idx + 1).padStart(2, '0');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.8);
-    doc.setTextColor(125, 125, 125);
-    const metaLabel = pkg.tag ? `${num}  ·  ${pkg.tag.toUpperCase()}` : `PACKAGE ${num}`;
+    doc.setFontSize(6.6);
+    doc.setTextColor(130, 130, 130);
+    const metaLabel = pkg.tag ? `${num}  /  ${pkg.tag.toUpperCase()}` : `PACKAGE ${num}`;
     doc.text(metaLabel, rightX, ty);
-    ty += 6;
+    ty += 5.8;
 
     doc.setFont('times', 'bold');
     doc.setFontSize(13.5);
@@ -920,50 +920,50 @@ export async function downloadBilingualPricelistPdf(
     doc.setFontSize(10.5);
     doc.setTextColor(17, 17, 17);
     doc.text(formatEditorialPrice(pkg.price), rightX + rightW, ty, { align: 'right' });
-    ty += 4.5;
+    ty += 4.2;
 
-    const durId = pkg.duration || '';
-    const durEn = localizeCmsText(durId, 'en');
-    const durLine = durEn && durEn !== durId ? `${durId}  /  ${durEn}` : durId;
+    const durId = (pkg.duration || '').replace(/[–—]/g, '-');
+    const durEn = localizeCmsText(pkg.duration || '', 'en').replace(/[–—]/g, '-');
+    const durLine = durEn && durEn !== durId ? `${durId}  |  ${durEn}` : durId;
     if (durLine) {
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.4);
-      doc.setTextColor(100, 100, 100);
+      doc.setFontSize(7.2);
+      doc.setTextColor(105, 105, 105);
       doc.text(durLine, rightX, ty);
-      ty += 3.5;
+      ty += 3.2;
     }
 
     doc.setDrawColor(232, 232, 232);
     doc.setLineWidth(0.25);
     doc.line(rightX, ty, rightX + rightW, ty);
-    ty += 4.2;
+    ty += 4.0;
 
     features.forEach((feat) => {
       const featEn = localizeCmsText(feat, 'en');
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.8);
-      doc.setTextColor(28, 28, 28);
-      const idLines = doc.splitTextToSize(`—  ${feat}`, rightW);
+      doc.setFontSize(7.6);
+      doc.setTextColor(26, 26, 26);
+      const idLines = doc.splitTextToSize(`-  ${feat}`, rightW);
       doc.text(idLines, rightX, ty);
-      ty += idLines.length * 3.5;
+      ty += idLines.length * 3.3;
 
       if (featEn && featEn !== feat) {
         doc.setFont('helvetica', 'italic');
-        doc.setFontSize(7.0);
+        doc.setFontSize(6.8);
         doc.setTextColor(115, 115, 115);
-        const enLines = doc.splitTextToSize(`     ${featEn}`, rightW);
+        const enLines = doc.splitTextToSize(`   ${featEn}`, rightW);
         doc.text(enLines, rightX, ty);
-        ty += enLines.length * 3.2;
+        ty += enLines.length * 3.0;
       }
-      ty += 1.2;
+      ty += 1.0;
     });
 
-    y += Math.max(photoH, ty - y) + 6.5;
+    y += Math.max(photoH, ty - y) + 6.0;
 
     if (idx < packages.length - 1) {
       doc.setDrawColor(236, 236, 236);
       doc.setLineWidth(0.25);
-      doc.line(marginX, y - 3.2, marginX + contentW, y - 3.2);
+      doc.line(marginX, y - 3.0, marginX + contentW, y - 3.0);
     }
   });
 
