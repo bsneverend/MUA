@@ -769,9 +769,46 @@ export function buildBilingualWhatsAppGreeting(
   ].join('\n');
 }
 
+async function loadBrowserImageDataUrl(
+  src: string | undefined,
+  fallbackIdx: number
+): Promise<{ dataUrl: string; format: 'JPEG' | 'PNG' } | null> {
+  const fallbacks = [
+    '/images/look-kebaya.jpg',
+    '/images/look-soft-glam.jpg',
+    '/images/look-graduation.jpg',
+    '/images/look-evening.jpg',
+    '/images/hero-bridal.jpg',
+  ];
+  const url = (src || '').trim() || fallbacks[fallbackIdx % fallbacks.length];
+  if (url.startsWith('data:image/')) {
+    return {
+      dataUrl: url,
+      format: url.startsWith('data:image/png') ? 'PNG' : 'JPEG',
+    };
+  }
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    return {
+      dataUrl,
+      format: dataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG',
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Generates and downloads a luxury monochrome Bilingual (Indonesian & English)
- * Service Packages & Rate Card PDF suitable for WhatsApp auto-reply attachment.
+ * Generates and downloads a luxury minimalist editorial Bilingual (ID & EN)
+ * Service Packages & Rate Card PDF with matching portfolio photos per package.
  */
 export async function downloadBilingualPricelistPdf(
   content: SiteContent,
@@ -785,145 +822,202 @@ export async function downloadBilingualPricelistPdf(
   const editionYear = new Date().getFullYear();
   const cleanOrigin = origin.replace(/\/+$/, '');
 
-  const drawHeader = () => {
+  const drawEditorialMasthead = () => {
     doc.setFillColor(17, 17, 17);
-    doc.rect(0, 0, pageW, 28, 'F');
+    doc.rect(0, 0, pageW, 2.2, 'F');
 
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.setTextColor(255, 255, 255);
-    doc.text(content.brandName || 'Make Up Artist Byagnayu', marginX, 12.5);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(18);
+    doc.setTextColor(17, 17, 17);
+    doc.text((content.brandName || 'Makeupartist.Byagnayu').toUpperCase(), marginX, 15.5);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.2);
-    doc.setTextColor(215, 215, 215);
-    doc.text(
-      `DAFTAR PAKET & LAYANAN  ·  SERVICE PACKAGES & RATE CARD (${editionYear})`,
-      marginX,
-      19
-    );
+    doc.setFontSize(7.2);
+    doc.setTextColor(115, 115, 115);
+    doc.text('PROFESSIONAL  ·  CERTIFICATED  ·  OFFICIAL RATE CARD (ID & EN)', marginX, 20.8);
 
+    doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.4);
-    doc.setTextColor(180, 180, 180);
-    doc.text('BILINGUAL EDITION · BAHASA INDONESIA & ENGLISH', marginX, 24);
+    doc.setTextColor(17, 17, 17);
+    doc.text(`EDITION ${editionYear}`, marginX + contentW, 12.5, { align: 'right' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.1);
+    doc.setTextColor(80, 80, 80);
+    doc.textWithLink('Website & Portfolio', marginX + contentW - 28, 17.8, {
+      url: cleanOrigin,
+      align: 'right',
+    });
+    doc.text('·', marginX + contentW - 25.5, 17.8, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(17, 17, 17);
+    doc.textWithLink('Book / Reservasi', marginX + contentW, 17.8, {
+      url: `${cleanOrigin}/?reserve=1`,
+      align: 'right',
+    });
+
+    doc.setDrawColor(20, 20, 20);
+    doc.setLineWidth(0.35);
+    doc.line(marginX, 24.5, marginX + contentW, 24.5);
   };
 
-  drawHeader();
-  let y = 36;
+  drawEditorialMasthead();
+  let y = 31;
 
-  // Quick Links Banner (Website & Direct Reservation)
-  doc.setFillColor(246, 246, 246);
-  doc.setDrawColor(220, 220, 220);
-  doc.roundedRect(marginX, y, contentW, 17, 2, 2, 'FD');
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.6);
-  doc.setTextColor(17, 17, 17);
-  doc.text('WEBSITE & PORTOFOLIO / PORTFOLIO:', marginX + 4, y + 6);
-  doc.setFont('helvetica', 'normal');
-  doc.textWithLink(cleanOrigin, marginX + 64, y + 6, { url: cleanOrigin });
-
-  doc.setFont('helvetica', 'bold');
-  doc.text('RESERVASI LANGSUNG / DIRECT BOOKING:', marginX + 4, y + 12.5);
-  doc.setFont('helvetica', 'normal');
-  doc.textWithLink(`${cleanOrigin}/?reserve=1`, marginX + 68, y + 12.5, {
-    url: `${cleanOrigin}/?reserve=1`,
-  });
-
-  y += 23;
-
-  // Packages Loop (Bilingual ID + EN)
   const packages = content.packages || [];
+  const loadedImages = await Promise.all(
+    packages.map((pkg, idx) => loadBrowserImageDataUrl(pkg.sampleImage, idx))
+  );
+
+  const photoW = 44;
+  const photoH = 56;
+  const gapX = 7;
+  const rightX = marginX + photoW + gapX;
+  const rightW = contentW - photoW - gapX;
+
   packages.forEach((pkg, idx) => {
     const features = (pkg.features || []).filter((f) => f.trim());
-    const estHeight = 24 + features.length * 8.5;
-    if (y + estHeight > pageH - 28) {
+    const estTextH = 18 + features.length * 8.2;
+    const cardH = Math.max(photoH, estTextH);
+
+    if (y + cardH > pageH - 36) {
       doc.addPage();
-      drawHeader();
-      y = 36;
+      drawEditorialMasthead();
+      y = 31;
     }
 
-    // Sub-heading bar (uniform black)
-    doc.setFillColor(20, 20, 20);
-    doc.rect(marginX, y, contentW, 8.5, 'F');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(255, 255, 255);
+    const imgInfo = loadedImages[idx];
+    if (imgInfo) {
+      try {
+        doc.addImage(imgInfo.dataUrl, imgInfo.format, marginX, y, photoW, photoH, undefined, 'FAST');
+      } catch {
+        doc.setFillColor(242, 242, 242);
+        doc.rect(marginX, y, photoW, photoH, 'F');
+      }
+    } else {
+      doc.setFillColor(242, 242, 242);
+      doc.rect(marginX, y, photoW, photoH, 'F');
+    }
+    doc.setDrawColor(225, 225, 225);
+    doc.setLineWidth(0.25);
+    doc.rect(marginX, y, photoW, photoH, 'S');
+
+    let ty = y + 3.5;
     const num = String(idx + 1).padStart(2, '0');
-    doc.text(`${num}  ·  ${pkg.name}`, marginX + 3.5, y + 5.8);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.8);
+    doc.setTextColor(125, 125, 125);
+    const metaLabel = pkg.tag ? `${num}  ·  ${pkg.tag.toUpperCase()}` : `PACKAGE ${num}`;
+    doc.text(metaLabel, rightX, ty);
+    ty += 6;
 
-    const priceLabel = formatEditorialPrice(pkg.price);
-    doc.text(priceLabel, marginX + contentW - 3.5, y + 5.8, { align: 'right' });
-    y += 12.5;
+    doc.setFont('times', 'bold');
+    doc.setFontSize(13.5);
+    doc.setTextColor(17, 17, 17);
+    doc.text(pkg.name, rightX, ty);
 
-    // Duration (ID / EN)
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(17, 17, 17);
+    doc.text(formatEditorialPrice(pkg.price), rightX + rightW, ty, { align: 'right' });
+    ty += 4.5;
+
     const durId = pkg.duration || '';
     const durEn = localizeCmsText(durId, 'en');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.8);
-    doc.setTextColor(85, 85, 85);
     const durLine = durEn && durEn !== durId ? `${durId}  /  ${durEn}` : durId;
     if (durLine) {
-      doc.text(`Durasi / Duration: ${durLine}`, marginX + 2, y);
-      y += 5.2;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.4);
+      doc.setTextColor(100, 100, 100);
+      doc.text(durLine, rightX, ty);
+      ty += 3.5;
     }
 
-    // Features (ID + EN beneath in subtle gray if translated)
+    doc.setDrawColor(232, 232, 232);
+    doc.setLineWidth(0.25);
+    doc.line(rightX, ty, rightX + rightW, ty);
+    ty += 4.2;
+
     features.forEach((feat) => {
       const featEn = localizeCmsText(feat, 'en');
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.2);
-      doc.setTextColor(25, 25, 25);
-      const idLines = doc.splitTextToSize(`•  ${feat}`, contentW - 6);
-      doc.text(idLines, marginX + 3, y);
-      y += idLines.length * 4.1;
+      doc.setFontSize(7.8);
+      doc.setTextColor(28, 28, 28);
+      const idLines = doc.splitTextToSize(`—  ${feat}`, rightW);
+      doc.text(idLines, rightX, ty);
+      ty += idLines.length * 3.5;
 
       if (featEn && featEn !== feat) {
         doc.setFont('helvetica', 'italic');
-        doc.setFontSize(7.5);
-        doc.setTextColor(105, 105, 105);
-        const enLines = doc.splitTextToSize(`   ${featEn}`, contentW - 6);
-        doc.text(enLines, marginX + 3, y);
-        y += enLines.length * 3.7;
+        doc.setFontSize(7.0);
+        doc.setTextColor(115, 115, 115);
+        const enLines = doc.splitTextToSize(`     ${featEn}`, rightW);
+        doc.text(enLines, rightX, ty);
+        ty += enLines.length * 3.2;
       }
-      y += 0.8;
+      ty += 1.2;
     });
 
-    y += 4;
-    doc.setDrawColor(230, 230, 230);
-    doc.line(marginX, y, marginX + contentW, y);
-    y += 6;
+    y += Math.max(photoH, ty - y) + 6.5;
+
+    if (idx < packages.length - 1) {
+      doc.setDrawColor(236, 236, 236);
+      doc.setLineWidth(0.25);
+      doc.line(marginX, y - 3.2, marginX + contentW, y - 3.2);
+    }
   });
 
-  // Bilingual Booking Policy & Contact Footer
-  if (y + 34 > pageH - 12) {
+  const footerH = 31;
+  if (y + footerH > pageH - 8) {
     doc.addPage();
-    drawHeader();
-    y = 36;
+    drawEditorialMasthead();
+    y = 32;
+  } else {
+    y = Math.max(y + 2, pageH - footerH - 10);
   }
 
-  doc.setFillColor(248, 248, 248);
-  doc.setDrawColor(220, 220, 220);
-  doc.roundedRect(marginX, y, contentW, 28, 2, 2, 'FD');
+  doc.setDrawColor(20, 20, 20);
+  doc.setLineWidth(0.35);
+  doc.line(marginX, y, marginX + contentW, y);
+  y += 5;
 
+  const colW = (contentW - 8) / 2;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.6);
+  doc.setFontSize(7.0);
   doc.setTextColor(17, 17, 17);
-  doc.text('KETENTUAN RESERVASI  /  BOOKING POLICY', marginX + 4, y + 5.5);
+  doc.text('KETENTUAN RESERVASI (ID)', marginX, y);
+  doc.text('BOOKING POLICY (EN)', marginX + colW + 8, y);
+  y += 3.8;
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.4);
-  doc.setTextColor(55, 55, 55);
-  const policyId =
-    'ID: DP 50% untuk mengunci tanggal acara (non-refundable). Pelunasan H-1 sebelum acara. Tersedia home service & makeup keluarga.';
-  const policyEn =
-    'EN: 50% down payment required to lock your event date (non-refundable). Balance due D-1. Home service & family makeup available.';
-  doc.text(doc.splitTextToSize(policyId, contentW - 8), marginX + 4, y + 10.5);
-  doc.text(doc.splitTextToSize(policyEn, contentW - 8), marginX + 4, y + 18.5);
+  doc.setFontSize(7.1);
+  doc.setTextColor(85, 85, 85);
+  doc.text(
+    doc.splitTextToSize(
+      'DP 50% untuk mengunci tanggal acara (non-refundable). Pelunasan H-1 sebelum acara. Tersedia home service & makeup keluarga.',
+      colW
+    ),
+    marginX,
+    y
+  );
+  doc.text(
+    doc.splitTextToSize(
+      '50% down payment required to lock your event date (non-refundable). Balance due D-1. Home service & family makeup available.',
+      colW
+    ),
+    marginX + colW + 8,
+    y
+  );
+
+  y += 13;
+  doc.setDrawColor(235, 235, 235);
+  doc.setLineWidth(0.2);
+  doc.line(marginX, y, marginX + contentW, y);
+  y += 4.5;
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.2);
-  doc.setTextColor(17, 17, 17);
+  doc.setFontSize(7.0);
+  doc.setTextColor(35, 35, 35);
   const contactLine = [
     content.footerPhone ? `WA: ${content.footerPhone}` : '',
     content.footerInstagram ? `IG: ${content.footerInstagram}` : '',
@@ -931,8 +1025,8 @@ export async function downloadBilingualPricelistPdf(
     content.footerEmail ? `Email: ${content.footerEmail}` : '',
   ]
     .filter(Boolean)
-    .join('  ·  ');
-  doc.text(contactLine, marginX + 4, y + 25.5);
+    .join('   ·   ');
+  doc.text(contactLine, pageW / 2, y, { align: 'center' });
 
   const safeBrand = (content.brandName || 'Makeupartist-Byagnayu').replace(/[^a-zA-Z0-9]+/g, '-');
   const filename = `Pricelist-${safeBrand}-ID-EN-${editionYear}.pdf`;

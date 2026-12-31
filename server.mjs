@@ -632,38 +632,44 @@ async function handleInstagramPublish(req, res) {
 const DEFAULT_WA_PACKAGES = [
   {
     name: 'Signature Bridal',
+    tag: 'Bridal',
     price: 7500000,
-    duration: '3.5 - 4 Jam · Akad & Resepsi / Ceremony & Reception',
+    duration: '3.5 – 4 Jam · Akad & Resepsi',
+    sampleImage: '/images/look-kebaya.jpg',
     features: [
-      'Luxury skin prep (hydrating mask & lymphatic massage)',
-      'Full waterproof complexion tahan hingga 14 jam / up to 14 hrs',
-      '1x touch-up saat ganti busana / outfit change',
-      'Custom premium lashes & hairdo / hijab styling',
-      'Konsultasi moodboard & shade matching (H-14 / D-14)',
+      'Skin prep luxury (hydrating mask & lymphatic massage)',
+      'Full complexion waterproof tahan hingga 14 jam',
+      'Retouch 1x saat pergantian busana / resepsi',
+      'Bulu mata premium custom & hairdo / hijab styling',
+      'Konsultasi moodboard & shade matching H-14',
     ],
   },
   {
-    name: 'Editorial & Prewedding',
-    price: 3800000,
-    duration: '2 - 2.5 Jam / Hours',
+    name: 'Engagement & Editorial',
+    tag: 'Soft Glam',
+    price: 2500000,
+    duration: '2 – 2.5 Jam',
+    sampleImage: '/images/look-soft-glam.jpg',
     features: [
-      'Skin prep khusus sesuai jenis kulit & pencahayaan kamera',
+      'Skin prep menyesuaikan jenis kulit & pencahayaan kamera',
       'Pilihan look: Korean Dewy, Soft Glam, atau Classic Bold',
-      'Lashes natural-fluffy & hairdo / hijab modern',
-      'Produk high-end luxury (Armani, Dior, Charlotte Tilbury)',
-      'Free mini touch-up kit untuk klien',
+      'Bulu mata natural-fluffy & hairdo / hijabdo modern',
+      'Produk high-end (Armani, Dior, Charlotte Tilbury)',
+      'Mini touch-up kit untuk klien',
     ],
   },
   {
-    name: 'Graduation & Engagement',
-    price: 1850000,
-    duration: '1.5 Jam / Hours',
+    name: 'Graduation & Party',
+    tag: 'Fresh & Long-Wear',
+    price: 1200000,
+    duration: '1.5 Jam',
+    sampleImage: '/images/look-graduation.jpg',
     features: [
-      'Complexion ringan & tahan kamera (anti flashback)',
-      'Alis natural presisi & blush glowing sehat',
-      'Transfer-resistant lip combo',
-      'Termasuk hair styling simple / hijab rapi',
-      'Tersedia layanan home service dalam kota',
+      'Complexion ringan & foto-friendly (zero flashback)',
+      'Bentuk alis presisi natural & blush merona sehat',
+      'Lip combo tahan makan & minum',
+      'Include simple hair styling / hijab rapi',
+      'Tersedia layanan home service area kota',
     ],
   },
 ];
@@ -673,9 +679,9 @@ const waRuntimeConfig = {
   phoneNumberId: (process.env.WA_PHONE_NUMBER_ID || '').trim(),
   accessToken: (process.env.WA_ACCESS_TOKEN || '').trim(),
   verifyToken: (process.env.WA_VERIFY_TOKEN || 'byagnayu-wa-verify').trim(),
-  brandName: 'Make Up Artist Byagnayu',
+  brandName: 'Makeupartist.Byagnayu',
   publicBaseUrl: 'https://makeupartist-byagnayu.cloud.run',
-  footerPhone: '+62 812-3456-7890',
+  footerPhone: '+62 851 1058 1099',
   footerInstagram: '@makeupartist.byagnayu',
   footerThreads: '@makeupartist.byagnayu',
   footerEmail: 'makeupartistbyagungayu@gmail.com',
@@ -726,34 +732,62 @@ const PRICELIST_ID_TO_EN = {
   '2 – 2.5 Jam': '2 - 2.5 Hours',
   '2 - 2.5 Jam': '2 - 2.5 Hours',
   '1.5 Jam': '1.5 Hours',
+  'Skin prep luxury (hydrating mask & lymphatic massage)':
+    'Luxury skin prep (hydrating mask & lymphatic massage)',
   'Luxury skin prep (hydrating mask & lymphatic massage)':
     'Luxury skin prep (hydrating mask & lymphatic massage)',
+  'Full complexion waterproof tahan hingga 14 jam':
+    'Full waterproof complexion lasting up to 14 hours',
   'Full waterproof complexion tahan hingga 14 jam':
     'Full waterproof complexion lasting up to 14 hours',
+  'Retouch 1x saat pergantian busana / resepsi':
+    '1x touch-up during outfit change / reception',
   '1x touch-up saat ganti busana / resepsi':
     '1x touch-up during outfit change / reception',
+  'Bulu mata premium custom & hairdo / hijab styling':
+    'Custom premium lashes & hairdo / hijab styling',
   'Custom premium lashes & hairdo / hijab styling':
     'Custom premium lashes & hairdo / hijab styling',
+  'Konsultasi moodboard & shade matching H-14':
+    'Moodboard consultation & shade matching (D-14)',
   'Konsultasi moodboard & shade matching (H-14)':
     'Moodboard consultation & shade matching (D-14)',
+  'Skin prep menyesuaikan jenis kulit & pencahayaan kamera':
+    'Tailored skin prep matched to skin type & camera lighting',
   'Skin prep khusus sesuai jenis kulit & pencahayaan kamera':
     'Tailored skin prep matched to skin type & camera lighting',
   'Pilihan look: Korean Dewy, Soft Glam, atau Classic Bold':
     'Look options: Korean Dewy, Soft Glam, or Classic Bold',
+  'Bulu mata natural-fluffy & hairdo / hijabdo modern':
+    'Natural-fluffy lashes & modern hairdo / hijab styling',
   'Lashes natural-fluffy & hairdo / hijab modern':
     'Natural-fluffy lashes & modern hairdo / hijab styling',
+  'Produk high-end (Armani, Dior, Charlotte Tilbury)':
+    'High-end luxury products (Armani, Dior, Charlotte Tilbury)',
   'Produk high-end luxury (Armani, Dior, Charlotte Tilbury)':
     'High-end luxury products (Armani, Dior, Charlotte Tilbury)',
+  'Mini touch-up kit untuk klien':
+    'Complimentary mini touch-up kit for client',
   'Free mini touch-up kit untuk klien':
     'Complimentary mini touch-up kit for client',
+  'Complexion ringan & foto-friendly (zero flashback)':
+    'Lightweight, photo-friendly complexion (zero flashback)',
   'Complexion ringan & tahan kamera (anti flashback)':
     'Lightweight, photo-friendly complexion (zero flashback)',
+  'Bentuk alis presisi natural & blush merona sehat':
+    'Natural precision brows & healthy radiant blush',
   'Alis natural presisi & blush glowing sehat':
     'Natural precision brows & healthy radiant blush',
+  'Lip combo tahan makan & minum':
+    'Transfer-resistant lip combo (food & drink proof)',
   'Transfer-resistant lip combo':
     'Transfer-resistant lip combo',
+  'Include simple hair styling / hijab rapi':
+    'Includes simple hair styling / neat hijab styling',
   'Termasuk hair styling simple / hijab rapi':
     'Includes simple hair styling / neat hijab styling',
+  'Tersedia layanan home service area kota':
+    'In-city home service available',
   'Tersedia layanan home service dalam kota':
     'In-city home service available',
 };
@@ -762,8 +796,52 @@ function translatePricelistLineToEn(text) {
   const clean = String(text || '').trim();
   if (!clean) return '';
   if (PRICELIST_ID_TO_EN[clean]) return PRICELIST_ID_TO_EN[clean];
+  // Normalize dashes/spaces for fallback lookup
+  const norm = clean.replace(/\s+/g, ' ').replace(/[–—]/g, '-');
+  for (const [k, v] of Object.entries(PRICELIST_ID_TO_EN)) {
+    if (k.replace(/\s+/g, ' ').replace(/[–—]/g, '-').toLowerCase() === norm.toLowerCase()) {
+      return v;
+    }
+  }
   if (/\bJam\b/i.test(clean)) return clean.replace(/\bJam\b/gi, 'Hours');
   return '';
+}
+
+function loadServerImageDataUri(sampleImage, pkgIndex) {
+  const fallbackPaths = [
+    '/images/look-kebaya.jpg',
+    '/images/look-soft-glam.jpg',
+    '/images/look-graduation.jpg',
+    '/images/look-evening.jpg',
+    '/images/hero-bridal.jpg',
+  ];
+  const src = String(sampleImage || '').trim() || fallbackPaths[pkgIndex % fallbackPaths.length];
+
+  if (src.startsWith('data:image/')) {
+    const fmt = src.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+    return { dataUri: src, format: fmt };
+  }
+
+  const rel = src.replace(/^\/+/, '');
+  const candidates = [
+    path.join(distDir, rel),
+    path.join(__dirname, 'public', rel),
+    path.join(distDir, fallbackPaths[pkgIndex % fallbackPaths.length].replace(/^\/+/, '')),
+    path.join(__dirname, 'public', fallbackPaths[pkgIndex % fallbackPaths.length].replace(/^\/+/, '')),
+  ];
+
+  for (const filePath of candidates) {
+    if (fs.existsSync(filePath) && !fs.statSync(filePath).isDirectory()) {
+      const ext = path.extname(filePath).toLowerCase();
+      if (ext === '.jpg' || ext === '.jpeg' || ext === '.png') {
+        const mime = ext === '.png' ? 'image/png' : 'image/jpeg';
+        const fmt = ext === '.png' ? 'PNG' : 'JPEG';
+        const b64 = fs.readFileSync(filePath).toString('base64');
+        return { dataUri: `data:${mime};base64,${b64}`, format: fmt };
+      }
+    }
+  }
+  return null;
 }
 
 function buildBilingualPricelistPdfBuffer(origin) {
@@ -775,139 +853,219 @@ function buildBilingualPricelistPdfBuffer(origin) {
   const year = new Date().getFullYear();
   const cleanOrigin = (origin || waRuntimeConfig.publicBaseUrl).replace(/\/+$/, '');
 
-  const drawHeader = () => {
+  const drawEditorialMasthead = () => {
+    // Minimalist white editorial masthead with subtle top hairline
     doc.setFillColor(17, 17, 17);
-    doc.rect(0, 0, pageW, 28, 'F');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.setTextColor(255, 255, 255);
-    doc.text(waRuntimeConfig.brandName || 'Make Up Artist Byagnayu', marginX, 12.5);
+    doc.rect(0, 0, pageW, 2.2, 'F');
+
+    doc.setFont('times', 'bold');
+    doc.setFontSize(18);
+    doc.setTextColor(17, 17, 17);
+    doc.text((waRuntimeConfig.brandName || 'Makeupartist.Byagnayu').toUpperCase(), marginX, 15.5);
+
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.2);
-    doc.setTextColor(215, 215, 215);
-    doc.text(`DAFTAR PAKET & LAYANAN  ·  SERVICE PACKAGES & RATE CARD (${year})`, marginX, 19);
+    doc.setFontSize(7.2);
+    doc.setTextColor(115, 115, 115);
+    doc.text('PROFESSIONAL  ·  CERTIFICATED  ·  OFFICIAL RATE CARD (ID & EN)', marginX, 20.8);
+
+    // Right-aligned edition + direct clickable links
+    doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.4);
-    doc.setTextColor(180, 180, 180);
-    doc.text('BILINGUAL EDITION · BAHASA INDONESIA & ENGLISH', marginX, 24);
+    doc.setTextColor(17, 17, 17);
+    doc.text(`EDITION ${year}`, marginX + contentW, 12.5, { align: 'right' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.1);
+    doc.setTextColor(80, 80, 80);
+    doc.textWithLink('Website & Portfolio', marginX + contentW - 28, 17.8, {
+      url: cleanOrigin,
+      align: 'right',
+    });
+    doc.text('·', marginX + contentW - 25.5, 17.8, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(17, 17, 17);
+    doc.textWithLink('Book / Reservasi', marginX + contentW, 17.8, {
+      url: `${cleanOrigin}/?reserve=1`,
+      align: 'right',
+    });
+
+    doc.setDrawColor(20, 20, 20);
+    doc.setLineWidth(0.35);
+    doc.line(marginX, 24.5, marginX + contentW, 24.5);
   };
 
-  drawHeader();
-  let y = 36;
+  drawEditorialMasthead();
+  let y = 31;
 
-  doc.setFillColor(246, 246, 246);
-  doc.setDrawColor(220, 220, 220);
-  doc.roundedRect(marginX, y, contentW, 17, 2, 2, 'FD');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.6);
-  doc.setTextColor(17, 17, 17);
-  doc.text('WEBSITE & PORTOFOLIO / PORTFOLIO:', marginX + 4, y + 6);
-  doc.setFont('helvetica', 'normal');
-  doc.textWithLink(cleanOrigin, marginX + 64, y + 6, { url: cleanOrigin });
-  doc.setFont('helvetica', 'bold');
-  doc.text('RESERVASI LANGSUNG / DIRECT BOOKING:', marginX + 4, y + 12.5);
-  doc.setFont('helvetica', 'normal');
-  doc.textWithLink(`${cleanOrigin}/?reserve=1`, marginX + 68, y + 12.5, {
-    url: `${cleanOrigin}/?reserve=1`,
-  });
-  y += 23;
+  const pkgs =
+    Array.isArray(waRuntimeConfig.packages) && waRuntimeConfig.packages.length > 0
+      ? waRuntimeConfig.packages
+      : DEFAULT_WA_PACKAGES;
 
-  const pkgs = Array.isArray(waRuntimeConfig.packages) && waRuntimeConfig.packages.length > 0
-    ? waRuntimeConfig.packages
-    : DEFAULT_WA_PACKAGES;
+  const photoW = 44;
+  const photoH = 56;
+  const gapX = 7;
+  const rightX = marginX + photoW + gapX;
+  const rightW = contentW - photoW - gapX;
 
   pkgs.forEach((pkg, idx) => {
-    const feats = Array.isArray(pkg.features) ? pkg.features.filter((f) => String(f || '').trim()) : [];
-    const estH = 24 + feats.length * 8.5;
-    if (y + estH > pageH - 28) {
+    const feats = Array.isArray(pkg.features)
+      ? pkg.features.filter((f) => String(f || '').trim())
+      : [];
+    const estTextH = 18 + feats.length * 8.2;
+    const cardH = Math.max(photoH, estTextH);
+
+    if (y + cardH > pageH - 36) {
       doc.addPage();
-      drawHeader();
-      y = 36;
+      drawEditorialMasthead();
+      y = 31;
     }
 
-    doc.setFillColor(20, 20, 20);
-    doc.rect(marginX, y, contentW, 8.5, 'F');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(255, 255, 255);
-    const num = String(idx + 1).padStart(2, '0');
-    doc.text(`${num}  ·  ${String(pkg.name || 'Service Package')}`, marginX + 3.5, y + 5.8);
-    const priceStr = `IDR ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(pkg.price) || 0)}`;
-    doc.text(priceStr, marginX + contentW - 3.5, y + 5.8, { align: 'right' });
-    y += 12.5;
+    // Left: Real Portfolio Photo with subtle editorial frame
+    const imgInfo = loadServerImageDataUri(pkg.sampleImage, idx);
+    if (imgInfo) {
+      try {
+        doc.addImage(imgInfo.dataUri, imgInfo.format, marginX, y, photoW, photoH, undefined, 'FAST');
+      } catch {
+        doc.setFillColor(242, 242, 242);
+        doc.rect(marginX, y, photoW, photoH, 'F');
+      }
+    } else {
+      doc.setFillColor(242, 242, 242);
+      doc.rect(marginX, y, photoW, photoH, 'F');
+    }
+    doc.setDrawColor(225, 225, 225);
+    doc.setLineWidth(0.25);
+    doc.rect(marginX, y, photoW, photoH, 'S');
 
+    // Right: Minimalist Editorial Typography
+    let ty = y + 3.5;
+    const num = String(idx + 1).padStart(2, '0');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.8);
+    doc.setTextColor(125, 125, 125);
+    const metaLabel = pkg.tag ? `${num}  ·  ${String(pkg.tag).toUpperCase()}` : `PACKAGE ${num}`;
+    doc.text(metaLabel, rightX, ty);
+    ty += 6;
+
+    // Package Title (Editorial Serif) + Price (Right-aligned)
+    doc.setFont('times', 'bold');
+    doc.setFontSize(13.5);
+    doc.setTextColor(17, 17, 17);
+    doc.text(String(pkg.name || 'Service Package'), rightX, ty);
+
+    const priceStr = `IDR ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(
+      Number(pkg.price) || 0
+    )}`;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(17, 17, 17);
+    doc.text(priceStr, rightX + rightW, ty, { align: 'right' });
+    ty += 4.5;
+
+    // Duration (ID / EN)
     if (pkg.duration) {
       const durId = String(pkg.duration).trim();
       const durEn = translatePricelistLineToEn(durId);
-      const durLine = durEn && durEn !== durId && !durId.includes('/') ? `${durId}  /  ${durEn}` : durId;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.8);
-      doc.setTextColor(85, 85, 85);
-      doc.text(`Durasi / Duration: ${durLine}`, marginX + 2, y);
-      y += 5.2;
+      const durLine =
+        durEn && durEn !== durId && !durId.includes('/') ? `${durId}  /  ${durEn}` : durId;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.4);
+      doc.setTextColor(100, 100, 100);
+      doc.text(durLine, rightX, ty);
+      ty += 3.5;
     }
 
+    // Subtle Hairline Divider
+    doc.setDrawColor(232, 232, 232);
+    doc.setLineWidth(0.25);
+    doc.line(rightX, ty, rightX + rightW, ty);
+    ty += 4.2;
+
+    // Features (ID + EN paired cleanly)
     feats.forEach((f) => {
       const idText = String(f).trim();
       const enText = translatePricelistLineToEn(idText);
+
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.2);
-      doc.setTextColor(25, 25, 25);
-      const lines = doc.splitTextToSize(`•  ${idText}`, contentW - 6);
-      doc.text(lines, marginX + 3, y);
-      y += lines.length * 4.1;
+      doc.setFontSize(7.8);
+      doc.setTextColor(28, 28, 28);
+      const idLines = doc.splitTextToSize(`—  ${idText}`, rightW);
+      doc.text(idLines, rightX, ty);
+      ty += idLines.length * 3.5;
 
       if (enText && enText !== idText) {
         doc.setFont('helvetica', 'italic');
-        doc.setFontSize(7.5);
-        doc.setTextColor(105, 105, 105);
-        const enLines = doc.splitTextToSize(`   ${enText}`, contentW - 6);
-        doc.text(enLines, marginX + 3, y);
-        y += enLines.length * 3.7;
+        doc.setFontSize(7.0);
+        doc.setTextColor(115, 115, 115);
+        const enLines = doc.splitTextToSize(`     ${enText}`, rightW);
+        doc.text(enLines, rightX, ty);
+        ty += enLines.length * 3.2;
       }
-      y += 0.8;
+      ty += 1.2;
     });
 
-    y += 4;
-    doc.setDrawColor(230, 230, 230);
-    doc.line(marginX, y, marginX + contentW, y);
-    y += 6;
+    y += Math.max(photoH, ty - y) + 6.5;
+
+    if (idx < pkgs.length - 1) {
+      doc.setDrawColor(236, 236, 236);
+      doc.setLineWidth(0.25);
+      doc.line(marginX, y - 3.2, marginX + contentW, y - 3.2);
+    }
   });
 
-  if (y + 32 > pageH - 12) {
+  // Minimalist Editorial Policy & Contact Footer
+  const footerH = 31;
+  if (y + footerH > pageH - 8) {
     doc.addPage();
-    drawHeader();
-    y = 36;
+    drawEditorialMasthead();
+    y = 32;
+  } else {
+    y = Math.max(y + 2, pageH - footerH - 10);
   }
 
-  doc.setFillColor(248, 248, 248);
-  doc.setDrawColor(220, 220, 220);
-  doc.roundedRect(marginX, y, contentW, 28, 2, 2, 'FD');
+  doc.setDrawColor(20, 20, 20);
+  doc.setLineWidth(0.35);
+  doc.line(marginX, y, marginX + contentW, y);
+  y += 5;
+
+  const colW = (contentW - 8) / 2;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.6);
+  doc.setFontSize(7.0);
   doc.setTextColor(17, 17, 17);
-  doc.text('KETENTUAN RESERVASI  /  BOOKING POLICY', marginX + 4, y + 5.5);
+  doc.text('KETENTUAN RESERVASI (ID)', marginX, y);
+  doc.text('BOOKING POLICY (EN)', marginX + colW + 8, y);
+  y += 3.8;
+
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.4);
-  doc.setTextColor(55, 55, 55);
+  doc.setFontSize(7.1);
+  doc.setTextColor(85, 85, 85);
   doc.text(
     doc.splitTextToSize(
-      'ID: DP 50% untuk mengunci tanggal acara (non-refundable). Pelunasan H-1 sebelum acara. Tersedia home service & makeup keluarga.',
-      contentW - 8
+      'DP 50% untuk mengunci tanggal acara (non-refundable). Pelunasan H-1 sebelum acara. Tersedia home service & makeup keluarga.',
+      colW
     ),
-    marginX + 4,
-    y + 10.5
+    marginX,
+    y
   );
   doc.text(
     doc.splitTextToSize(
-      'EN: 50% down payment required to lock your event date (non-refundable). Balance due D-1. Home service & family makeup available.',
-      contentW - 8
+      '50% down payment required to lock your event date (non-refundable). Balance due D-1. Home service & family makeup available.',
+      colW
     ),
-    marginX + 4,
-    y + 18.5
+    marginX + colW + 8,
+    y
   );
+
+  y += 13;
+  doc.setDrawColor(235, 235, 235);
+  doc.setLineWidth(0.2);
+  doc.line(marginX, y, marginX + contentW, y);
+  y += 4.5;
+
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.2);
-  doc.setTextColor(17, 17, 17);
+  doc.setFontSize(7.0);
+  doc.setTextColor(35, 35, 35);
   const contactLine = [
     waRuntimeConfig.footerPhone ? `WA: ${waRuntimeConfig.footerPhone}` : '',
     waRuntimeConfig.footerInstagram ? `IG: ${waRuntimeConfig.footerInstagram}` : '',
@@ -915,8 +1073,8 @@ function buildBilingualPricelistPdfBuffer(origin) {
     waRuntimeConfig.footerEmail ? `Email: ${waRuntimeConfig.footerEmail}` : '',
   ]
     .filter(Boolean)
-    .join('  ·  ');
-  doc.text(contactLine, marginX + 4, y + 25.5);
+    .join('   ·   ');
+  doc.text(contactLine, pageW / 2, y, { align: 'center' });
 
   const arrayBuf = doc.output('arraybuffer');
   return Buffer.from(arrayBuf);
