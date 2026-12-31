@@ -115,7 +115,7 @@ export function App() {
   );
   const lastPublishedSlotsRef = useRef<string>('');
 
-  const ALLOWED_ADMIN_EMAILS = ['makeupartistbyagungayu@gmail.com'];
+  const ALLOWED_ADMIN_EMAILS = ['makeupartistbyagungayu@gmail.com', 'bsampurna.ai@gmail.com'];
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
@@ -305,7 +305,7 @@ export function App() {
       return;
     }
 
-    if (claimEmail !== 'makeupartistbyagungayu@gmail.com') {
+    if (!ALLOWED_ADMIN_EMAILS.includes(claimEmail.toLowerCase())) {
       setSyncStatus(
         `Gagal sinkron: Anda sedang login dengan ${claimEmail || user.email}, sedangkan database cloud hanya mengizinkan pemilik studio (makeupartistbyagungayu@gmail.com). Silakan Keluar (Logout) lalu masuk kembali menggunakan makeupartistbyagungayu@gmail.com.`
       );
@@ -413,7 +413,7 @@ export function App() {
     printSettings?: Partial<PrintSettings>;
   }): Promise<{ ok: boolean; message: string }> => {
     const currentEmail = (user?.email || '').toLowerCase();
-    if (!user || currentEmail !== 'makeupartistbyagungayu@gmail.com') {
+    if (!user || !ALLOWED_ADMIN_EMAILS.includes(currentEmail)) {
       const msg = `Gagal restore: Anda sedang login dengan ${user?.email || 'tamu'}. Silakan login menggunakan makeupartistbyagungayu@gmail.com.`;
       setSyncStatus(msg);
       return { ok: false, message: msg };
