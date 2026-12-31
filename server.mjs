@@ -1086,54 +1086,84 @@ function buildBilingualPricelistPdfBuffer(_origin, liveSite = null) {
     }
   });
 
-  // Minimalist Editorial Policy & Contact Footer
-  const footerH = 31;
+  // Minimalist Editorial Payment, Terms & Contact Footer (aligned with Invoice)
+  const footerH = 48;
   if (y + footerH > pageH - 8) {
     doc.addPage();
     drawEditorialMasthead();
     y = 32;
   } else {
-    y = Math.max(y + 2, pageH - footerH - 10);
+    y = Math.max(y + 2, pageH - footerH - 8);
   }
 
   doc.setDrawColor(20, 20, 20);
   doc.setLineWidth(0.35);
   doc.line(marginX, y, marginX + contentW, y);
-  y += 5;
+  y += 3.5;
+
+  // Payment Method Strip (matching Invoice)
+  doc.setFillColor(247, 247, 247);
+  doc.setDrawColor(228, 228, 228);
+  doc.setLineWidth(0.2);
+  doc.rect(marginX, y, contentW, 11.5, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.6);
+  doc.setTextColor(90, 90, 90);
+  doc.text('METODE PEMBAYARAN / PAYMENT METHOD (BANK TRANSFER)', marginX + 3.5, y + 4.3);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.8);
+  doc.setTextColor(17, 17, 17);
+  doc.text(
+    'Bank Mandiri  ·  a.n. I Gusti Agung Ayu Iswara  ·  No. Rek / Acc No: 1450015803519',
+    marginX + 3.5,
+    y + 9.0
+  );
+  y += 15.5;
 
   const colW = (contentW - 8) / 2;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.0);
   doc.setTextColor(17, 17, 17);
-  doc.text('KETENTUAN RESERVASI (ID)', marginX, y);
-  doc.text('BOOKING POLICY (EN)', marginX + colW + 8, y);
+  doc.text('SYARAT & KETENTUAN (ID)', marginX, y);
+  doc.text('TERMS & CONDITIONS (EN)', marginX + colW + 8, y);
   y += 3.8;
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.1);
-  doc.setTextColor(85, 85, 85);
-  doc.text(
-    doc.splitTextToSize(
-      'DP 50% untuk mengunci tanggal acara (non-refundable). Pelunasan H-1 sebelum acara. Tersedia home service & makeup keluarga.',
-      colW
-    ),
-    marginX,
-    y
-  );
-  doc.text(
-    doc.splitTextToSize(
-      '50% down payment required to lock your event date (non-refundable). Balance due D-1. Home service & family makeup available.',
-      colW
-    ),
-    marginX + colW + 8,
-    y
-  );
+  const termsId = [
+    '- Slot dikunci setelah pembayaran DP 50%.',
+    '- Pembatalan menyebabkan DP hangus (non-refundable).',
+    '- Pelunasan paling lambat H-1 pukul 17:00 WIB.',
+    '- Tersedia home service & tambahan makeup keluarga.',
+  ];
+  const termsEn = [
+    '- Slot is secured upon receipt of a 50% down payment (DP).',
+    '- Cancellations result in forfeiture of the DP (non-refundable).',
+    '- Final payment is due no later than D-1 at 17:00 WIB.',
+    '- Home service & additional family makeup available.',
+  ];
 
-  y += 13;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.9);
+  doc.setTextColor(75, 75, 75);
+  let tyId = y;
+  termsId.forEach((line) => {
+    const wrapped = doc.splitTextToSize(line, colW);
+    doc.text(wrapped, marginX, tyId);
+    tyId += wrapped.length * 3.4;
+  });
+  let tyEn = y;
+  termsEn.forEach((line) => {
+    const wrapped = doc.splitTextToSize(line, colW);
+    doc.text(wrapped, marginX + colW + 8, tyEn);
+    tyEn += wrapped.length * 3.4;
+  });
+
+  y = Math.max(tyId, tyEn) + 2.5;
   doc.setDrawColor(235, 235, 235);
   doc.setLineWidth(0.2);
   doc.line(marginX, y, marginX + contentW, y);
-  y += 4.5;
+  y += 4.3;
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.0);
