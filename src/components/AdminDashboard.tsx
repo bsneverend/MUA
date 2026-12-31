@@ -2057,7 +2057,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             {item.brand} {item.name}
                           </div>
                           <div className="digest-row-sub">
-                            {adminLang === 'en' ? 'Left' : 'Sisa'} {item.stock}/1 {item.unit}
+                            {adminLang === 'en' ? 'Remaining' : 'Sisa'} {item.stock}/1 {item.unit}
                           </div>
                         </div>
                         <span
@@ -2187,25 +2187,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   aria-label={adminLang === 'en' ? 'Sort bookings' : 'Sortir booking'}
                 >
                   <option value="book-asc">
-                    {adminLang === 'en' ? `Sort: ${ui.sortBookAsc}` : 'Sortir: No. Book (Kecil–Besar)'}
+                    {adminLang === 'en' ? `Sort: ${ui.sortBookAsc}` : `Sortir: ${ui.sortBookAsc}`}
                   </option>
                   <option value="book-desc">
-                    {adminLang === 'en' ? `Sort: ${ui.sortBookDesc}` : 'Sortir: No. Book (Besar–Kecil)'}
+                    {adminLang === 'en' ? `Sort: ${ui.sortBookDesc}` : `Sortir: ${ui.sortBookDesc}`}
                   </option>
                   <option value="date-asc">
-                    {adminLang === 'en' ? `Sort: ${ui.sortDateAsc}` : 'Sortir: Tanggal Terdekat'}
+                    {adminLang === 'en' ? `Sort: ${ui.sortDateAsc}` : `Sortir: ${ui.sortDateAsc}`}
                   </option>
                   <option value="date-desc">
-                    {adminLang === 'en' ? `Sort: ${ui.sortDateDesc}` : 'Sortir: Tanggal Terjauh'}
+                    {adminLang === 'en' ? `Sort: ${ui.sortDateDesc}` : `Sortir: ${ui.sortDateDesc}`}
                   </option>
                   <option value="name">
-                    {adminLang === 'en' ? `Sort: ${ui.sortName}` : 'Sortir: Nama A–Z'}
+                    {adminLang === 'en' ? `Sort: ${ui.sortName}` : `Sortir: ${ui.sortName}`}
                   </option>
                   <option value="price-desc">
-                    {adminLang === 'en' ? `Sort: ${ui.sortPriceDesc}` : 'Sortir: Harga Tertinggi'}
+                    {adminLang === 'en' ? `Sort: ${ui.sortPriceDesc}` : `Sortir: ${ui.sortPriceDesc}`}
                   </option>
                   <option value="status">
-                    {adminLang === 'en' ? `Sort: ${ui.sortStatus}` : 'Sortir: Status'}
+                    {adminLang === 'en' ? `Sort: ${ui.sortStatus}` : `Sortir: ${ui.sortStatus}`}
                   </option>
                 </select>
                 <div className="search-box">
@@ -2365,7 +2365,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   }
                                   onClick={() => onPostPayment(b.id, 'dp', b.dpPaidDate || getTodayIso())}
                                 >
-                                  {b.dpPosted ? 'Posted ✓' : adminLang === 'en' ? 'Post' : 'Posting'}
+                                  {b.dpPosted ? (adminLang === 'en' ? 'Posted ✓' : 'Terposting ✓') : adminLang === 'en' ? 'Post' : 'Posting'}
                                 </button>
                                 <button
                                   type="button"
@@ -2380,7 +2380,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, fontSize: '0.65rem', color: 'var(--text-muted)' }}>
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                <span>{adminLang === 'en' ? 'DP Date:' : 'Tgl bayar DP:'}</span>
+                                <span>{adminLang === 'en' ? 'DP Paid Date:' : 'Tgl bayar DP:'}</span>
                                 <input
                                   type="date"
                                   aria-label={`Tanggal bayar DP ${b.clientName}`}
@@ -2472,7 +2472,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   }
                                   onClick={() => onPostPayment(b.id, 'settlement', b.settlementPaidDate || getTodayIso())}
                                 >
-                                  {b.settlementPosted ? 'Posted ✓' : adminLang === 'en' ? 'Post' : 'Posting'}
+                                  {b.settlementPosted ? (adminLang === 'en' ? 'Posted ✓' : 'Terposting ✓') : adminLang === 'en' ? 'Post' : 'Posting'}
                                 </button>
                                 <button
                                   type="button"
@@ -2487,7 +2487,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, fontSize: '0.65rem', color: 'var(--text-muted)' }}>
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                <span>{adminLang === 'en' ? 'Paid Date:' : 'Tgl bayar Lunas:'}</span>
+                                <span>{adminLang === 'en' ? 'Settlement Date:' : 'Tgl bayar Lunas:'}</span>
                                 <input
                                   type="date"
                                   aria-label={`Tanggal bayar Pelunasan ${b.clientName}`}
@@ -2805,7 +2805,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             disabled={b.dpPosted || !(b.dpLunas || b.dpPosted)}
                             onClick={() => onPostPayment(b.id, 'dp', b.dpPaidDate || getTodayIso())}
                           >
-                            {b.dpPosted ? 'Posted ✓' : adminLang === 'en' ? 'Post' : 'Posting'}
+                            {b.dpPosted ? (adminLang === 'en' ? 'Posted ✓' : 'Terposting ✓') : adminLang === 'en' ? 'Post' : 'Posting'}
                           </button>
                           <button
                             type="button"
@@ -2829,7 +2829,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                        <span>{adminLang === 'en' ? 'DP Date:' : 'Tgl bayar DP:'}</span>
+                        <span>{adminLang === 'en' ? 'DP Paid Date:' : 'Tgl bayar DP:'}</span>
                         <input
                           type="date"
                           value={b.dpPaidDate || ''}
@@ -2893,7 +2893,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             disabled={b.settlementPosted || !(b.settlementLunas || b.settlementPosted)}
                             onClick={() => onPostPayment(b.id, 'settlement', b.settlementPaidDate || getTodayIso())}
                           >
-                            {b.settlementPosted ? 'Posted ✓' : adminLang === 'en' ? 'Post' : 'Posting'}
+                            {b.settlementPosted ? (adminLang === 'en' ? 'Posted ✓' : 'Terposting ✓') : adminLang === 'en' ? 'Post' : 'Posting'}
                           </button>
                           <button
                             type="button"
@@ -2917,7 +2917,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                        <span>{adminLang === 'en' ? 'Paid Date:' : 'Tgl bayar Lunas:'}</span>
+                        <span>{adminLang === 'en' ? 'Settlement Date:' : 'Tgl bayar Lunas:'}</span>
                         <input
                           type="date"
                           value={b.settlementPaidDate || ''}
@@ -3044,7 +3044,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <th style={{ width: 44 }}>No</th>
                       <th>{adminLang === 'en' ? 'Product & Brand' : 'Produk & Brand'}</th>
                       <th>{adminLang === 'en' ? 'Category & Type' : 'Kategori & Jenis'}</th>
-                      <th>{adminLang === 'en' ? 'Unit Price' : 'Harga Beli'}</th>
+                      <th>{adminLang === 'en' ? 'Purchase Price' : 'Harga Beli'}</th>
                       <th>{adminLang === 'en' ? 'Stock & Status' : 'Stok & Status'}</th>
                       <th style={{ width: 64, textAlign: 'right' }}>
                         {adminLang === 'en' ? 'Action' : 'Aksi'}

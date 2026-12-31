@@ -46,6 +46,18 @@ const TASK_CATEGORIES: StudioTaskCategory[] = [
   'Admin & Lainnya',
 ];
 
+const TASK_CATEGORY_EN_MAP: Record<StudioTaskCategory, string> = {
+  'Konten Muse': 'Muse Content',
+  'Foto Produk': 'Product Photo',
+  'Reels / Video': 'Reels / Video',
+  'Persiapan Klien': 'Client Preparation',
+  'Admin & Lainnya': 'Admin & Others',
+};
+
+function getTaskCategoryLabel(cat: StudioTaskCategory, isEn: boolean): string {
+  return isEn ? TASK_CATEGORY_EN_MAP[cat] || cat : cat;
+}
+
 function getTodayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
@@ -398,7 +410,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
           <div className="panel-header" style={{ flexWrap: 'wrap', gap: 10 }}>
             <div>
               <h2 className="panel-title">
-                {isEn ? 'Studio Work & Weekly Content Schedule' : 'Jadwal Tugas & Kerja Studio'}
+                {isEn ? 'Tasks & Work Schedule' : 'Jadwal Tugas & Pekerjaan'}
               </h2>
               <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
                 {isEn
@@ -411,7 +423,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                 [
                   ['all', isEn ? 'All' : 'Semua'],
                   ['weekly', isEn ? 'Weekly' : 'Mingguan'],
-                  ['open', isEn ? 'Open' : 'Aktif'],
+                  ['open', isEn ? 'Active' : 'Aktif'],
                   ['done', isEn ? 'Done' : 'Selesai'],
                 ] as const
               ).map(([key, lbl]) => (
@@ -459,7 +471,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                   >
                     {TASK_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
-                        {cat}
+                        {getTaskCategoryLabel(cat, isEn)}
                       </option>
                     ))}
                   </select>
@@ -530,7 +542,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
 
                 <button type="submit" className="btn-primary btn-sm">
                   <Plus size={14} />
-                  {isEn ? 'Add Task' : 'Tambah Jadwal'}
+                  {isEn ? 'Add Task' : 'Tambah Tugas'}
                 </button>
               </div>
             </form>
@@ -566,7 +578,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                         onClick={() => handleCycleTaskStatus(t.id)}
                         title={
                           isEn
-                            ? 'Click to change status (Open → In Progress → Done)'
+                            ? 'Click to change status (Pending → In Progress → Done)'
                             : 'Klik untuk ubah status (Belum → Proses → Selesai)'
                         }
                       >
@@ -575,7 +587,9 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="task-row-title">{t.title}</div>
                         <div className="task-row-meta">
-                          <span className="badge badge-neutral">{t.category}</span>
+                          <span className="badge badge-neutral">
+                            {getTaskCategoryLabel(t.category, isEn)}
+                          </span>
                           {t.repeatWeekly && (
                             <span className="badge badge-gold">
                               <Repeat size={10} /> {isEn ? 'Weekly' : 'Mingguan'}
@@ -611,7 +625,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                               ? 'Done'
                               : t.status === 'Proses'
                               ? 'In Progress'
-                              : 'Open'
+                              : 'Pending'
                             : t.status}
                         </button>
                         <button
@@ -642,7 +656,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                 {isEn ? 'Upload & Auto-Post Instagram' : 'Upload & Auto-Post Instagram'}
               </h2>
               <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                {instagramHandle} · Feed Foto, Video &amp; Reels
+                {instagramHandle} · {isEn ? 'Feed Photos, Videos & Reels' : 'Feed Foto, Video & Reels'}
               </p>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -653,7 +667,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                     : 'IG Terhubung'
                   : isEn
                   ? 'IG Not Connected'
-                  : 'Belum Terhubung'}
+                  : 'IG Belum Terhubung'}
               </span>
               <button
                 type="button"
@@ -661,7 +675,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                 onClick={() => setShowIgConfig((v) => !v)}
               >
                 <Settings size={13} />
-                {isEn ? 'Connect IG' : 'Atur Koneksi IG'}
+                {isEn ? 'IG Connection' : 'Koneksi IG'}
               </button>
             </div>
           </div>
@@ -989,6 +1003,8 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                             ? isEn
                               ? 'IG Failed'
                               : 'Gagal ke IG'
+                            : isEn
+                            ? 'Studio Draft'
                             : 'Draft Studio'}
                         </span>
                       </div>

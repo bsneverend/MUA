@@ -789,7 +789,7 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
         title={isEn ? 'AI Assistant' : 'Asisten AI'}
       >
         {open ? <X size={18} /> : <Sparkles size={16} />}
-        <span className="ai-fab-label">{open ? (isEn ? 'Close' : 'Tutup') : 'AI Help'}</span>
+        <span className="ai-fab-label">{open ? (isEn ? 'Close' : 'Tutup') : isEn ? 'AI Help' : 'Bantuan AI'}</span>
         {!open && <MessageCircle size={13} className="ai-fab-subicon" />}
       </button>
     </div>

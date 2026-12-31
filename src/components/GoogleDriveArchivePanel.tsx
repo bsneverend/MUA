@@ -384,7 +384,7 @@ export const GoogleDriveArchivePanel: React.FC<GoogleDriveArchivePanelProps> = (
             onClick={() => setShowClientConfig((v) => !v)}
           >
             <Settings size={14} />
-            {isEn ? 'OAuth Client' : 'Pengaturan OAuth'}
+            {isEn ? 'OAuth Settings' : 'Pengaturan OAuth'}
           </button>
           {connected && (
             <button
@@ -658,7 +658,7 @@ export const GoogleDriveArchivePanel: React.FC<GoogleDriveArchivePanelProps> = (
                     : 'Mengunggah...'
                   : isEn
                     ? 'Upload File'
-                    : 'Upload ke Folder'}
+                    : 'Upload File'}
               </button>
             </div>
           </div>
@@ -744,7 +744,7 @@ export const GoogleDriveArchivePanel: React.FC<GoogleDriveArchivePanelProps> = (
               <div className="drive-empty-state">
                 {isEn
                   ? 'This folder is empty. Click "Upload File" to archive photos, videos, PDFs, or class materials here.'
-                  : 'Folder ini masih kosong. Klik "Upload ke Folder" untuk menyimpan foto, video, laporan PDF, atau materi Class Make Up di sini.'}
+                  : 'Folder ini masih kosong. Klik "Upload File" untuk menyimpan foto, video, laporan PDF, atau materi Class Make Up di sini.'}
               </div>
             ) : (
               filteredItems.map((item) => {
@@ -803,7 +803,7 @@ export const GoogleDriveArchivePanel: React.FC<GoogleDriveArchivePanelProps> = (
                             style={{ padding: '5px 10px', fontSize: '0.72rem', textDecoration: 'none' }}
                           >
                             <ExternalLink size={12} />
-                            {isEn ? 'View' : 'Buka'}
+                            {isEn ? 'View' : 'Lihat'}
                           </a>
                         )
                       )}

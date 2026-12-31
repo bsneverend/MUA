@@ -337,7 +337,7 @@ export const DEFAULT_ADMIN_LABELS: AdminLabels = {
   cms: {
     navLabel: 'Edit',
     mobileLabel: 'Edit',
-    pageTitle: 'Content Management',
+    pageTitle: 'Edit Website',
     pageSubtitle: 'Ubah foto, header, hero, narasi, paket harga, dan footer website secara langsung.',
   },
   profile: {

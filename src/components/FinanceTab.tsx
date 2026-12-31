@@ -782,7 +782,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
                 onClick={onOpenJournalModal}
               >
                 <Plus size={15} />
-                {isEn ? 'New Journal Entry' : 'Entri Jurnal'}
+                {isEn ? 'Journal Entry' : 'Entri Jurnal'}
               </button>
             )}
             {accountingTab === 'buku-besar-umum' && (
@@ -872,8 +872,8 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             {(
               [
                 ['all', isEn ? 'All' : 'Semua'],
-                ['income', isEn ? 'Inflow' : 'Masuk'],
-                ['expense', isEn ? 'Outflow' : 'Keluar'],
+                ['income', isEn ? 'Income' : 'Pemasukan'],
+                ['expense', isEn ? 'Expense' : 'Pengeluaran'],
               ] as const
             ).map(([val, label]) => (
               <button
