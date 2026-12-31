@@ -15,6 +15,7 @@ import {
 } from 'firebase/auth';
 import { Lock, ArrowLeft } from 'lucide-react';
 import { auth, db, googleProvider } from './firebase';
+import { clearAccessToken } from './services/googleAuth';
 import { PublicWebsite } from './components/PublicWebsite';
 import { AdminDashboard } from './components/AdminDashboard';
 import {
@@ -115,13 +116,14 @@ export function App() {
   );
   const lastPublishedSlotsRef = useRef<string>('');
 
-  const ALLOWED_ADMIN_EMAILS = ['makeupartistbyagungayu@gmail.com', 'bsampurna.ai@gmail.com'];
+  const ALLOWED_ADMIN_EMAILS = ['makeupartistbyagungayu@gmail.com'];
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         const email = (currentUser.email || '').toLowerCase();
         if (!currentUser.emailVerified || !ALLOWED_ADMIN_EMAILS.includes(email)) {
+          clearAccessToken();
           await signOut(auth);
           setUser(null);
           setAuthError(
@@ -132,6 +134,8 @@ export function App() {
           setAuthLoading(false);
           return;
         }
+      } else {
+        clearAccessToken();
       }
       setUser(currentUser);
       setAuthLoading(false);

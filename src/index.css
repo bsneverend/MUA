@@ -5546,3 +5546,393 @@ img {
 
 
 
+
+/* =========================================================
+   GOOGLE DRIVE STUDIO ARCHIVE PANEL
+   ========================================================= */
+.drive-archive-card {
+  border: 1px solid #e4e4e4;
+  background: #ffffff;
+}
+
+.drive-archive-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.drive-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.drive-config-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.drive-config-row .admin-input {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.drive-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.drive-alert.error {
+  background: #f9f5f5;
+  border: 1px solid #d5b4b4;
+  color: #5c1f1f;
+}
+
+.drive-alert.success {
+  background: #f3f7f4;
+  border: 1px solid #b9d1c2;
+  color: #1f4d32;
+}
+
+.drive-connect-box {
+  padding: 20px;
+  border: 1px dashed #d4d4d4;
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+.gsi-material-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 6px;
+  border: 1px solid #222222;
+  background: #111111;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, opacity 0.16s ease;
+}
+
+.gsi-material-button:hover:not(:disabled) {
+  background: #2a2a2a;
+}
+
+.gsi-material-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.drive-category-pins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.drive-pin-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #d8d8d8;
+  border-radius: 999px;
+  background: #f7f7f7;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.drive-pin-chip.active {
+  border-color: #111111;
+  background: #111111;
+  color: #ffffff;
+}
+
+.drive-pin-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drive-pin-open small {
+  font-weight: 400;
+  opacity: 0.78;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drive-pin-set {
+  border: none;
+  border-left: 1px solid #d8d8d8;
+  background: #ffffff;
+  color: #222222;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.drive-pin-set:hover {
+  background: #ececec;
+}
+
+.drive-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.drive-folder-select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.drive-folder-select-wrap .admin-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.drive-toolbar-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.drive-newfolder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.drive-newfolder-row .admin-input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.drive-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  background: #f8f8f8;
+  border: 1px solid #e6e6e6;
+  border-radius: 6px;
+}
+
+.drive-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+}
+
+.drive-crumb-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  color: #555555;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.drive-crumb-btn.current {
+  color: #111111;
+  font-weight: 700;
+}
+
+.drive-search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  border: 1px solid #dcdcdc;
+  border-radius: 5px;
+  padding: 4px 9px;
+  min-width: 180px;
+}
+
+.drive-search-box input {
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.76rem;
+  color: #111111;
+  width: 100%;
+}
+
+.drive-files-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #e6e6e6;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.drive-empty-state {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #666666;
+}
+
+.drive-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #efefef;
+}
+
+.drive-file-row:last-child {
+  border-bottom: none;
+}
+
+.drive-file-row:hover {
+  background: #fafafa;
+}
+
+.drive-file-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.drive-file-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  background: #f2f2f2;
+  color: #222222;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.drive-file-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.drive-file-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.drive-file-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #111111;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drive-file-sub {
+  font-size: 0.72rem;
+  color: #666666;
+  margin-top: 2px;
+}
+
+.drive-file-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-icon-danger {
+  border: 1px solid #e2e2e2;
+  background: #ffffff;
+  color: #555555;
+  border-radius: 5px;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.btn-icon-danger:hover {
+  border-color: #111111;
+  color: #111111;
+  background: #f3f3f3;
+}
+
+.drive-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1200;
+}
+
+.drive-modal-box {
+  width: 100%;
+  max-width: 420px;
+  background: #ffffff;
+  border: 1px solid #d4d4d4;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+}
+
+@media (max-width: 640px) {
+  .drive-toolbar-btns {
+    width: 100%;
+  }
+  .drive-toolbar-btns button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .drive-search-box {
+    width: 100%;
+  }
+}

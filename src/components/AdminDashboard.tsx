@@ -1726,7 +1726,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <span className="sidebar-link-left">
               <CheckSquare size={17} />
-              {adminLang === 'en' ? 'Tasks & IG' : 'Tugas & IG'}
+              {adminLang === 'en' ? 'Tasks & Work' : 'Tugas & Pekerjaan'}
             </span>
             {studioTasks.filter((t) => t.status !== 'Selesai').length > 0 && (
               <span className="sidebar-count">
@@ -1797,15 +1797,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <h1 className="admin-page-title">
               {activeTab === 'tasks'
                 ? adminLang === 'en'
-                  ? 'Tasks & Instagram Content'
-                  : 'Jadwal Tugas & Konten IG'
+                  ? 'Tasks & Work'
+                  : 'Tugas & Pekerjaan'
                 : labels[activeTab].pageTitle}
             </h1>
             <p className="admin-page-sub">
               {activeTab === 'tasks'
                 ? adminLang === 'en'
-                  ? 'Plan weekly muse/product shoots and publish Feed Photos, Videos & Reels to Instagram.'
-                  : 'Kelola jadwal tugas mingguan (konten muse / foto produk) dan upload posting otomatis ke Instagram.'
+                  ? 'Weekly studio work schedule, Instagram publishing, and Google Drive archive for content, reports & makeup classes.'
+                  : 'Kelola jadwal tugas & pekerjaan mingguan, arsip Google Drive (konten, foto, video, laporan, class make up), dan posting Instagram.'
                 : labels[activeTab].pageSubtitle}
             </p>
           </div>
@@ -3448,6 +3448,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {activeTab === 'tasks' && (
           <StudioTasksTab
             adminLang={adminLang}
+            userEmail={userEmail || undefined}
             instagramHandle={siteContent.footerInstagram}
             tasks={studioTasks}
             posts={socialPosts}

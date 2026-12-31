@@ -24,9 +24,11 @@ import type {
 } from '../data/studioData';
 import type { AdminLang } from '../utils/adminI18n';
 import { compressFileToDataUrl } from '../utils/cloudSync';
+import { GoogleDriveArchivePanel } from './GoogleDriveArchivePanel';
 
 interface StudioTasksTabProps {
   adminLang?: AdminLang;
+  userEmail?: string;
   instagramHandle?: string;
   tasks: StudioTaskItem[];
   posts: SocialContentPost[];
@@ -53,6 +55,7 @@ function getTodayIso(): string {
 
 export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
   adminLang = 'id',
+  userEmail,
   instagramHandle = '@makeupartist.byagnayu',
   tasks,
   posts,
@@ -1049,6 +1052,8 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
           </div>
         </div>
       </div>
+
+      <GoogleDriveArchivePanel adminLang={adminLang} userEmail={userEmail} />
     </div>
   );
 };
