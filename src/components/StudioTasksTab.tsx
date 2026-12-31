@@ -8,14 +8,17 @@ import {
   Copy,
   ExternalLink,
   Film,
+  HardDrive,
   Image as ImageIcon,
   Link2,
+  ListTodo,
   Plus,
   Repeat,
   Send,
   Settings,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import type {
   SocialContentPost,
@@ -36,12 +39,15 @@ interface StudioTasksTabProps {
   onSavePosts: (next: SocialContentPost[]) => void;
 }
 
+type WorkSection = 'schedule' | 'instagram' | 'drive';
+
 const IG_CREDS_STORAGE_KEY = 'byagnayu_ig_creds_v1';
 
 const TASK_CATEGORIES: StudioTaskCategory[] = [
   'Konten Muse',
   'Foto Produk',
   'Reels / Video',
+  'Class Make Up',
   'Persiapan Klien',
   'Admin & Lainnya',
 ];
@@ -50,6 +56,7 @@ const TASK_CATEGORY_EN_MAP: Record<StudioTaskCategory, string> = {
   'Konten Muse': 'Muse Content',
   'Foto Produk': 'Product Photo',
   'Reels / Video': 'Reels / Video',
+  'Class Make Up': 'Makeup Class',
   'Persiapan Klien': 'Client Preparation',
   'Admin & Lainnya': 'Admin & Others',
 };
@@ -76,8 +83,12 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
 }) => {
   const isEn = adminLang === 'en';
 
-  // --- Sub-tab view (Tasks vs Instagram Content) ---
+  // Clean 3-section workspace switcher
+  const [activeSection, setActiveSection] = useState<WorkSection>('schedule');
+
+  // --- Schedule / Tasks State ---
   const [taskFilter, setTaskFilter] = useState<'all' | 'weekly' | 'open' | 'done'>('all');
+  const [showTaskForm, setShowTaskForm] = useState(false);
   const [newTask, setNewTask] = useState({
     title: '',
     category: 'Konten Muse' as StudioTaskCategory,
@@ -90,6 +101,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
   // --- Instagram Connection State ---
   const [serverIgConfigured, setServerIgConfigured] = useState(false);
   const [showIgConfig, setShowIgConfig] = useState(false);
+  const [showPostForm, setShowPostForm] = useState(true);
   const [igUserId, setIgUserId] = useState<string>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(IG_CREDS_STORAGE_KEY) || '{}');
@@ -170,6 +182,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
       repeatWeekly: true,
       notes: '',
     });
+    setShowTaskForm(false);
   };
 
   const handleCycleTaskStatus = (id: string) => {
@@ -199,8 +212,8 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
       );
       setIgSavedNotice(
         isEn
-          ? '✓ Instagram Graph API credentials saved on this device.'
-          : '✓ Koneksi Instagram Graph API tersimpan di perangkat ini.'
+          ? 'Instagram Graph API connection saved on this device.'
+          : 'Koneksi Instagram Graph API tersimpan di perangkat ini.'
       );
       setTimeout(() => setIgSavedNotice(''), 3500);
       setShowIgConfig(false);
@@ -281,7 +294,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
     return {
       ...post,
       igStatus: data?.needsConnection ? 'draft' : 'failed',
-      igError: data?.error || 'Gagal posting ke Instagram.',
+      igError: data?.error || (isEn ? 'Failed to post to Instagram.' : 'Gagal posting ke Instagram.'),
     };
   };
 
@@ -304,7 +317,13 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
       id: `POST-${Date.now()}`,
       title:
         postDraft.title.trim() ||
-        (postDraft.mediaType === 'REELS' ? 'Reels / Video Studio' : 'Feed Foto Studio'),
+        (postDraft.mediaType === 'REELS'
+          ? isEn
+            ? 'Studio Reels / Video'
+            : 'Reels / Video Studio'
+          : isEn
+          ? 'Studio Feed Photo'
+          : 'Feed Foto Studio'),
       mediaType: postDraft.mediaType,
       mediaUrl: postDraft.mediaUrl.trim(),
       caption: postDraft.caption.trim(),
@@ -329,7 +348,6 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
 
     onSavePosts([newPost, ...posts]);
 
-    // If linked to a Studio Task and published, mark task done automatically
     if (newPost.linkedTaskId && newPost.igStatus === 'published') {
       onSaveTasks(
         tasks.map((t) =>
@@ -342,8 +360,8 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
       setPublishNotice({
         ok: true,
         text: isEn
-          ? '✓ Content saved & published directly to Instagram!'
-          : '✓ Konten berhasil disimpan & langsung terposting ke Instagram!',
+          ? 'Content saved & published directly to Instagram.'
+          : 'Konten berhasil disimpan & langsung terposting ke Instagram.',
       });
     } else if (postDraft.autoPostIg && newPost.igError) {
       setPublishNotice({
@@ -356,8 +374,8 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
       setPublishNotice({
         ok: true,
         text: isEn
-          ? '✓ Content saved to Studio archive.'
-          : '✓ Konten berhasil disimpan ke arsip Studio.',
+          ? 'Content saved to Studio archive.'
+          : 'Konten berhasil disimpan ke arsip Studio.',
       });
     }
 
@@ -382,9 +400,9 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
       text:
         updated.igStatus === 'published'
           ? isEn
-            ? '✓ Published to Instagram!'
-            : '✓ Berhasil terposting ke Instagram!'
-          : updated.igError || 'Gagal memposting ke Instagram.',
+            ? 'Published to Instagram.'
+            : 'Berhasil terposting ke Instagram.'
+          : updated.igError || (isEn ? 'Failed to post to Instagram.' : 'Gagal memposting ke Instagram.'),
     });
     setPublishing(false);
   };
@@ -401,166 +419,234 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
 
   const openCount = tasks.filter((t) => t.status !== 'Selesai').length;
   const weeklyCount = tasks.filter((t) => t.repeatWeekly).length;
+  const publishedIgCount = posts.filter((p) => p.igStatus === 'published').length;
 
   return (
-    <div className="tasks-layout-grid">
-      {/* LEFT COLUMN: JADWAL TUGAS & KERJA MINGGUAN */}
-      <div className="tasks-col">
-        <div className="panel">
-          <div className="panel-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+    <div className="work-hub-shell">
+      {/* Clean Top Workspace Switcher Bar */}
+      <div className="work-switcher-bar">
+        <div className="work-segmented" role="tablist" aria-label={isEn ? 'Tasks & Work sections' : 'Bagian Tugas & Pekerjaan'}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSection === 'schedule'}
+            className={`work-seg-btn ${activeSection === 'schedule' ? 'is-active' : ''}`}
+            onClick={() => setActiveSection('schedule')}
+          >
+            <ListTodo size={15} />
+            <span>{isEn ? 'Work Schedule' : 'Jadwal Tugas'}</span>
+            {openCount > 0 && <span className="work-seg-pill">{openCount}</span>}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSection === 'instagram'}
+            className={`work-seg-btn ${activeSection === 'instagram' ? 'is-active' : ''}`}
+            onClick={() => setActiveSection('instagram')}
+          >
+            <Camera size={15} />
+            <span>{isEn ? 'Content & Instagram' : 'Konten & Instagram'}</span>
+            {posts.length > 0 && <span className="work-seg-pill">{posts.length}</span>}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSection === 'drive'}
+            className={`work-seg-btn ${activeSection === 'drive' ? 'is-active' : ''}`}
+            onClick={() => setActiveSection('drive')}
+          >
+            <HardDrive size={15} />
+            <span>{isEn ? 'Google Drive Archive' : 'Arsip Google Drive'}</span>
+          </button>
+        </div>
+
+        <div className="work-summary-strip">
+          <span>
+            <strong>{openCount}</strong> {isEn ? 'active' : 'aktif'}
+          </span>
+          <span className="work-dot">·</span>
+          <span>
+            <strong>{weeklyCount}</strong> {isEn ? 'weekly' : 'mingguan'}
+          </span>
+          <span className="work-dot">·</span>
+          <span>
+            <strong>{publishedIgCount}</strong> {isEn ? 'IG live' : 'IG tayang'}
+          </span>
+        </div>
+      </div>
+
+      {/* SECTION 1: JADWAL TUGAS & PEKERJAAN */}
+      {activeSection === 'schedule' && (
+        <section className="panel work-section-panel">
+          <div className="panel-header work-panel-header">
             <div>
               <h2 className="panel-title">
-                {isEn ? 'Tasks & Work Schedule' : 'Jadwal Tugas & Pekerjaan'}
+                {isEn ? 'Work & Content Schedule' : 'Jadwal Tugas & Pekerjaan'}
               </h2>
-              <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
+              <p className="work-panel-sub">
                 {isEn
-                  ? `${openCount} active tasks · ${weeklyCount} weekly recurring`
-                  : `${openCount} tugas aktif · ${weeklyCount} rutin mingguan`}
+                  ? 'Weekly muse shoots, product photography, makeup classes & studio tasks.'
+                  : 'Jadwal rutin konten muse, foto produk, Class Make Up, dan pekerjaan studio.'}
               </p>
             </div>
-            <div className="portfolio-filters">
-              {(
-                [
-                  ['all', isEn ? 'All' : 'Semua'],
-                  ['weekly', isEn ? 'Weekly' : 'Mingguan'],
-                  ['open', isEn ? 'Active' : 'Aktif'],
-                  ['done', isEn ? 'Done' : 'Selesai'],
-                ] as const
-              ).map(([key, lbl]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`filter-btn ${taskFilter === key ? 'active' : ''}`}
-                  onClick={() => setTaskFilter(key)}
-                >
-                  {lbl}
-                </button>
-              ))}
+
+            <div className="work-header-controls">
+              <select
+                className="form-select work-filter-select"
+                aria-label={isEn ? 'Filter tasks' : 'Filter tugas'}
+                value={taskFilter}
+                onChange={(e) =>
+                  setTaskFilter(e.target.value as 'all' | 'weekly' | 'open' | 'done')
+                }
+              >
+                <option value="all">{isEn ? 'Filter: All' : 'Filter: Semua'}</option>
+                <option value="weekly">{isEn ? 'Filter: Weekly' : 'Filter: Mingguan'}</option>
+                <option value="open">{isEn ? 'Filter: Active' : 'Filter: Aktif'}</option>
+                <option value="done">{isEn ? 'Filter: Done' : 'Filter: Selesai'}</option>
+              </select>
+
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                onClick={() => setShowTaskForm((v) => !v)}
+              >
+                {showTaskForm ? <X size={14} /> : <Plus size={14} />}
+                {showTaskForm
+                  ? isEn
+                    ? 'Close'
+                    : 'Tutup'
+                  : isEn
+                  ? 'Add Task'
+                  : 'Tambah Tugas'}
+              </button>
             </div>
           </div>
 
           <div className="panel-body">
-            {/* Add Task Form */}
-            <form onSubmit={handleAddTask} className="task-add-box">
-              <div className="form-group" style={{ marginBottom: 10 }}>
-                <label className="form-label">
-                  {isEn ? 'Task / Content Plan Title' : 'Judul Tugas / Rencana Konten'}
-                </label>
-                <input
-                  className="form-input"
-                  required
-                  placeholder={
-                    isEn
-                      ? 'e.g. Weekly Muse Shoot · Bridal Soft Glam / Product Photo'
-                      : 'mis. Buat Konten dengan Muse / Foto Produk Pro-Kit'
-                  }
-                  value={newTask.title}
-                  onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
-                />
-              </div>
-
-              <div className="form-grid" style={{ gap: 10, marginBottom: 10 }}>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">{isEn ? 'Category' : 'Kategori'}</label>
-                  <select
-                    className="form-select"
-                    value={newTask.category}
-                    onChange={(e) =>
-                      setNewTask({ ...newTask, category: e.target.value as StudioTaskCategory })
-                    }
-                  >
-                    {TASK_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {getTaskCategoryLabel(cat, isEn)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">{isEn ? 'Date & Time' : 'Tanggal & Jam'}</label>
-                  <div style={{ display: 'flex', gap: 6 }}>
+            {showTaskForm && (
+              <form onSubmit={handleAddTask} className="work-composer-card">
+                <div className="form-grid" style={{ gap: 12, marginBottom: 12 }}>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">
+                      {isEn ? 'Task / Content Title' : 'Judul Tugas / Rencana Konten'}
+                    </label>
                     <input
-                      type="date"
                       className="form-input"
-                      value={newTask.dueDate}
-                      onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })}
+                      required
+                      autoFocus
+                      placeholder={
+                        isEn
+                          ? 'e.g. Weekly Muse Shoot · Bridal Soft Glam'
+                          : 'mis. Buat Konten dengan Muse / Foto Produk'
+                      }
+                      value={newTask.title}
+                      onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
                     />
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">{isEn ? 'Category' : 'Kategori'}</label>
+                    <select
+                      className="form-select"
+                      value={newTask.category}
+                      onChange={(e) =>
+                        setNewTask({ ...newTask, category: e.target.value as StudioTaskCategory })
+                      }
+                    >
+                      {TASK_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {getTaskCategoryLabel(cat, isEn)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="form-grid" style={{ gap: 12, marginBottom: 12 }}>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">{isEn ? 'Date & Time' : 'Tanggal & Jam'}</label>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        type="date"
+                        className="form-input"
+                        value={newTask.dueDate}
+                        onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })}
+                      />
+                      <input
+                        type="time"
+                        className="form-input"
+                        style={{ width: 112, flexShrink: 0 }}
+                        value={newTask.dueTime}
+                        onChange={(e) => setNewTask({ ...newTask, dueTime: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">{isEn ? 'Notes (Optional)' : 'Catatan (Opsional)'}</label>
                     <input
-                      type="time"
                       className="form-input"
-                      style={{ width: 106, flexShrink: 0 }}
-                      value={newTask.dueTime}
-                      onChange={(e) => setNewTask({ ...newTask, dueTime: e.target.value })}
+                      placeholder={
+                        isEn
+                          ? 'Muse name, concept, props, class topic...'
+                          : 'Nama muse, konsep look, properti, materi class...'
+                      }
+                      value={newTask.notes}
+                      onChange={(e) => setNewTask({ ...newTask, notes: e.target.value })}
                     />
                   </div>
                 </div>
-              </div>
 
-              <div className="form-group" style={{ marginBottom: 10 }}>
-                <input
-                  className="form-input"
-                  placeholder={
-                    isEn
-                      ? 'Notes (muse name, outfit, lighting, product props...)'
-                      : 'Catatan (nama muse, konsep look, properti produk...)'
-                  }
-                  value={newTask.notes}
-                  onChange={(e) => setNewTask({ ...newTask, notes: e.target.value })}
-                />
-              </div>
+                <div className="work-composer-footer">
+                  <label className="work-checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={newTask.repeatWeekly}
+                      onChange={(e) =>
+                        setNewTask({ ...newTask, repeatWeekly: e.target.checked })
+                      }
+                    />
+                    <Repeat size={13} />
+                    <span>{isEn ? 'Repeat every week' : 'Jadwal rutin mingguan'}</span>
+                  </label>
 
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 10,
-                }}
-              >
-                <label
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    fontSize: '0.8rem',
-                    fontWeight: 500,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={newTask.repeatWeekly}
-                    onChange={(e) =>
-                      setNewTask({ ...newTask, repeatWeekly: e.target.checked })
-                    }
-                    style={{ accentColor: '#141414' }}
-                  />
-                  <Repeat size={13} />
-                  {isEn ? 'Repeat every week' : 'Jadwal rutin setiap minggu'}
-                </label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      onClick={() => setShowTaskForm(false)}
+                    >
+                      {isEn ? 'Cancel' : 'Batal'}
+                    </button>
+                    <button type="submit" className="btn-primary btn-sm">
+                      <Check size={14} />
+                      {isEn ? 'Save Task' : 'Simpan Tugas'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
 
-                <button type="submit" className="btn-primary btn-sm">
-                  <Plus size={14} />
-                  {isEn ? 'Add Task' : 'Tambah Tugas'}
-                </button>
-              </div>
-            </form>
-
-            {/* Task List */}
             <div className="task-list">
               {filteredTasks.length === 0 ? (
-                <div
-                  style={{
-                    textAlign: 'center',
-                    padding: '24px 12px',
-                    color: 'var(--text-muted)',
-                    fontSize: '0.84rem',
-                  }}
-                >
-                  {isEn
-                    ? 'No studio tasks yet. Add your weekly muse or product shoot schedule above.'
-                    : 'Belum ada jadwal tugas. Tambahkan jadwal konten muse atau foto produk mingguan di atas.'}
+                <div className="work-empty-box">
+                  <p style={{ margin: '0 0 10px' }}>
+                    {isEn
+                      ? 'No scheduled tasks in this view.'
+                      : 'Belum ada jadwal tugas pada tampilan ini.'}
+                  </p>
+                  {!showTaskForm && (
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      onClick={() => setShowTaskForm(true)}
+                    >
+                      <Plus size={14} />
+                      {isEn ? 'Add First Task' : 'Tambah Tugas Pertama'}
+                    </button>
+                  )}
                 </div>
               ) : (
                 filteredTasks.map((t) => {
@@ -582,8 +668,9 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                             : 'Klik untuk ubah status (Belum → Proses → Selesai)'
                         }
                       >
-                        <CheckCircle2 size={17} />
+                        <CheckCircle2 size={18} />
                       </button>
+
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="task-row-title">{t.title}</div>
                         <div className="task-row-meta">
@@ -607,7 +694,8 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                         </div>
                         {t.notes && <div className="task-row-notes">{t.notes}</div>}
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <button
                           type="button"
                           className={`badge ${
@@ -643,23 +731,23 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
               )}
             </div>
           </div>
-        </div>
-      </div>
+        </section>
+      )}
 
-      {/* RIGHT COLUMN: UPLOAD KONTEN & AUTO-POST INSTAGRAM */}
-      <div className="tasks-col">
-        <div className="panel">
-          <div className="panel-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+      {/* SECTION 2: KONTEN & AUTO-POST INSTAGRAM */}
+      {activeSection === 'instagram' && (
+        <section className="panel work-section-panel">
+          <div className="panel-header work-panel-header">
             <div>
-              <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Camera size={16} />
-                {isEn ? 'Upload & Auto-Post Instagram' : 'Upload & Auto-Post Instagram'}
+              <h2 className="panel-title">
+                {isEn ? 'Content & Instagram Publishing' : 'Konten & Auto-Post Instagram'}
               </h2>
-              <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
+              <p className="work-panel-sub">
                 {instagramHandle} · {isEn ? 'Feed Photos, Videos & Reels' : 'Feed Foto, Video & Reels'}
               </p>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+
+            <div className="work-header-controls">
               <span className={`badge ${isIgConnected ? 'badge-ok' : 'badge-warn'}`}>
                 {isIgConnected
                   ? isEn
@@ -677,23 +765,36 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                 <Settings size={13} />
                 {isEn ? 'IG Connection' : 'Koneksi IG'}
               </button>
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                onClick={() => setShowPostForm((v) => !v)}
+              >
+                {showPostForm ? <X size={14} /> : <Upload size={14} />}
+                {showPostForm
+                  ? isEn
+                    ? 'Hide Form'
+                    : 'Tutup Form'
+                  : isEn
+                  ? 'Upload Content'
+                  : 'Upload Konten'}
+              </button>
             </div>
           </div>
 
           <div className="panel-body">
-            {/* Collapsible Instagram Meta Graph API Connection Setup */}
             {showIgConfig && (
-              <form onSubmit={handleSaveIgCreds} className="ig-connect-box">
+              <form onSubmit={handleSaveIgCreds} className="ig-connect-box" style={{ marginBottom: 14 }}>
                 <div style={{ fontWeight: 600, fontSize: '0.84rem', marginBottom: 4 }}>
                   <Link2 size={13} style={{ display: 'inline', marginRight: 6 }} />
                   {isEn
                     ? 'Connect Instagram Business Account (Meta Graph API)'
                     : 'Hubungkan Akun Instagram Business (Meta Graph API)'}
                 </div>
-                <p style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', marginBottom: 10, lineHeight: 1.5 }}>
+                <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginBottom: 10, lineHeight: 1.5 }}>
                   {isEn
-                    ? 'To auto-publish Feed Photos, Videos & Reels directly to Instagram, connect your Instagram Business Account ID and Meta Graph Access Token (permissions: instagram_basic, instagram_content_publish).'
-                    : 'Agar foto Feed, Video & Reels langsung terposting otomatis ke Instagram, masukkan Instagram Business Account ID dan Meta Access Token (izin: instagram_basic, instagram_content_publish).'}
+                    ? 'Enter your Instagram Business Account ID and Meta Access Token (permissions: instagram_basic, instagram_content_publish) to auto-publish directly on save.'
+                    : 'Masukkan Instagram Business Account ID dan Meta Access Token (izin: instagram_basic, instagram_content_publish) agar konten langsung terposting otomatis saat disimpan.'}
                 </p>
                 <div className="form-grid" style={{ gap: 10, marginBottom: 10 }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
@@ -732,132 +833,135 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
             )}
 
             {igSavedNotice && (
-              <div className="admin-profile-alert is-ok" style={{ marginBottom: 12 }}>
+              <div className="admin-profile-alert is-ok" style={{ marginBottom: 14 }}>
                 {igSavedNotice}
               </div>
             )}
 
-            {/* Upload Content Form */}
-            <form onSubmit={handleSaveAndPublishPost} className="task-add-box">
-              <div className="form-grid" style={{ gap: 10, marginBottom: 10 }}>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">
-                    {isEn ? 'Content Format' : 'Format Konten'}
-                  </label>
-                  <select
-                    className="form-select"
-                    value={postDraft.mediaType}
-                    onChange={(e) =>
-                      setPostDraft({
-                        ...postDraft,
-                        mediaType: e.target.value as 'IMAGE' | 'REELS',
-                      })
-                    }
-                  >
-                    <option value="IMAGE">
-                      {isEn ? 'Instagram Feed Photo' : 'Feed Foto Instagram'}
-                    </option>
-                    <option value="REELS">
-                      {isEn ? 'Instagram Reels / Video' : 'Reels / Video Instagram'}
-                    </option>
-                  </select>
+            {showPostForm && (
+              <form onSubmit={handleSaveAndPublishPost} className="work-composer-card">
+                <div className="form-grid" style={{ gap: 12, marginBottom: 12 }}>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">
+                      {isEn ? 'Content Format' : 'Format Konten'}
+                    </label>
+                    <select
+                      className="form-select"
+                      value={postDraft.mediaType}
+                      onChange={(e) =>
+                        setPostDraft({
+                          ...postDraft,
+                          mediaType: e.target.value as 'IMAGE' | 'REELS',
+                        })
+                      }
+                    >
+                      <option value="IMAGE">
+                        {isEn ? 'Instagram Feed Photo' : 'Feed Foto Instagram'}
+                      </option>
+                      <option value="REELS">
+                        {isEn ? 'Instagram Reels / Video' : 'Reels / Video Instagram'}
+                      </option>
+                    </select>
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">
+                      {isEn ? 'Link to Schedule Task (Optional)' : 'Hubungkan ke Jadwal (Opsional)'}
+                    </label>
+                    <select
+                      className="form-select"
+                      value={postDraft.linkedTaskId}
+                      onChange={(e) =>
+                        setPostDraft({ ...postDraft, linkedTaskId: e.target.value })
+                      }
+                    >
+                      <option value="">{isEn ? '— None —' : '— Tidak ada —'}</option>
+                      {tasks
+                        .filter((t) => t.status !== 'Selesai')
+                        .map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.title} ({t.dueDate})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
                 </div>
 
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">
-                    {isEn ? 'Link to Schedule Task (Optional)' : 'Hubungkan ke Jadwal (Opsional)'}
-                  </label>
-                  <select
-                    className="form-select"
-                    value={postDraft.linkedTaskId}
-                    onChange={(e) =>
-                      setPostDraft({ ...postDraft, linkedTaskId: e.target.value })
-                    }
-                  >
-                    <option value="">{isEn ? '— None —' : '— Tidak ada —'}</option>
-                    {tasks
-                      .filter((t) => t.status !== 'Selesai')
-                      .map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.title} ({t.dueDate})
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="form-group" style={{ marginBottom: 10 }}>
-                <label className="form-label">
-                  {isEn ? 'Content Title' : 'Judul Konten'}
-                </label>
-                <input
-                  className="form-input"
-                  placeholder={
-                    isEn
-                      ? 'e.g. Muse Bridal Soft Glam Look'
-                      : 'mis. Konten Muse Bridal Soft Glam'
-                  }
-                  value={postDraft.title}
-                  onChange={(e) => setPostDraft({ ...postDraft, title: e.target.value })}
-                />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: 10 }}>
-                <label className="form-label">
-                  {postDraft.mediaType === 'REELS'
-                    ? isEn
-                      ? 'Upload Video (.mp4) or Paste Public Video URL'
-                      : 'Upload Video (.mp4) atau Tempel Link Video Publik'
-                    : isEn
-                    ? 'Upload Photo (.jpg/.png) or Paste Public Image URL'
-                    : 'Upload Foto (.jpg/.png) atau Tempel Link Foto Publik'}
-                </label>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <label
-                    className="btn-outline btn-sm"
-                    style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                  >
-                    <Upload size={13} />
-                    {postDraft.mediaType === 'REELS'
-                      ? isEn
-                        ? 'Choose Video'
-                        : 'Pilih Video'
-                      : isEn
-                      ? 'Choose Photo'
-                      : 'Pilih Foto'}
+                <div className="form-grid" style={{ gap: 12, marginBottom: 12 }}>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">
+                      {isEn ? 'Content Title' : 'Judul Konten'}
+                    </label>
                     <input
-                      type="file"
-                      accept={postDraft.mediaType === 'REELS' ? 'video/*' : 'image/*'}
-                      style={{ display: 'none' }}
-                      onChange={(e) => void handleMediaFileUpload(e)}
+                      className="form-input"
+                      placeholder={
+                        isEn
+                          ? 'e.g. Muse Bridal Soft Glam Look'
+                          : 'mis. Konten Muse Bridal Soft Glam'
+                      }
+                      value={postDraft.title}
+                      onChange={(e) => setPostDraft({ ...postDraft, title: e.target.value })}
                     />
-                  </label>
-                  <input
-                    className="form-input"
-                    style={{ flex: 1, minWidth: 160 }}
-                    placeholder="https://..."
-                    value={postDraft.mediaUrl.startsWith('data:') ? '' : postDraft.mediaUrl}
-                    onChange={(e) =>
-                      setPostDraft({ ...postDraft, mediaUrl: e.target.value })
-                    }
-                  />
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">
+                      {postDraft.mediaType === 'REELS'
+                        ? isEn
+                          ? 'Video File (.mp4) or Public URL'
+                          : 'File Video (.mp4) atau Link Publik'
+                        : isEn
+                        ? 'Photo File (.jpg/.png) or Public URL'
+                        : 'File Foto (.jpg/.png) atau Link Publik'}
+                    </label>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <label
+                        className="btn-outline btn-sm"
+                        style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}
+                      >
+                        <Upload size={13} />
+                        {postDraft.mediaType === 'REELS'
+                          ? isEn
+                            ? 'Choose Video'
+                            : 'Pilih Video'
+                          : isEn
+                          ? 'Choose Photo'
+                          : 'Pilih Foto'}
+                        <input
+                          type="file"
+                          accept={postDraft.mediaType === 'REELS' ? 'video/*' : 'image/*'}
+                          style={{ display: 'none' }}
+                          onChange={(e) => void handleMediaFileUpload(e)}
+                        />
+                      </label>
+                      <input
+                        className="form-input"
+                        style={{ flex: 1, minWidth: 0 }}
+                        placeholder="https://..."
+                        value={postDraft.mediaUrl.startsWith('data:') ? '' : postDraft.mediaUrl}
+                        onChange={(e) =>
+                          setPostDraft({ ...postDraft, mediaUrl: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {postDraft.mediaUrl && (
-                  <div className="ig-media-preview">
+                  <div className="ig-media-preview" style={{ marginBottom: 12 }}>
                     {postDraft.mediaType === 'REELS' ? (
                       <video
                         src={postDraft.mediaUrl}
                         controls
                         playsInline
-                        style={{ maxHeight: 180, width: '100%', borderRadius: 6 }}
+                        style={{ maxHeight: 200, width: '100%', borderRadius: 6 }}
                       />
                     ) : (
                       <img
                         src={postDraft.mediaUrl}
                         alt="Preview"
                         style={{
-                          maxHeight: 180,
+                          maxHeight: 200,
                           width: '100%',
                           objectFit: 'cover',
                           borderRadius: 6,
@@ -866,96 +970,72 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                     )}
                   </div>
                 )}
-              </div>
 
-              <div className="form-group" style={{ marginBottom: 10 }}>
-                <label className="form-label">Caption &amp; Hashtags</label>
-                <textarea
-                  className="form-textarea"
-                  rows={3}
-                  placeholder={
-                    isEn
-                      ? 'Write your Instagram caption & hashtags...'
-                      : 'Tulis caption & hashtag Instagram di sini...'
-                  }
-                  value={postDraft.caption}
-                  onChange={(e) => setPostDraft({ ...postDraft, caption: e.target.value })}
-                />
-              </div>
-
-              {publishNotice && (
-                <div
-                  className={`admin-profile-alert ${publishNotice.ok ? 'is-ok' : 'is-err'}`}
-                  style={{ marginBottom: 10 }}
-                >
-                  {publishNotice.text}
-                </div>
-              )}
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 10,
-                }}
-              >
-                <label
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={postDraft.autoPostIg}
-                    onChange={(e) =>
-                      setPostDraft({ ...postDraft, autoPostIg: e.target.checked })
+                <div className="form-group" style={{ marginBottom: 12 }}>
+                  <label className="form-label">Caption &amp; Hashtags</label>
+                  <textarea
+                    className="form-textarea"
+                    rows={2}
+                    placeholder={
+                      isEn
+                        ? 'Write your Instagram caption & hashtags...'
+                        : 'Tulis caption & hashtag Instagram di sini...'
                     }
-                    style={{ accentColor: '#141414' }}
+                    value={postDraft.caption}
+                    onChange={(e) => setPostDraft({ ...postDraft, caption: e.target.value })}
                   />
-                  {isEn
-                    ? 'Auto-post to Instagram on save'
-                    : 'Otomatis posting ke Instagram saat disimpan'}
-                </label>
+                </div>
 
-                <button
-                  type="submit"
-                  className="btn-primary btn-sm"
-                  disabled={publishing}
-                >
-                  <Send size={13} />
-                  {publishing
-                    ? isEn
-                      ? 'Publishing...'
-                      : 'Memproses...'
-                    : postDraft.autoPostIg
-                    ? isEn
-                      ? 'Save & Post to IG'
-                      : 'Simpan & Post ke IG'
-                    : isEn
-                    ? 'Save Content'
-                    : 'Simpan Konten'}
-                </button>
-              </div>
-            </form>
+                {publishNotice && (
+                  <div
+                    className={`admin-profile-alert ${publishNotice.ok ? 'is-ok' : 'is-err'}`}
+                    style={{ marginBottom: 12 }}
+                  >
+                    {publishNotice.text}
+                  </div>
+                )}
 
-            {/* Saved / Published Content Archive */}
-            <div className="ig-post-list">
+                <div className="work-composer-footer">
+                  <label className="work-checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={postDraft.autoPostIg}
+                      onChange={(e) =>
+                        setPostDraft({ ...postDraft, autoPostIg: e.target.checked })
+                      }
+                    />
+                    <span>
+                      {isEn
+                        ? 'Auto-post to Instagram on save'
+                        : 'Otomatis posting ke Instagram saat disimpan'}
+                    </span>
+                  </label>
+
+                  <button
+                    type="submit"
+                    className="btn-primary btn-sm"
+                    disabled={publishing}
+                  >
+                    <Send size={13} />
+                    {publishing
+                      ? isEn
+                        ? 'Publishing...'
+                        : 'Memproses...'
+                      : postDraft.autoPostIg
+                      ? isEn
+                        ? 'Save & Post to IG'
+                        : 'Simpan & Post ke IG'
+                      : isEn
+                      ? 'Save Content'
+                      : 'Simpan Konten'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="work-ig-archive-grid">
               {posts.length === 0 ? (
-                <div
-                  style={{
-                    textAlign: 'center',
-                    padding: '20px 12px',
-                    color: 'var(--text-muted)',
-                    fontSize: '0.82rem',
-                  }}
-                >
+                <div className="work-empty-box" style={{ gridColumn: '1 / -1' }}>
                   {isEn
                     ? 'No uploaded content yet.'
                     : 'Belum ada konten yang diunggah.'}
@@ -1008,9 +1088,7 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                             : 'Draft Studio'}
                         </span>
                       </div>
-                      {p.caption && (
-                        <p className="ig-post-caption">{p.caption}</p>
-                      )}
+                      {p.caption && <p className="ig-post-caption">{p.caption}</p>}
                       {p.igError && p.igStatus !== 'published' && (
                         <div style={{ fontSize: '0.72rem', color: '#8c2f2f', marginTop: 4 }}>
                           {p.igError}
@@ -1066,10 +1144,13 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
               )}
             </div>
           </div>
-        </div>
-      </div>
+        </section>
+      )}
 
-      <GoogleDriveArchivePanel adminLang={adminLang} userEmail={userEmail} />
+      {/* SECTION 3: ARSIP GOOGLE DRIVE STUDIO */}
+      {activeSection === 'drive' && (
+        <GoogleDriveArchivePanel adminLang={adminLang} userEmail={userEmail} />
+      )}
     </div>
   );
 };

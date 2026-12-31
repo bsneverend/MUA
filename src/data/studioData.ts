@@ -568,6 +568,7 @@ export type StudioTaskCategory =
   | 'Konten Muse'
   | 'Foto Produk'
   | 'Reels / Video'
+  | 'Class Make Up'
   | 'Persiapan Klien'
   | 'Admin & Lainnya';
 

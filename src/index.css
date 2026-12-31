@@ -5936,3 +5936,209 @@ img {
     width: 100%;
   }
 }
+
+/* =========================================================
+   MODERN MINIMALIST TASKS & WORK HUB
+   ========================================================= */
+.work-hub-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.work-switcher-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: #ffffff;
+  border: 1px solid #e6e6e6;
+  border-radius: 10px;
+}
+
+.work-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  background: #f4f4f4;
+  border-radius: 8px;
+  flex-wrap: wrap;
+}
+
+.work-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #555555;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.work-seg-btn:hover {
+  color: #111111;
+}
+
+.work-seg-btn.is-active {
+  background: #111111;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.work-seg-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  color: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.work-seg-btn.is-active .work-seg-pill {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.work-summary-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: #666666;
+  padding: 0 4px;
+}
+
+.work-summary-strip strong {
+  color: #111111;
+  font-weight: 600;
+}
+
+.work-dot {
+  color: #cccccc;
+}
+
+.work-section-panel {
+  border-radius: 10px;
+}
+
+.work-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.work-panel-sub {
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  margin: 3px 0 0;
+}
+
+.work-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.work-filter-select {
+  width: auto;
+  min-width: 145px;
+  padding: 6px 28px 6px 10px;
+  font-size: 0.78rem;
+}
+
+.work-composer-card {
+  padding: 16px;
+  margin-bottom: 16px;
+  background: #fafafa;
+  border: 1px solid #e6e6e6;
+  border-radius: 8px;
+}
+
+.work-composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid #ececec;
+}
+
+.work-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #222222;
+  cursor: pointer;
+}
+
+.work-checkbox-label input[type='checkbox'] {
+  accent-color: #111111;
+}
+
+.work-empty-box {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  border: 1px dashed #e2e2e2;
+  border-radius: 8px;
+  background: #fcfcfc;
+}
+
+.work-ig-archive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 12px;
+}
+
+.drive-archive-card {
+  padding: 20px;
+  border-radius: 10px;
+}
+
+@media (max-width: 680px) {
+  .work-switcher-bar {
+    padding: 8px;
+  }
+  .work-segmented {
+    width: 100%;
+  }
+  .work-seg-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 8px 10px;
+    font-size: 0.76rem;
+  }
+  .work-summary-strip {
+    width: 100%;
+    justify-content: flex-start;
+    padding-top: 2px;
+  }
+  .work-ig-archive-grid {
+    grid-template-columns: 1fr;
+  }
+  .drive-archive-card {
+    padding: 14px;
+  }
+}

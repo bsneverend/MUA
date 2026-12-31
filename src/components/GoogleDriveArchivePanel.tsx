@@ -358,7 +358,7 @@ export const GoogleDriveArchivePanel: React.FC<GoogleDriveArchivePanelProps> = (
   const hasClientId = Boolean(getConfiguredClientId());
 
   return (
-    <section className="admin-card drive-archive-card" style={{ marginTop: 22 }}>
+    <section className="panel drive-archive-card">
       <div className="drive-archive-header">
         <div>
           <h3 className="admin-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
