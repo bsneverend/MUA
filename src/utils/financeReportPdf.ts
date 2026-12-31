@@ -512,8 +512,10 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
   };
 
   const startSection = (title: string, minHeight = 68) => {
+    const maxSinglePageContent = pageH - 42;
+    const needed = Math.min(Math.max(minHeight, 36), maxSinglePageContent);
     if (sectionRendered) {
-      if (y + minHeight > pageH - 22) {
+      if (y + 10.5 + needed > pageH - 20) {
         doc.addPage();
         y = 16;
         drawLetterhead(title);
@@ -528,6 +530,10 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
         doc.line(marginX, y + 1.2, pageW - marginX, y + 1.2);
         y += 7.5;
       }
+    } else if (y + needed > pageH - 20) {
+      doc.addPage();
+      y = 16;
+      drawLetterhead(title);
     }
     sectionRendered = true;
   };
@@ -681,8 +687,12 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
 
   // 1A. LABA DAN RUGI
   if (sel.labaRugi && payload.statements) {
-    startSection('LAPORAN LABA DAN RUGI');
     const is = payload.statements.incomeStatement;
+    const revRows = Math.max(1, is.revenues.length);
+    const expRows = Math.max(1, is.expenses.length);
+    const hasDpNote = payload.income > is.totalRevenue;
+    const estH = 12 + (5 + revRows + expRows) * 6.8 + (hasDpNote ? 12 : 0) + 7;
+    startSection('LAPORAN LABA DAN RUGI', estH);
     drawSubHeading('LAPORAN LABA DAN RUGI (SAK EMKM)', 'LAPORAN STATEMENT');
 
     drawKeyValueRow('PENDAPATAN USAHA', '', { bold: true, bg: [242, 242, 242] });
@@ -732,8 +742,13 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
 
   // 1B. NERACA KEUANGAN (LAPORAN POSISI KEUANGAN)
   if (sel.neracaKeuangan && payload.statements) {
-    startSection('NERACA KEUANGAN');
     const bs = payload.statements.balanceSheet;
+    const curRows = Math.max(1, bs.currentAssets.length);
+    const fixRows = bs.fixedAssets.length > 0 ? bs.fixedAssets.length + 1 : 0;
+    const liabRows = Math.max(1, bs.liabilities.length);
+    const eqRows = Math.max(1, bs.equity.length);
+    const estBsH = 12 + (7 + curRows + fixRows + liabRows + eqRows) * 6.8 + 8;
+    startSection('NERACA KEUANGAN', estBsH);
     drawSubHeading('NERACA KEUANGAN / POSISI KEUANGAN', 'LAPORAN STATEMENT');
 
     drawKeyValueRow('ASET LANCAR', '', { bold: true, bg: [242, 242, 242] });
@@ -780,8 +795,9 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
 
   // 1C. LAPORAN ALUR KAS
   if (sel.arusKas && payload.statements) {
-    startSection('LAPORAN ALUR KAS');
     const cf = payload.statements.cashFlow;
+    const estCfH = 12 + 12 * 6.8 + 8;
+    startSection('LAPORAN ALUR KAS', estCfH);
     drawSubHeading('LAPORAN ALUR KAS (ARUS KAS)', 'LAPORAN STATEMENT');
 
     drawKeyValueRow('ARUS KAS DARI AKTIVITAS OPERASI', '', { bold: true, bg: [242, 242, 242] });
@@ -813,7 +829,23 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
 
   // 2A. BUKU BESAR UMUM
   if (sel.bukuBesarUmum && payload.generalLedger) {
-    startSection('BUKU BESAR UMUM');
+    const totalGlH =
+      payload.generalLedger.length === 0
+        ? 26
+        : 14 +
+          payload.generalLedger.reduce(
+            (sum, blk) => sum + 12.5 + blk.rows.length * 6 + 4,
+            0
+          ) +
+          4;
+    const firstBlockH =
+      payload.generalLedger.length > 0
+        ? 14 + 12.5 + payload.generalLedger[0].rows.length * 6 + 4
+        : 26;
+    startSection(
+      'BUKU BESAR UMUM',
+      totalGlH <= pageH - 42 ? totalGlH : firstBlockH
+    );
     drawSubHeading(`BUKU BESAR UMUM (${payload.generalLedger.length} Akun Aktif)`, 'BUKU BESAR', [45, 45, 45]);
 
     if (payload.generalLedger.length === 0) {
@@ -827,7 +859,8 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
       const cBal = pageW - marginX - 2;
 
       payload.generalLedger.forEach((accBlock) => {
-        ensureSpace(22);
+        const blockH = 12.5 + accBlock.rows.length * 6 + 4;
+        ensureSpace(Math.min(blockH, pageH - 42));
         doc.setFillColor(242, 242, 242);
         doc.rect(marginX, y, contentW, 6.8, 'F');
         doc.setFont('helvetica', 'bold');
@@ -878,8 +911,9 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
 
   // 2B. NERACA SALDO
   if (sel.neracaSaldo && payload.trialBalance) {
-    startSection('NERACA SALDO');
     const tb = payload.trialBalance;
+    const estTbH = 12 + 7 + Math.max(1, tb.rows.length) * 6.6 + 15;
+    startSection('NERACA SALDO', estTbH);
     drawSubHeading(`NERACA SALDO (${tb.isBalanced ? 'SEIMBANG' : 'SELISIH'})`, 'BUKU BESAR', [45, 45, 45]);
 
     const colCode = marginX + 2;
@@ -944,8 +978,9 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
 
   // 2C. BUKU BESAR KLIEN (PIUTANG & UTANG DP KLIEN)
   if (sel.bukuBesarKlien && payload.clientLedger) {
-    startSection('BUKU BESAR KLIEN');
     const cl = payload.clientLedger;
+    const estClH = 12 + 7 + Math.max(1, cl.rows.length) * 6.6 + 15;
+    startSection('BUKU BESAR KLIEN', estClH);
     drawSubHeading(`BUKU BESAR KLIEN — PIUTANG (${cl.rows.length} Klien)`, 'BUKU BESAR', [92, 70, 44]);
 
     const cCode = marginX + 1.5;
@@ -1018,8 +1053,10 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
 
   // 3A. LAPORAN PAJAK & FISKAL
   if (sel.laporanPajakFiskal && payload.taxReport) {
-    startSection('LAPORAN PAJAK & FISKAL');
     const tr = payload.taxReport;
+    const hasPpn = tr.totalPpnKeluaran > 0 || tr.totalPpnMasukan > 0;
+    const estTaxH = 12 + (5 + (hasPpn ? 4 : 0)) * 6.8 + 18;
+    startSection('LAPORAN PAJAK & FISKAL', estTaxH);
     drawSubHeading('LAPORAN PAJAK & FISKAL (PP 55/2022 UMKM)', 'PAJAK & FISKAL', [38, 84, 57]);
 
     drawKeyValueRow('Peredaran Bruto / Omzet Kena Pajak (Periode)', formatIDR(tr.grossRevenue), { bold: true });
@@ -1069,8 +1106,12 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
 
   // 3B. DATA FAKTUR PAJAK (ARSIP CORETAX — KHUSUS ENTRI PPN MASUKAN & KELUARAN)
   if (sel.dataFakturPajak && payload.taxReport) {
-    startSection('DATA FAKTUR PAJAK');
     const tr = payload.taxReport;
+    const estInvH =
+      tr.taxInvoices.length === 0
+        ? 38
+        : 12 + 7 + tr.taxInvoices.length * 6.6 + 24;
+    startSection('DATA FAKTUR PAJAK', estInvH);
     drawSubHeading(
       `DATA FAKTUR PAJAK · ARSIP CORETAX (${tr.taxInvoices.length} Faktur PPN)`,
       'PAJAK & FISKAL',
