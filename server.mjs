@@ -297,6 +297,112 @@ ${COA_PROMPT_LIST}
   }
 }
 
+async function handleAiAssistant(req, res) {
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    return sendJson(res, 400, { error: err instanceof Error ? err.message : 'Invalid request' });
+  }
+
+  const message = String(body?.message || '').trim();
+  const mode = body?.mode === 'studio' ? 'studio' : 'public';
+  const lang = body?.lang === 'en' ? 'en' : 'id';
+  const history = Array.isArray(body?.history) ? body.history.slice(-8) : [];
+  const ctx = body?.context && typeof body.context === 'object' ? body.context : {};
+
+  if (!message) {
+    return sendJson(res, 400, { error: 'Empty message' });
+  }
+
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return sendJson(res, 200, { fallback: true });
+  }
+
+  const pkgSummary = Array.isArray(ctx.packages)
+    ? ctx.packages
+        .slice(0, 12)
+        .map((p) => `- ${p.name}: ${p.price}${p.duration ? ` (${p.duration})` : ''}`)
+        .join('\n')
+    : '';
+
+  const studioInfo = [
+    `Brand: ${ctx.brandName || 'Make Up Artist Byagnayu'}`,
+    ctx.phone ? `WhatsApp: ${ctx.phone}` : '',
+    ctx.instagram ? `Instagram: ${ctx.instagram}` : '',
+    ctx.address ? `Address: ${ctx.address}` : '',
+    ctx.hours ? `Hours: ${ctx.hours}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const systemInstruction =
+    mode === 'studio'
+      ? `You are the built-in AI Studio Assistant for "${ctx.brandName || 'Make Up Artist Byagnayu'}" Studio Admin.
+Reply concisely, helpfully, and clearly in ${lang === 'en' ? 'English' : 'Indonesian'}.
+Help the studio owner troubleshoot and use Studio Admin features:
+- Bookings: create bookings, automatic double-booking schedule conflict check, DP 50% & Final Payment status, Invoice PDF & WhatsApp send, manual "Posting" button to Finance Journal.
+- Inventory: stock tracking, restock alert when stock reaches 0 (min 1 pcs), PDF inventory report.
+- Finance (SAK EMKM): General Journal (double-entry Debit=Credit + AI receipt/journal helper), General Ledger, Client Ledger, Trial Balance, Balance Sheet, Profit & Loss, Cash Flow (separate Cash 1-101 & Bank Mandiri 1-102), Tax & Fiscal (PP 55/2022 0.5% & Coretax VAT 1-107/2-105), and PDF export. Note: Client DP 50% is recorded in 2-101 (Unearned Revenue / Liability) so it appears in Cash Flow & Balance Sheet, and moves to 4-1xx Revenue in Profit & Loss once Final Payment is posted.
+- Edit (CMS): Edit Header/Hero, Portfolio, Pro-Kit, Packages & Pricelist PDF, Reviews, Profile & Certificates, 2 Languages (ID/EN), Background Music (4 built-in presets or paste a YouTube link), and Print Format settings.
+- Profile: Google Sign-In, Cloud Sync (Firestore byagnayu-mua-db), Download/Restore .json database backup, and Company Contact.
+${studioInfo}`
+      : `You are the luxury virtual concierge AI Assistant for "${ctx.brandName || 'Make Up Artist Byagnayu'}".
+Reply warmly, concisely, and professionally in ${lang === 'en' ? 'English' : 'Indonesian'}.
+Help website visitors with:
+- Services & Packages:
+${pkgSummary || '(Available on the Services section of this website)'}
+- Booking policy: 50% Down Payment (DP) required to lock a slot (non-refundable upon cancellation); final settlement due H-1 before 17:00 WIB; Bank Mandiri transfer (I Gusti Agung Ayu Iswara · 1450015803519).
+- Double-booking protection: If a date & time slot is already booked, the reservation form automatically prevents conflict and asks to pick another time.
+- Navigation & controls: Portfolio, Pro Kit, Services, Reviews, Profile (with certificates & Google Maps), ID/EN language switcher, and background music toggle at top right.
+${studioInfo}`;
+
+  const contents = [
+    ...history
+      .filter((h) => h && typeof h.text === 'string' && h.text.trim())
+      .map((h) => ({
+        role: h.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: String(h.text).slice(0, 1200) }],
+      })),
+    { role: 'user', parts: [{ text: message.slice(0, 1500) }] },
+  ];
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 16000);
+    const geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemInstruction }] },
+          contents,
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: 450,
+          },
+        }),
+      }
+    );
+    clearTimeout(timer);
+
+    if (!geminiRes.ok) {
+      return sendJson(res, 200, { fallback: true });
+    }
+    const geminiJson = await geminiRes.json();
+    const reply = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (!reply) {
+      return sendJson(res, 200, { fallback: true });
+    }
+    return sendJson(res, 200, { reply, source: 'gemini' });
+  } catch {
+    return sendJson(res, 200, { fallback: true });
+  }
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
@@ -307,6 +413,11 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && urlPath === '/api/suggest-journal') {
     handleSuggestJournal(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/ai-assistant') {
+    handleAiAssistant(req, res);
     return;
   }
 

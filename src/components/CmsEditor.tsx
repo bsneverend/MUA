@@ -35,7 +35,11 @@ import {
 } from '../data/studioData';
 import { PrintSettingsPanel } from './PrintSettingsPanel';
 import { buildPricelistPrintHtml, downloadPricelistPdf } from '../utils/pricelistPdf';
-import { MUSIC_PRESETS, ambientAudio } from '../utils/ambientAudio';
+import {
+  MUSIC_PRESETS,
+  ambientAudio,
+  extractYouTubeVideoId,
+} from '../utils/ambientAudio';
 import { ADMIN_UI_COPY, type AdminLang } from '../utils/adminI18n';
 
 interface CmsEditorProps {
@@ -167,7 +171,6 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
   const [downloadingPricelistPdf, setDownloadingPricelistPdf] = useState(false);
   const [editLangTab, setEditLangTab] = useState<'id' | 'en'>('en');
   const [previewPlaying, setPreviewPlaying] = useState(false);
-  const [audioUploadError, setAudioUploadError] = useState('');
   const [musicPreviewError, setMusicPreviewError] = useState('');
 
   useEffect(() => {
@@ -2276,108 +2279,91 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
               </div>
             </div>
 
-            {musicDraft.preset === 'custom-audio' && (
-              <div
-                style={{
-                  padding: 16,
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-strong)',
-                  background: 'var(--bg-ivory)',
-                  marginTop: 12,
-                }}
-              >
-                <div className="form-group">
-                  <label className="form-label">Nama Lagu (Opsional)</label>
-                  <input
-                    className="form-input"
-                    placeholder="mis. Piano Bridal Instrumental"
-                    value={musicDraft.customTrackName || ''}
-                    onChange={(e) =>
-                      updateMusicConfig({ customTrackName: e.target.value })
-                    }
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Link Audio Langsung (URL .mp3 / .m4a / .ogg)</label>
-                  <input
-                    className="form-input"
-                    placeholder="https://.../lagu-pilihan.mp3"
-                    value={
-                      (musicDraft.customAudioUrl || '').startsWith('data:')
-                        ? ''
-                        : musicDraft.customAudioUrl || ''
-                    }
-                    onChange={(e) => {
-                      setAudioUploadError('');
-                      updateMusicConfig({ customAudioUrl: e.target.value });
-                    }}
-                  />
-                  <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 6 }}>
-                    Atau unggah file audio ringan (.mp3 / .m4a maks. 300 KB) di bawah ini. Untuk lagu berdurasi panjang (&gt; 300 KB), gunakan Link Audio URL agar sinkronisasi cloud tetap cepat.
-                  </p>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <label
-                    className="btn-outline btn-sm"
-                    style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                  >
-                    <Upload size={13} /> Upload File Audio (.mp3 / .m4a)
+            {musicDraft.preset === 'custom-audio' && (() => {
+              const ytId = extractYouTubeVideoId(musicDraft.customAudioUrl || '');
+              return (
+                <div
+                  style={{
+                    padding: 16,
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-strong)',
+                    background: 'var(--bg-ivory)',
+                    marginTop: 12,
+                  }}
+                >
+                  <div className="form-group">
+                    <label className="form-label">
+                      {adminLang === 'en' ? 'Track Title (Optional)' : 'Nama Lagu (Opsional)'}
+                    </label>
                     <input
-                      type="file"
-                      accept="audio/*"
-                      style={{ display: 'none' }}
+                      className="form-input"
+                      placeholder={
+                        adminLang === 'en'
+                          ? 'e.g. Soft Bridal Piano Instrumental'
+                          : 'mis. Piano Bridal Instrumental'
+                      }
+                      value={musicDraft.customTrackName || ''}
+                      onChange={(e) =>
+                        updateMusicConfig({ customTrackName: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 10 }}>
+                    <label className="form-label">
+                      {adminLang === 'en' ? 'YouTube Link' : 'Link YouTube'}
+                    </label>
+                    <input
+                      className="form-input"
+                      placeholder="https://www.youtube.com/watch?v=... atau https://youtu.be/..."
+                      value={
+                        (musicDraft.customAudioUrl || '').startsWith('data:')
+                          ? ''
+                          : musicDraft.customAudioUrl || ''
+                      }
                       onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        setAudioUploadError('');
-                        if (file.size > 310_000) {
-                          setAudioUploadError(
-                            `Ukuran file ${(file.size / 1024).toFixed(0)} KB melebihi batas 300 KB untuk penyimpanan cloud langsung. Gunakan Link Audio URL (.mp3) atau potong/kompres audio di bawah 300 KB.`
-                          );
-                          e.target.value = '';
-                          return;
-                        }
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          updateMusicConfig({
-                            customAudioUrl: String(reader.result || ''),
-                            customTrackName:
-                              musicDraft.customTrackName || file.name.replace(/\.[^.]+$/, ''),
-                          });
-                        };
-                        reader.readAsDataURL(file);
-                        e.target.value = '';
+                        updateMusicConfig({ customAudioUrl: e.target.value });
                       }}
                     />
-                  </label>
-                  {musicDraft.customAudioUrl && (
-                    <button
-                      type="button"
-                      className="btn-outline btn-sm"
-                      style={{ color: 'var(--status-danger)' }}
-                      onClick={() => {
-                        setAudioUploadError('');
-                        updateMusicConfig({ customAudioUrl: '', customTrackName: '' });
-                      }}
-                    >
-                      <Trash2 size={13} /> Hapus Lagu Custom
-                    </button>
-                  )}
-                  {(musicDraft.customAudioUrl || '').startsWith('data:') && (
-                    <span className="badge badge-ok">
-                      <Check size={12} /> File audio siap disimpan ({musicDraft.customTrackName || 'Audio Custom'})
-                    </span>
-                  )}
-                </div>
+                    <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 6 }}>
+                      {adminLang === 'en'
+                        ? 'Paste any public YouTube video link (youtube.com/watch?v=..., youtu.be/..., or YouTube Music). Click "Tes Lagu" above to preview immediately.'
+                        : 'Cukup tempel link YouTube publik (youtube.com/watch?v=..., youtu.be/..., atau YouTube Music). Klik "Tes Lagu" di atas untuk langsung memutar.'}
+                    </p>
+                  </div>
 
-                {audioUploadError && (
-                  <p style={{ fontSize: '0.76rem', color: 'var(--status-danger)', marginTop: 10, marginBottom: 0 }}>
-                    {audioUploadError}
-                  </p>
-                )}
-              </div>
-            )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    {ytId && (
+                      <span className="badge badge-ok">
+                        <Check size={12} />{' '}
+                        {adminLang === 'en'
+                          ? `YouTube ready (ID: ${ytId})`
+                          : `Link YouTube siap diputar (ID: ${ytId})`}
+                      </span>
+                    )}
+                    {musicDraft.customAudioUrl && !ytId && (
+                      <span className="badge badge-warn">
+                        {adminLang === 'en'
+                          ? 'Enter a valid YouTube link'
+                          : 'Masukkan link YouTube yang valid'}
+                      </span>
+                    )}
+                    {musicDraft.customAudioUrl && (
+                      <button
+                        type="button"
+                        className="btn-outline btn-sm"
+                        style={{ color: 'var(--status-danger)' }}
+                        onClick={() => {
+                          updateMusicConfig({ customAudioUrl: '', customTrackName: '' });
+                        }}
+                      >
+                        <Trash2 size={13} />{' '}
+                        {adminLang === 'en' ? 'Clear Link' : 'Hapus Link'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}

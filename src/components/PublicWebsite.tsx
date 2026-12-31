@@ -32,6 +32,7 @@ import {
   type WebsiteLang,
 } from '../utils/websiteI18n';
 import { ambientAudio, type AmbientAudioState } from '../utils/ambientAudio';
+import { AiAssistantWidget } from './AiAssistantWidget';
 import {
   findSlotConflict,
   formatSlotRange,
@@ -1258,6 +1259,17 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           </div>
         </div>
       )}
+
+      <AiAssistantWidget
+        mode="public"
+        lang={lang}
+        brandName={content.brandName}
+        phone={content.footerPhone}
+        instagram={content.footerInstagram}
+        address={content.footerAddress}
+        hours={content.footerHours}
+        packages={content.packages}
+      />
     </div>
   );
 };

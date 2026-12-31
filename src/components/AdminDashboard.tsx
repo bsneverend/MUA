@@ -27,6 +27,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { ambientAudio, type AmbientAudioState } from '../utils/ambientAudio';
+import { AiAssistantWidget } from './AiAssistantWidget';
 import {
   inferJournalClassification,
   requestJournalAiSuggestion,
@@ -5642,6 +5643,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <span>{adminLang === 'en' ? 'Play Music' : 'Putar Musik'}</span>
         </button>
       )}
+
+      <AiAssistantWidget
+        mode="studio"
+        lang={adminLang}
+        brandName={siteContent.brandName}
+        phone={siteContent.footerPhone}
+        instagram={siteContent.footerInstagram}
+        address={siteContent.footerAddress}
+        hours={siteContent.footerHours}
+        packages={siteContent.packages}
+      />
     </div>
   );
 };
