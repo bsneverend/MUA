@@ -14,6 +14,7 @@ import {
   Image as ImageIcon,
   Link2,
   ListTodo,
+  MessageCircle,
   Plus,
   Repeat,
   Send,
@@ -23,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  SiteContent,
   SocialContentPost,
   StudioTaskCategory,
   StudioTaskItem,
@@ -34,10 +36,12 @@ import {
   archiveBlobToStudioFolder,
 } from '../services/googleDrive';
 import { GoogleDriveArchivePanel } from './GoogleDriveArchivePanel';
+import { WhatsAppAutoReplyPanel } from './WhatsAppAutoReplyPanel';
 
 interface StudioTasksTabProps {
   adminLang?: AdminLang;
   userEmail?: string;
+  siteContent: SiteContent;
   instagramHandle?: string;
   tasks: StudioTaskItem[];
   posts: SocialContentPost[];
@@ -45,7 +49,7 @@ interface StudioTasksTabProps {
   onSavePosts: (next: SocialContentPost[]) => void;
 }
 
-type WorkSection = 'schedule' | 'instagram' | 'drive';
+type WorkSection = 'schedule' | 'instagram' | 'drive' | 'whatsapp';
 
 const IG_CREDS_STORAGE_KEY = 'byagnayu_ig_creds_v1';
 
@@ -81,6 +85,7 @@ function getTodayIso(): string {
 export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
   adminLang = 'id',
   userEmail,
+  siteContent,
   instagramHandle = '@makeupartist.byagnayu',
   tasks,
   posts,
@@ -580,6 +585,17 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
           >
             <HardDrive size={15} />
             <span>{isEn ? 'Google Drive Archive' : 'Arsip Google Drive'}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSection === 'whatsapp'}
+            className={`work-seg-btn ${activeSection === 'whatsapp' ? 'is-active' : ''}`}
+            onClick={() => setActiveSection('whatsapp')}
+          >
+            <MessageCircle size={15} />
+            <span>{isEn ? 'WA Auto-Reply' : 'Auto-Reply WA'}</span>
           </button>
         </div>
 
@@ -1478,6 +1494,11 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
       {/* SECTION 3: ARSIP GOOGLE DRIVE STUDIO */}
       {activeSection === 'drive' && (
         <GoogleDriveArchivePanel adminLang={adminLang} userEmail={userEmail} />
+      )}
+
+      {/* SECTION 4: AUTO-REPLY WHATSAPP (ID & EN) */}
+      {activeSection === 'whatsapp' && (
+        <WhatsAppAutoReplyPanel adminLang={adminLang} siteContent={siteContent} />
       )}
     </div>
   );

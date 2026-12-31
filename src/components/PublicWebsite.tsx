@@ -80,7 +80,11 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   const [selectedPkgId, setSelectedPkgId] = useState<string>(
     () => content.packages.find((p) => p.featured)?.id || content.packages[0]?.id || ''
   );
-  const [bookingModalOpen, setBookingModalOpen] = useState(false);
+  const [bookingModalOpen, setBookingModalOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('reserve') === '1' || window.location.hash === '#reserve';
+  });
   const [bookingSubmitted, setBookingSubmitted] = useState(false);
   const [previewCert, setPreviewCert] = useState<ArtistCertificate | null>(null);
 

@@ -3506,6 +3506,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <StudioTasksTab
             adminLang={adminLang}
             userEmail={userEmail || undefined}
+            siteContent={siteContent}
             instagramHandle={siteContent.footerInstagram}
             tasks={studioTasks}
             posts={socialPosts}

@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { formatIDR, type SiteContent } from '../data/studioData';
+import { localizeCmsText } from './websiteI18n';
 
 function esc(val: string): string {
   return String(val || '')
@@ -721,4 +722,240 @@ export async function downloadPricelistPdf(content: SiteContent): Promise<void> 
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/**
+ * Builds the default bilingual (Indonesian + English) WhatsApp auto-reply greeting
+ * including Website link, Direct Reservation link (?reserve=1), and Live Bilingual PDF link.
+ */
+export function buildBilingualWhatsAppGreeting(
+  content: SiteContent,
+  origin = 'https://makeupartist-byagnayu.cloud.run'
+): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const brand = content.brandName || 'Make Up Artist Byagnayu';
+  const websiteUrl = cleanOrigin;
+  const reserveUrl = `${cleanOrigin}/?reserve=1`;
+  const pdfUrl = `${cleanOrigin}/api/pricelist.pdf`;
+
+  return [
+    `Halo, terima kasih telah menghubungi *${brand}* 🤍`,
+    `Silakan kunjungi informasi lengkap layanan kami di bawah ini:`,
+    ``,
+    `🌐 *Website & Portofolio:*`,
+    websiteUrl,
+    ``,
+    `📅 *Link Reservasi Jadwal:*`,
+    reserveUrl,
+    ``,
+    `📄 *Daftar Paket & Layanan (PDF · ID & EN):*`,
+    pdfUrl,
+    ``,
+    `——————————————`,
+    ``,
+    `Hello, thank you for contacting *${brand}* 🤍`,
+    `Please explore our full portfolio, booking link, and bilingual rate card below:`,
+    ``,
+    `🌐 *Website & Portfolio:*`,
+    websiteUrl,
+    ``,
+    `📅 *Direct Reservation Link:*`,
+    reserveUrl,
+    ``,
+    `📄 *Service Packages & Rate Card (PDF · ID & EN):*`,
+    pdfUrl,
+    ``,
+    `Kami akan segera membalas pesan Anda. / We will reply to your message shortly.`,
+  ].join('\n');
+}
+
+/**
+ * Generates and downloads a luxury monochrome Bilingual (Indonesian & English)
+ * Service Packages & Rate Card PDF suitable for WhatsApp auto-reply attachment.
+ */
+export async function downloadBilingualPricelistPdf(
+  content: SiteContent,
+  origin = 'https://makeupartist-byagnayu.cloud.run'
+): Promise<{ blob: Blob; filename: string }> {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const marginX = 16;
+  const contentW = pageW - marginX * 2;
+  const editionYear = new Date().getFullYear();
+  const cleanOrigin = origin.replace(/\/+$/, '');
+
+  const drawHeader = () => {
+    doc.setFillColor(17, 17, 17);
+    doc.rect(0, 0, pageW, 28, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(255, 255, 255);
+    doc.text(content.brandName || 'Make Up Artist Byagnayu', marginX, 12.5);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.2);
+    doc.setTextColor(215, 215, 215);
+    doc.text(
+      `DAFTAR PAKET & LAYANAN  ·  SERVICE PACKAGES & RATE CARD (${editionYear})`,
+      marginX,
+      19
+    );
+
+    doc.setFontSize(7.4);
+    doc.setTextColor(180, 180, 180);
+    doc.text('BILINGUAL EDITION · BAHASA INDONESIA & ENGLISH', marginX, 24);
+  };
+
+  drawHeader();
+  let y = 36;
+
+  // Quick Links Banner (Website & Direct Reservation)
+  doc.setFillColor(246, 246, 246);
+  doc.setDrawColor(220, 220, 220);
+  doc.roundedRect(marginX, y, contentW, 17, 2, 2, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.6);
+  doc.setTextColor(17, 17, 17);
+  doc.text('WEBSITE & PORTOFOLIO / PORTFOLIO:', marginX + 4, y + 6);
+  doc.setFont('helvetica', 'normal');
+  doc.textWithLink(cleanOrigin, marginX + 64, y + 6, { url: cleanOrigin });
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('RESERVASI LANGSUNG / DIRECT BOOKING:', marginX + 4, y + 12.5);
+  doc.setFont('helvetica', 'normal');
+  doc.textWithLink(`${cleanOrigin}/?reserve=1`, marginX + 68, y + 12.5, {
+    url: `${cleanOrigin}/?reserve=1`,
+  });
+
+  y += 23;
+
+  // Packages Loop (Bilingual ID + EN)
+  const packages = content.packages || [];
+  packages.forEach((pkg, idx) => {
+    const features = (pkg.features || []).filter((f) => f.trim());
+    const estHeight = 24 + features.length * 8.5;
+    if (y + estHeight > pageH - 28) {
+      doc.addPage();
+      drawHeader();
+      y = 36;
+    }
+
+    // Sub-heading bar (uniform black)
+    doc.setFillColor(20, 20, 20);
+    doc.rect(marginX, y, contentW, 8.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(255, 255, 255);
+    const num = String(idx + 1).padStart(2, '0');
+    doc.text(`${num}  ·  ${pkg.name}`, marginX + 3.5, y + 5.8);
+
+    const priceLabel = formatEditorialPrice(pkg.price);
+    doc.text(priceLabel, marginX + contentW - 3.5, y + 5.8, { align: 'right' });
+    y += 12.5;
+
+    // Duration (ID / EN)
+    const durId = pkg.duration || '';
+    const durEn = localizeCmsText(durId, 'en');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.8);
+    doc.setTextColor(85, 85, 85);
+    const durLine = durEn && durEn !== durId ? `${durId}  /  ${durEn}` : durId;
+    if (durLine) {
+      doc.text(`Durasi / Duration: ${durLine}`, marginX + 2, y);
+      y += 5.2;
+    }
+
+    // Features (ID + EN beneath in subtle gray if translated)
+    features.forEach((feat) => {
+      const featEn = localizeCmsText(feat, 'en');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.2);
+      doc.setTextColor(25, 25, 25);
+      const idLines = doc.splitTextToSize(`•  ${feat}`, contentW - 6);
+      doc.text(idLines, marginX + 3, y);
+      y += idLines.length * 4.1;
+
+      if (featEn && featEn !== feat) {
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(7.5);
+        doc.setTextColor(105, 105, 105);
+        const enLines = doc.splitTextToSize(`   ${featEn}`, contentW - 6);
+        doc.text(enLines, marginX + 3, y);
+        y += enLines.length * 3.7;
+      }
+      y += 0.8;
+    });
+
+    y += 4;
+    doc.setDrawColor(230, 230, 230);
+    doc.line(marginX, y, marginX + contentW, y);
+    y += 6;
+  });
+
+  // Bilingual Booking Policy & Contact Footer
+  if (y + 34 > pageH - 12) {
+    doc.addPage();
+    drawHeader();
+    y = 36;
+  }
+
+  doc.setFillColor(248, 248, 248);
+  doc.setDrawColor(220, 220, 220);
+  doc.roundedRect(marginX, y, contentW, 28, 2, 2, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.6);
+  doc.setTextColor(17, 17, 17);
+  doc.text('KETENTUAN RESERVASI  /  BOOKING POLICY', marginX + 4, y + 5.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.4);
+  doc.setTextColor(55, 55, 55);
+  const policyId =
+    'ID: DP 50% untuk mengunci tanggal acara (non-refundable). Pelunasan H-1 sebelum acara. Tersedia home service & makeup keluarga.';
+  const policyEn =
+    'EN: 50% down payment required to lock your event date (non-refundable). Balance due D-1. Home service & family makeup available.';
+  doc.text(doc.splitTextToSize(policyId, contentW - 8), marginX + 4, y + 10.5);
+  doc.text(doc.splitTextToSize(policyEn, contentW - 8), marginX + 4, y + 18.5);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.2);
+  doc.setTextColor(17, 17, 17);
+  const contactLine = [
+    content.footerPhone ? `WA: ${content.footerPhone}` : '',
+    content.footerInstagram ? `IG: ${content.footerInstagram}` : '',
+    content.footerThreads ? `Threads: ${content.footerThreads}` : '',
+    content.footerEmail ? `Email: ${content.footerEmail}` : '',
+  ]
+    .filter(Boolean)
+    .join('  ·  ');
+  doc.text(contactLine, marginX + 4, y + 25.5);
+
+  const safeBrand = (content.brandName || 'Makeupartist-Byagnayu').replace(/[^a-zA-Z0-9]+/g, '-');
+  const filename = `Pricelist-${safeBrand}-ID-EN-${editionYear}.pdf`;
+  const blob = doc.output('blob');
+  const file = new File([blob], filename, { type: 'application/pdf' });
+
+  const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+  if (isMobile && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ title: filename.replace(/\.pdf$/i, ''), files: [file] });
+      return { blob, filename };
+    } catch {
+      // Fallback to direct download
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return { blob, filename };
 }

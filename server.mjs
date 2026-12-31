@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import nodemailer from 'nodemailer';
+import { jsPDF } from 'jspdf';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, 'dist');
@@ -625,6 +626,402 @@ async function handleInstagramPublish(req, res) {
   }
 }
 
+// =========================================================
+// LIVE BILINGUAL PRICELIST PDF & WHATSAPP AUTO-REPLY WEBHOOK
+// =========================================================
+const DEFAULT_WA_PACKAGES = [
+  {
+    name: 'Signature Bridal',
+    price: 7500000,
+    duration: '3.5 - 4 Jam · Akad & Resepsi / Ceremony & Reception',
+    features: [
+      'Luxury skin prep (hydrating mask & lymphatic massage)',
+      'Full waterproof complexion tahan hingga 14 jam / up to 14 hrs',
+      '1x touch-up saat ganti busana / outfit change',
+      'Custom premium lashes & hairdo / hijab styling',
+      'Konsultasi moodboard & shade matching (H-14 / D-14)',
+    ],
+  },
+  {
+    name: 'Editorial & Prewedding',
+    price: 3800000,
+    duration: '2 - 2.5 Jam / Hours',
+    features: [
+      'Skin prep khusus sesuai jenis kulit & pencahayaan kamera',
+      'Pilihan look: Korean Dewy, Soft Glam, atau Classic Bold',
+      'Lashes natural-fluffy & hairdo / hijab modern',
+      'Produk high-end luxury (Armani, Dior, Charlotte Tilbury)',
+      'Free mini touch-up kit untuk klien',
+    ],
+  },
+  {
+    name: 'Graduation & Engagement',
+    price: 1850000,
+    duration: '1.5 Jam / Hours',
+    features: [
+      'Complexion ringan & tahan kamera (anti flashback)',
+      'Alis natural presisi & blush glowing sehat',
+      'Transfer-resistant lip combo',
+      'Termasuk hair styling simple / hijab rapi',
+      'Tersedia layanan home service dalam kota',
+    ],
+  },
+];
+
+const waRuntimeConfig = {
+  enabled: true,
+  phoneNumberId: (process.env.WA_PHONE_NUMBER_ID || '').trim(),
+  accessToken: (process.env.WA_ACCESS_TOKEN || '').trim(),
+  verifyToken: (process.env.WA_VERIFY_TOKEN || 'byagnayu-wa-verify').trim(),
+  brandName: 'Make Up Artist Byagnayu',
+  publicBaseUrl: 'https://makeupartist-byagnayu.cloud.run',
+  footerPhone: '+62 812-3456-7890',
+  footerInstagram: '@makeupartist.byagnayu',
+  footerThreads: '@makeupartist.byagnayu',
+  footerEmail: 'makeupartistbyagungayu@gmail.com',
+  customGreeting: '',
+  packages: DEFAULT_WA_PACKAGES,
+};
+
+const waReplyCooldown = new Map();
+const WA_COOLDOWN_MS = 12 * 60 * 60 * 1000; // 12 hours per sender
+
+function buildDefaultWaGreetingText(baseUrl) {
+  const cleanOrigin = (baseUrl || waRuntimeConfig.publicBaseUrl).replace(/\/+$/, '');
+  const brand = waRuntimeConfig.brandName || 'Make Up Artist Byagnayu';
+  return [
+    `Halo, terima kasih telah menghubungi *${brand}* 🤍`,
+    `Silakan kunjungi informasi lengkap layanan kami di bawah ini:`,
+    ``,
+    `🌐 *Website & Portofolio:*`,
+    cleanOrigin,
+    ``,
+    `📅 *Link Reservasi Jadwal:*`,
+    `${cleanOrigin}/?reserve=1`,
+    ``,
+    `📄 *Daftar Paket & Layanan (PDF · ID & EN):*`,
+    `${cleanOrigin}/api/pricelist.pdf`,
+    ``,
+    `——————————————`,
+    ``,
+    `Hello, thank you for contacting *${brand}* 🤍`,
+    `Please explore our full portfolio, booking link, and bilingual rate card below:`,
+    ``,
+    `🌐 *Website & Portfolio:*`,
+    cleanOrigin,
+    ``,
+    `📅 *Direct Reservation Link:*`,
+    `${cleanOrigin}/?reserve=1`,
+    ``,
+    `📄 *Service Packages & Rate Card (PDF · ID & EN):*`,
+    `${cleanOrigin}/api/pricelist.pdf`,
+    ``,
+    `Kami akan segera membalas pesan Anda. / We will reply to your message shortly.`,
+  ].join('\n');
+}
+
+function buildBilingualPricelistPdfBuffer(origin) {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const marginX = 16;
+  const contentW = pageW - marginX * 2;
+  const year = new Date().getFullYear();
+  const cleanOrigin = (origin || waRuntimeConfig.publicBaseUrl).replace(/\/+$/, '');
+
+  const drawHeader = () => {
+    doc.setFillColor(17, 17, 17);
+    doc.rect(0, 0, pageW, 28, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(255, 255, 255);
+    doc.text(waRuntimeConfig.brandName || 'Make Up Artist Byagnayu', marginX, 12.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.2);
+    doc.setTextColor(215, 215, 215);
+    doc.text(`DAFTAR PAKET & LAYANAN  ·  SERVICE PACKAGES & RATE CARD (${year})`, marginX, 19);
+    doc.setFontSize(7.4);
+    doc.setTextColor(180, 180, 180);
+    doc.text('BILINGUAL EDITION · BAHASA INDONESIA & ENGLISH', marginX, 24);
+  };
+
+  drawHeader();
+  let y = 36;
+
+  doc.setFillColor(246, 246, 246);
+  doc.setDrawColor(220, 220, 220);
+  doc.roundedRect(marginX, y, contentW, 17, 2, 2, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.6);
+  doc.setTextColor(17, 17, 17);
+  doc.text('WEBSITE & PORTOFOLIO / PORTFOLIO:', marginX + 4, y + 6);
+  doc.setFont('helvetica', 'normal');
+  doc.textWithLink(cleanOrigin, marginX + 64, y + 6, { url: cleanOrigin });
+  doc.setFont('helvetica', 'bold');
+  doc.text('RESERVASI LANGSUNG / DIRECT BOOKING:', marginX + 4, y + 12.5);
+  doc.setFont('helvetica', 'normal');
+  doc.textWithLink(`${cleanOrigin}/?reserve=1`, marginX + 68, y + 12.5, {
+    url: `${cleanOrigin}/?reserve=1`,
+  });
+  y += 23;
+
+  const pkgs = Array.isArray(waRuntimeConfig.packages) && waRuntimeConfig.packages.length > 0
+    ? waRuntimeConfig.packages
+    : DEFAULT_WA_PACKAGES;
+
+  pkgs.forEach((pkg, idx) => {
+    const feats = Array.isArray(pkg.features) ? pkg.features.filter((f) => String(f || '').trim()) : [];
+    const estH = 22 + feats.length * 6;
+    if (y + estH > pageH - 28) {
+      doc.addPage();
+      drawHeader();
+      y = 36;
+    }
+
+    doc.setFillColor(20, 20, 20);
+    doc.rect(marginX, y, contentW, 8.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(255, 255, 255);
+    const num = String(idx + 1).padStart(2, '0');
+    doc.text(`${num}  ·  ${String(pkg.name || 'Service Package')}`, marginX + 3.5, y + 5.8);
+    const priceStr = `IDR ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(pkg.price) || 0)}`;
+    doc.text(priceStr, marginX + contentW - 3.5, y + 5.8, { align: 'right' });
+    y += 12.5;
+
+    if (pkg.duration) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.8);
+      doc.setTextColor(85, 85, 85);
+      doc.text(`Durasi / Duration: ${String(pkg.duration)}`, marginX + 2, y);
+      y += 5.2;
+    }
+
+    feats.forEach((f) => {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.2);
+      doc.setTextColor(25, 25, 25);
+      const lines = doc.splitTextToSize(`•  ${String(f)}`, contentW - 6);
+      doc.text(lines, marginX + 3, y);
+      y += lines.length * 4.3 + 0.8;
+    });
+
+    y += 4;
+    doc.setDrawColor(230, 230, 230);
+    doc.line(marginX, y, marginX + contentW, y);
+    y += 6;
+  });
+
+  if (y + 32 > pageH - 12) {
+    doc.addPage();
+    drawHeader();
+    y = 36;
+  }
+
+  doc.setFillColor(248, 248, 248);
+  doc.setDrawColor(220, 220, 220);
+  doc.roundedRect(marginX, y, contentW, 28, 2, 2, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.6);
+  doc.setTextColor(17, 17, 17);
+  doc.text('KETENTUAN RESERVASI  /  BOOKING POLICY', marginX + 4, y + 5.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.4);
+  doc.setTextColor(55, 55, 55);
+  doc.text(
+    doc.splitTextToSize(
+      'ID: DP 50% untuk mengunci tanggal acara (non-refundable). Pelunasan H-1 sebelum acara. Tersedia home service & makeup keluarga.',
+      contentW - 8
+    ),
+    marginX + 4,
+    y + 10.5
+  );
+  doc.text(
+    doc.splitTextToSize(
+      'EN: 50% down payment required to lock your event date (non-refundable). Balance due D-1. Home service & family makeup available.',
+      contentW - 8
+    ),
+    marginX + 4,
+    y + 18.5
+  );
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.2);
+  doc.setTextColor(17, 17, 17);
+  const contactLine = [
+    waRuntimeConfig.footerPhone ? `WA: ${waRuntimeConfig.footerPhone}` : '',
+    waRuntimeConfig.footerInstagram ? `IG: ${waRuntimeConfig.footerInstagram}` : '',
+    waRuntimeConfig.footerThreads ? `Threads: ${waRuntimeConfig.footerThreads}` : '',
+    waRuntimeConfig.footerEmail ? `Email: ${waRuntimeConfig.footerEmail}` : '',
+  ]
+    .filter(Boolean)
+    .join('  ·  ');
+  doc.text(contactLine, marginX + 4, y + 25.5);
+
+  const arrayBuf = doc.output('arraybuffer');
+  return Buffer.from(arrayBuf);
+}
+
+function handleGetPricelistPdf(req, res) {
+  try {
+    const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
+    const host = String(req.headers.host || 'makeupartist-byagnayu.cloud.run');
+    const origin = host.includes('localhost') ? waRuntimeConfig.publicBaseUrl : `${proto}://${host}`;
+    const pdfBuf = buildBilingualPricelistPdfBuffer(origin);
+    res.writeHead(200, {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': 'inline; filename="Pricelist-MakeUp-Artist-Byagnayu-ID-EN.pdf"',
+      'Cache-Control': 'public, max-age=300',
+      'Content-Length': pdfBuf.length,
+    });
+    res.end(pdfBuf);
+  } catch (err) {
+    sendJson(res, 500, {
+      error: err instanceof Error ? err.message : 'Failed to generate pricelist PDF',
+    });
+  }
+}
+
+function handleGetWaConfig(_req, res) {
+  return sendJson(res, 200, {
+    enabled: waRuntimeConfig.enabled,
+    configured: Boolean(waRuntimeConfig.phoneNumberId && waRuntimeConfig.accessToken),
+    verifyToken: waRuntimeConfig.verifyToken,
+    webhookUrl: `${waRuntimeConfig.publicBaseUrl}/api/whatsapp/webhook`,
+    pricelistPdfUrl: `${waRuntimeConfig.publicBaseUrl}/api/pricelist.pdf`,
+  });
+}
+
+async function handleSaveWaConfig(req, res) {
+  try {
+    const body = await readJsonBody(req);
+    if (typeof body.enabled === 'boolean') waRuntimeConfig.enabled = body.enabled;
+    if (typeof body.phoneNumberId === 'string' && body.phoneNumberId.trim()) {
+      waRuntimeConfig.phoneNumberId = body.phoneNumberId.trim();
+    }
+    if (typeof body.accessToken === 'string' && body.accessToken.trim()) {
+      waRuntimeConfig.accessToken = body.accessToken.trim();
+    }
+    if (typeof body.verifyToken === 'string' && body.verifyToken.trim()) {
+      waRuntimeConfig.verifyToken = body.verifyToken.trim();
+    }
+    if (typeof body.brandName === 'string' && body.brandName.trim()) {
+      waRuntimeConfig.brandName = body.brandName.trim();
+    }
+    if (typeof body.footerPhone === 'string') waRuntimeConfig.footerPhone = body.footerPhone.trim();
+    if (typeof body.footerInstagram === 'string') waRuntimeConfig.footerInstagram = body.footerInstagram.trim();
+    if (typeof body.footerThreads === 'string') waRuntimeConfig.footerThreads = body.footerThreads.trim();
+    if (typeof body.footerEmail === 'string') waRuntimeConfig.footerEmail = body.footerEmail.trim();
+    if (typeof body.customGreeting === 'string') waRuntimeConfig.customGreeting = body.customGreeting.trim();
+    if (Array.isArray(body.packages) && body.packages.length > 0) {
+      waRuntimeConfig.packages = body.packages.slice(0, 30);
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      configured: Boolean(waRuntimeConfig.phoneNumberId && waRuntimeConfig.accessToken),
+      webhookUrl: `${waRuntimeConfig.publicBaseUrl}/api/whatsapp/webhook`,
+      pricelistPdfUrl: `${waRuntimeConfig.publicBaseUrl}/api/pricelist.pdf`,
+    });
+  } catch (err) {
+    return sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : 'Invalid payload' });
+  }
+}
+
+function handleWaWebhookVerify(req, res) {
+  const fullUrl = new URL(req.url || '/', 'http://localhost');
+  const mode = fullUrl.searchParams.get('hub.mode');
+  const token = fullUrl.searchParams.get('hub.verify_token');
+  const challenge = fullUrl.searchParams.get('hub.challenge');
+
+  if (mode === 'subscribe' && token === waRuntimeConfig.verifyToken && challenge) {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end(challenge);
+    return;
+  }
+  res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('Forbidden');
+}
+
+async function handleWaWebhookIncoming(req, res) {
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch {
+    res.writeHead(400);
+    res.end('Bad Request');
+    return;
+  }
+
+  // Always acknowledge Meta webhook immediately with 200 OK
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ received: true }));
+
+  if (!waRuntimeConfig.enabled || !waRuntimeConfig.phoneNumberId || !waRuntimeConfig.accessToken) {
+    return;
+  }
+
+  try {
+    const entries = Array.isArray(body?.entry) ? body.entry : [];
+    const now = Date.now();
+    for (const entry of entries) {
+      const changes = Array.isArray(entry?.changes) ? entry.changes : [];
+      for (const ch of changes) {
+        const messages = Array.isArray(ch?.value?.messages) ? ch.value.messages : [];
+        for (const msg of messages) {
+          const from = String(msg?.from || '').trim();
+          if (!from) continue;
+
+          const lastSent = waReplyCooldown.get(from) || 0;
+          if (now - lastSent < WA_COOLDOWN_MS) continue;
+          waReplyCooldown.set(from, now);
+
+          const textBody =
+            waRuntimeConfig.customGreeting ||
+            buildDefaultWaGreetingText(waRuntimeConfig.publicBaseUrl);
+          const apiUrl = `https://graph.facebook.com/v21.0/${encodeURIComponent(
+            waRuntimeConfig.phoneNumberId
+          )}/messages`;
+
+          // 1. Send Bilingual Welcome Message (Website + Reservation Link + PDF Link)
+          await fetch(apiUrl, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${waRuntimeConfig.accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              messaging_product: 'whatsapp',
+              to: from,
+              type: 'text',
+              text: { preview_url: true, body: textBody },
+            }),
+          });
+
+          // 2. Send Direct Bilingual Service Packages PDF Attachment
+          await fetch(apiUrl, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${waRuntimeConfig.accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              messaging_product: 'whatsapp',
+              to: from,
+              type: 'document',
+              document: {
+                link: `${waRuntimeConfig.publicBaseUrl}/api/pricelist.pdf`,
+                filename: 'Pricelist-MakeUp-Artist-Byagnayu-ID-EN.pdf',
+                caption: 'Daftar Paket & Layanan / Service Packages & Rate Card (ID & EN)',
+              },
+            }),
+          });
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('WA auto-reply webhook error:', err instanceof Error ? err.message : String(err));
+  }
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
@@ -650,6 +1047,31 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && urlPath === '/api/instagram/publish') {
     handleInstagramPublish(req, res);
+    return;
+  }
+
+  if (req.method === 'GET' && urlPath === '/api/pricelist.pdf') {
+    handleGetPricelistPdf(req, res);
+    return;
+  }
+
+  if (req.method === 'GET' && urlPath === '/api/whatsapp/config') {
+    handleGetWaConfig(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/whatsapp/config') {
+    handleSaveWaConfig(req, res);
+    return;
+  }
+
+  if (req.method === 'GET' && urlPath === '/api/whatsapp/webhook') {
+    handleWaWebhookVerify(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/whatsapp/webhook') {
+    handleWaWebhookIncoming(req, res);
     return;
   }
 
