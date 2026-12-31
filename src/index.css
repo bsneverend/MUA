@@ -6144,113 +6144,141 @@ img {
 }
 
 /* =========================================================
-   MONTHLY ACTIVITY CALENDAR (TASKS & WORK)
+   COMPACT MODERN MONTHLY ACTIVITY CALENDAR (TASKS & WORK)
    ========================================================= */
+.work-schedule-split {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
 .work-cal-card {
-  border: 1px solid #e6e6e6;
-  border-radius: 10px;
+  border: 1px solid #e8e8e8;
+  border-radius: 12px;
   background: #ffffff;
-  overflow: hidden;
-  margin-bottom: 16px;
+  padding: 12px;
 }
 
 .work-cal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 12px 14px;
-  border-bottom: 1px solid #efefef;
-  background: #fafafa;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
 .work-cal-title-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: #111111;
+  gap: 6px;
+  min-width: 0;
 }
 
 .work-cal-title {
   margin: 0;
-  font-size: 0.94rem;
+  font-size: 0.84rem;
   font-weight: 700;
   color: #111111;
   text-transform: capitalize;
+  white-space: nowrap;
 }
 
 .work-cal-count {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 600;
   color: #555555;
-  background: #eeeeee;
-  padding: 2px 8px;
+  background: #f1f1f1;
+  padding: 1px 7px;
   border-radius: 999px;
 }
 
 .work-cal-nav {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+}
+
+.work-cal-nav-btn,
+.work-cal-today-btn {
+  border: 1px solid #e5e5e5;
+  background: #ffffff;
+  color: #222222;
+  border-radius: 6px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.work-cal-nav-btn {
+  width: 26px;
+  padding: 0;
+}
+
+.work-cal-today-btn {
+  padding: 0 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.work-cal-nav-btn:hover,
+.work-cal-today-btn:hover {
+  background: #f4f4f4;
+  border-color: #cccccc;
 }
 
 .work-cal-weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-bottom: 1px solid #efefef;
-  background: #ffffff;
+  margin-bottom: 4px;
 }
 
 .work-cal-wd {
   text-align: center;
-  padding: 8px 4px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #777777;
+  padding: 4px 0;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #888888;
 }
 
 .work-cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  background: #efefef;
-  gap: 1px;
+  gap: 3px;
 }
 
 .work-cal-cell {
-  min-height: 78px;
-  padding: 6px;
-  background: #ffffff;
-  border: none;
+  height: 36px;
+  padding: 3px 0;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  text-align: left;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   font-family: inherit;
   cursor: pointer;
-  transition: background 0.14s ease, box-shadow 0.14s ease;
-  min-width: 0;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .work-cal-cell:hover:not(.is-empty) {
-  background: #f7f7f7;
+  background: #f5f5f5;
 }
 
 .work-cal-cell.is-empty {
-  background: #fbfbfb;
   cursor: default;
 }
 
-.work-cal-cell.is-today .work-cal-day-num {
-  background: #111111;
-  color: #ffffff;
-}
-
 .work-cal-cell.is-selected {
-  background: #f2f2f2;
-  box-shadow: inset 0 0 0 1.5px #111111;
+  background: #f0f0f0;
+  border-color: #111111;
 }
 
 .work-cal-day-num {
@@ -6260,61 +6288,32 @@ img {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.74rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 500;
   color: #222222;
 }
 
-.work-cal-pills {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
+.work-cal-cell.has-items .work-cal-day-num {
+  font-weight: 700;
 }
 
-.work-cal-pill {
-  display: block;
-  font-size: 0.66rem;
-  font-weight: 600;
-  line-height: 1.25;
-  padding: 2px 5px;
-  border-radius: 4px;
-  background: #1f1f1f;
+.work-cal-cell.is-today .work-cal-day-num {
+  background: #111111;
   color: #ffffff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.work-cal-pill.is-progress {
-  background: #7a5c36;
-  color: #ffffff;
-}
-
-.work-cal-pill.is-done {
-  background: #e6efe9;
-  color: #245738;
-  text-decoration: line-through;
-}
-
-.work-cal-more {
-  font-size: 0.64rem;
-  font-weight: 600;
-  color: #666666;
-  padding-left: 2px;
+  font-weight: 700;
 }
 
 .work-cal-dots {
-  display: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  margin-top: auto;
+  height: 5px;
 }
 
 .work-cal-dot {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
   border-radius: 999px;
   background: #111111;
 }
@@ -6325,6 +6324,10 @@ img {
 
 .work-cal-dot.is-done {
   background: #2f6b47;
+}
+
+.work-agenda-col {
+  min-width: 0;
 }
 
 .work-agenda-bar {
@@ -6342,16 +6345,13 @@ img {
   color: #111111;
 }
 
-@media (max-width: 680px) {
-  .work-cal-cell {
-    min-height: 52px;
-    padding: 5px 3px;
-    align-items: center;
+@media (max-width: 880px) {
+  .work-schedule-split {
+    grid-template-columns: 1fr;
+    gap: 14px;
   }
-  .work-cal-pills {
-    display: none;
-  }
-  .work-cal-dots {
-    display: flex;
+  .work-cal-card {
+    max-width: 360px;
+    width: 100%;
   }
 }

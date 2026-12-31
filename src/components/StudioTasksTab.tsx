@@ -766,280 +766,260 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
               </form>
             )}
 
-            {/* Monthly Activity Calendar */}
-            <div className="work-cal-card">
-              <div className="work-cal-head">
-                <div className="work-cal-title-wrap">
-                  <Calendar size={16} />
-                  <h3 className="work-cal-title">{calMonthLabel}</h3>
-                  <span className="work-cal-count">
-                    {calendarGrid.monthTaskCount}{' '}
-                    {isEn ? 'activities' : 'aktivitas'}
-                  </span>
-                </div>
-                <div className="work-cal-nav">
-                  <button
-                    type="button"
-                    className="btn-outline btn-sm"
-                    aria-label={isEn ? 'Previous month' : 'Bulan sebelumnya'}
-                    onClick={() =>
-                      setCalMonth(
-                        (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
-                      )
-                    }
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-outline btn-sm"
-                    onClick={() => {
-                      const now = new Date();
-                      setCalMonth(new Date(now.getFullYear(), now.getMonth(), 1));
-                      setSelectedDate(todayIso);
-                    }}
-                  >
-                    {isEn ? 'Today' : 'Hari Ini'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-outline btn-sm"
-                    aria-label={isEn ? 'Next month' : 'Bulan berikutnya'}
-                    onClick={() =>
-                      setCalMonth(
-                        (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
-                      )
-                    }
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="work-cal-weekdays">
-                {weekdays.map((wd) => (
-                  <div key={wd} className="work-cal-wd">
-                    {wd}
+            {/* Compact Modern Calendar + Agenda Split */}
+            <div className="work-schedule-split">
+              <div className="work-cal-card">
+                <div className="work-cal-head">
+                  <div className="work-cal-title-wrap">
+                    <h3 className="work-cal-title">{calMonthLabel}</h3>
+                    <span className="work-cal-count">{calendarGrid.monthTaskCount}</span>
                   </div>
-                ))}
-              </div>
-
-              <div className="work-cal-grid">
-                {calendarGrid.cells.map((cell, idx) => {
-                  if (!cell.iso || cell.day === null) {
-                    return <div key={`empty-${idx}`} className="work-cal-cell is-empty" />;
-                  }
-                  const dayTasks = calendarGrid.tasksByDate[cell.iso] || [];
-                  const isToday = cell.iso === todayIso;
-                  const isSelected = cell.iso === selectedDate;
-                  return (
+                  <div className="work-cal-nav">
                     <button
-                      key={cell.iso}
                       type="button"
-                      className={`work-cal-cell ${isToday ? 'is-today' : ''} ${
-                        isSelected ? 'is-selected' : ''
-                      } ${dayTasks.length > 0 ? 'has-items' : ''}`}
+                      className="work-cal-nav-btn"
+                      aria-label={isEn ? 'Previous month' : 'Bulan sebelumnya'}
                       onClick={() =>
-                        setSelectedDate((prev) => (prev === cell.iso ? null : cell.iso))
+                        setCalMonth(
+                          (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
+                        )
                       }
                     >
-                      <div className="work-cal-day-num">{cell.day}</div>
-                      {dayTasks.length > 0 && (
-                        <>
-                          <div className="work-cal-pills">
-                            {dayTasks.slice(0, 2).map((dt) => (
-                              <span
-                                key={`${cell.iso}-${dt.id}`}
-                                className={`work-cal-pill ${
-                                  dt.status === 'Selesai'
-                                    ? 'is-done'
-                                    : dt.status === 'Proses'
-                                    ? 'is-progress'
-                                    : ''
-                                }`}
-                                title={dt.title}
-                              >
-                                {dt.title}
-                              </span>
-                            ))}
-                            {dayTasks.length > 2 && (
-                              <span className="work-cal-more">+{dayTasks.length - 2}</span>
-                            )}
-                          </div>
-                          <div className="work-cal-dots" aria-hidden="true">
-                            {dayTasks.slice(0, 3).map((dt) => (
-                              <span
-                                key={`dot-${cell.iso}-${dt.id}`}
-                                className={`work-cal-dot ${
-                                  dt.status === 'Selesai'
-                                    ? 'is-done'
-                                    : dt.status === 'Proses'
-                                    ? 'is-progress'
-                                    : ''
-                                }`}
-                              />
-                            ))}
-                          </div>
-                        </>
-                      )}
+                      <ChevronLeft size={14} />
                     </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Agenda List Header */}
-            <div className="work-agenda-bar">
-              <div className="work-agenda-title">
-                {selectedDate
-                  ? isEn
-                    ? `Activities on ${selectedDate}`
-                    : `Aktivitas Tanggal ${selectedDate}`
-                  : isEn
-                  ? 'All Scheduled Activities'
-                  : 'Semua Jadwal Aktivitas'}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                {selectedDate && (
-                  <>
                     <button
                       type="button"
-                      className="btn-outline btn-sm"
+                      className="work-cal-today-btn"
                       onClick={() => {
-                        setNewTask((prev) => ({ ...prev, dueDate: selectedDate }));
-                        setShowTaskForm(true);
+                        const now = new Date();
+                        setCalMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+                        setSelectedDate(todayIso);
                       }}
                     >
-                      <Plus size={13} />
-                      {isEn ? 'Add on This Date' : 'Tambah di Tanggal Ini'}
+                      {isEn ? 'Today' : 'Hari Ini'}
                     </button>
                     <button
                       type="button"
-                      className="btn-outline btn-sm"
-                      onClick={() => setSelectedDate(null)}
+                      className="work-cal-nav-btn"
+                      aria-label={isEn ? 'Next month' : 'Bulan berikutnya'}
+                      onClick={() =>
+                        setCalMonth(
+                          (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
+                        )
+                      }
                     >
-                      {isEn ? 'Show All' : 'Lihat Semua'}
+                      <ChevronRight size={14} />
                     </button>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="task-list">
-              {displayedTasks.length === 0 ? (
-                <div className="work-empty-box">
-                  <p style={{ margin: '0 0 10px' }}>
-                    {selectedDate
-                      ? isEn
-                        ? `No activities scheduled on ${selectedDate}.`
-                        : `Belum ada aktivitas terjadwal pada tanggal ${selectedDate}.`
-                      : isEn
-                      ? 'No scheduled tasks in this view.'
-                      : 'Belum ada jadwal tugas pada tampilan ini.'}
-                  </p>
-                  {!showTaskForm && (
-                    <button
-                      type="button"
-                      className="btn-outline btn-sm"
-                      onClick={() => {
-                        if (selectedDate) {
-                          setNewTask((prev) => ({ ...prev, dueDate: selectedDate }));
-                        }
-                        setShowTaskForm(true);
-                      }}
-                    >
-                      <Plus size={14} />
-                      {selectedDate
-                        ? isEn
-                          ? 'Add Task on This Date'
-                          : 'Tambah Tugas di Tanggal Ini'
-                        : isEn
-                        ? 'Add First Task'
-                        : 'Tambah Tugas Pertama'}
-                    </button>
-                  )}
+                  </div>
                 </div>
-              ) : (
-                displayedTasks.map((t) => {
-                  const isDone = t.status === 'Selesai';
-                  return (
-                    <div
-                      key={t.id}
-                      className={`task-row-card ${isDone ? 'is-done' : ''}`}
-                    >
+
+                <div className="work-cal-weekdays">
+                  {weekdays.map((wd) => (
+                    <div key={wd} className="work-cal-wd">
+                      {wd.slice(0, 2)}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="work-cal-grid">
+                  {calendarGrid.cells.map((cell, idx) => {
+                    if (!cell.iso || cell.day === null) {
+                      return <div key={`empty-${idx}`} className="work-cal-cell is-empty" />;
+                    }
+                    const dayTasks = calendarGrid.tasksByDate[cell.iso] || [];
+                    const isToday = cell.iso === todayIso;
+                    const isSelected = cell.iso === selectedDate;
+                    return (
                       <button
+                        key={cell.iso}
                         type="button"
-                        className={`task-check-btn ${
-                          isDone ? 'is-done' : t.status === 'Proses' ? 'is-progress' : ''
-                        }`}
-                        onClick={() => handleCycleTaskStatus(t.id)}
                         title={
-                          isEn
-                            ? 'Click to change status (Pending → In Progress → Done)'
-                            : 'Klik untuk ubah status (Belum → Proses → Selesai)'
+                          dayTasks.length > 0
+                            ? dayTasks.map((dt) => dt.title).join(' · ')
+                            : undefined
+                        }
+                        className={`work-cal-cell ${isToday ? 'is-today' : ''} ${
+                          isSelected ? 'is-selected' : ''
+                        } ${dayTasks.length > 0 ? 'has-items' : ''}`}
+                        onClick={() =>
+                          setSelectedDate((prev) => (prev === cell.iso ? null : cell.iso))
                         }
                       >
-                        <CheckCircle2 size={18} />
+                        <span className="work-cal-day-num">{cell.day}</span>
+                        <span className="work-cal-dots" aria-hidden="true">
+                          {dayTasks.slice(0, 3).map((dt) => (
+                            <span
+                              key={`dot-${cell.iso}-${dt.id}`}
+                              className={`work-cal-dot ${
+                                dt.status === 'Selesai'
+                                  ? 'is-done'
+                                  : dt.status === 'Proses'
+                                  ? 'is-progress'
+                                  : ''
+                              }`}
+                            />
+                          ))}
+                        </span>
                       </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="task-row-title">{t.title}</div>
-                        <div className="task-row-meta">
-                          <span className="badge badge-neutral">
-                            {getTaskCategoryLabel(t.category, isEn)}
-                          </span>
-                          {t.repeatWeekly && (
-                            <span className="badge badge-gold">
-                              <Repeat size={10} /> {isEn ? 'Weekly' : 'Mingguan'}
-                            </span>
-                          )}
-                          <span className="task-date-meta">
-                            <Calendar size={11} /> {t.dueDate}
-                            {t.dueTime ? (
-                              <>
-                                {' '}
-                                · <Clock size={11} /> {t.dueTime}
-                              </>
-                            ) : null}
-                          </span>
-                        </div>
-                        {t.notes && <div className="task-row-notes">{t.notes}</div>}
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div className="work-agenda-col">
+                <div className="work-agenda-bar">
+                  <div className="work-agenda-title">
+                    {selectedDate
+                      ? isEn
+                        ? `Activities · ${selectedDate}`
+                        : `Aktivitas · ${selectedDate}`
+                      : isEn
+                      ? 'All Scheduled Activities'
+                      : 'Semua Jadwal Aktivitas'}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    {selectedDate && (
+                      <>
                         <button
                           type="button"
-                          className={`badge ${
-                            isDone
-                              ? 'badge-ok'
-                              : t.status === 'Proses'
-                              ? 'badge-gold'
-                              : 'badge-warn'
-                          }`}
-                          style={{ cursor: 'pointer' }}
-                          onClick={() => handleCycleTaskStatus(t.id)}
+                          className="btn-outline btn-sm"
+                          onClick={() => {
+                            setNewTask((prev) => ({ ...prev, dueDate: selectedDate }));
+                            setShowTaskForm(true);
+                          }}
                         >
-                          {isEn
-                            ? isDone
-                              ? 'Done'
-                              : t.status === 'Proses'
-                              ? 'In Progress'
-                              : 'Pending'
-                            : t.status}
+                          <Plus size={13} />
+                          {isEn ? 'Add' : 'Tambah'}
                         </button>
                         <button
                           type="button"
-                          className="btn-icon-subtle"
-                          onClick={() => handleDeleteTask(t.id)}
-                          aria-label={isEn ? 'Delete task' : 'Hapus tugas'}
+                          className="btn-outline btn-sm"
+                          onClick={() => setSelectedDate(null)}
                         >
-                          <Trash2 size={14} />
+                          {isEn ? 'Show All' : 'Semua'}
                         </button>
-                      </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="task-list">
+                  {displayedTasks.length === 0 ? (
+                    <div className="work-empty-box">
+                      <p style={{ margin: '0 0 10px' }}>
+                        {selectedDate
+                          ? isEn
+                            ? `No activities scheduled on ${selectedDate}.`
+                            : `Belum ada aktivitas pada ${selectedDate}.`
+                          : isEn
+                          ? 'No scheduled tasks in this view.'
+                          : 'Belum ada jadwal tugas pada tampilan ini.'}
+                      </p>
+                      {!showTaskForm && (
+                        <button
+                          type="button"
+                          className="btn-outline btn-sm"
+                          onClick={() => {
+                            if (selectedDate) {
+                              setNewTask((prev) => ({ ...prev, dueDate: selectedDate }));
+                            }
+                            setShowTaskForm(true);
+                          }}
+                        >
+                          <Plus size={14} />
+                          {selectedDate
+                            ? isEn
+                              ? 'Add on This Date'
+                              : 'Tambah di Tanggal Ini'
+                            : isEn
+                            ? 'Add First Task'
+                            : 'Tambah Tugas Pertama'}
+                        </button>
+                      )}
                     </div>
-                  );
-                })
-              )}
+                  ) : (
+                    displayedTasks.map((t) => {
+                      const isDone = t.status === 'Selesai';
+                      return (
+                        <div
+                          key={t.id}
+                          className={`task-row-card ${isDone ? 'is-done' : ''}`}
+                        >
+                          <button
+                            type="button"
+                            className={`task-check-btn ${
+                              isDone ? 'is-done' : t.status === 'Proses' ? 'is-progress' : ''
+                            }`}
+                            onClick={() => handleCycleTaskStatus(t.id)}
+                            title={
+                              isEn
+                                ? 'Click to change status (Pending → In Progress → Done)'
+                                : 'Klik untuk ubah status (Belum → Proses → Selesai)'
+                            }
+                          >
+                            <CheckCircle2 size={18} />
+                          </button>
+
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div className="task-row-title">{t.title}</div>
+                            <div className="task-row-meta">
+                              <span className="badge badge-neutral">
+                                {getTaskCategoryLabel(t.category, isEn)}
+                              </span>
+                              {t.repeatWeekly && (
+                                <span className="badge badge-gold">
+                                  <Repeat size={10} /> {isEn ? 'Weekly' : 'Mingguan'}
+                                </span>
+                              )}
+                              <span className="task-date-meta">
+                                <Calendar size={11} /> {t.dueDate}
+                                {t.dueTime ? (
+                                  <>
+                                    {' '}
+                                    · <Clock size={11} /> {t.dueTime}
+                                  </>
+                                ) : null}
+                              </span>
+                            </div>
+                            {t.notes && <div className="task-row-notes">{t.notes}</div>}
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <button
+                              type="button"
+                              className={`badge ${
+                                isDone
+                                  ? 'badge-ok'
+                                  : t.status === 'Proses'
+                                  ? 'badge-gold'
+                                  : 'badge-warn'
+                              }`}
+                              style={{ cursor: 'pointer' }}
+                              onClick={() => handleCycleTaskStatus(t.id)}
+                            >
+                              {isEn
+                                ? isDone
+                                  ? 'Done'
+                                  : t.status === 'Proses'
+                                  ? 'In Progress'
+                                  : 'Pending'
+                                : t.status}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-icon-subtle"
+                              onClick={() => handleDeleteTask(t.id)}
+                              aria-label={isEn ? 'Delete task' : 'Hapus tugas'}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </section>
