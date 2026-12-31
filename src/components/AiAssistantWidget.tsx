@@ -1,6 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageCircle, RotateCcw, Send, Sparkles, X } from 'lucide-react';
+import {
+  FileText,
+  Image as ImageIcon,
+  MessageCircle,
+  Mic,
+  Paperclip,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Square,
+  X,
+} from 'lucide-react';
 import { formatIDR, type ServicePackage } from '../data/studioData';
+import { compressFileToDataUrl } from '../utils/cloudSync';
 
 export interface AiAssistantProps {
   mode: 'public' | 'studio';
@@ -13,19 +25,65 @@ export interface AiAssistantProps {
   packages?: ServicePackage[];
 }
 
+interface PendingAttachment {
+  name: string;
+  mimeType: string;
+  kind: 'image' | 'file' | 'audio';
+  dataUrl?: string;
+  textContent?: string;
+}
+
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  attachment?: {
+    name: string;
+    kind: 'image' | 'file' | 'audio';
+    previewUrl?: string;
+  };
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
+  onerror: ((ev: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
 }
 
 function getSmartFallbackReply(
   question: string,
-  props: AiAssistantProps
+  props: AiAssistantProps,
+  attachment?: PendingAttachment | null
 ): string {
   const q = question.toLowerCase();
   const isEn = props.lang === 'en';
   const brand = props.brandName || 'Make Up Artist Byagnayu';
+
+  if (attachment && !question.trim()) {
+    if (props.mode === 'studio') {
+      if (attachment.kind === 'image') {
+        return isEn
+          ? `Photo "${attachment.name}" received! If this is a receipt/transfer proof, you can upload it directly in Finance → New Journal Entry to auto-fill your journal. Or type your question about this screenshot and I'll guide you.`
+          : `Foto "${attachment.name}" sudah diterima! Jika ini bukti transaksi/struk, Anda juga bisa langsung unggah di Keuangan → Entri Jurnal untuk posting otomatis. Atau ketik kendala pada foto ini agar saya bantu.`;
+      }
+      if (attachment.kind === 'audio') {
+        return isEn
+          ? `Voice note "${attachment.name}" received! For instant voice-to-text, try Chrome or Safari dictation, or type a short keyword about your question.`
+          : `Pesan suara "${attachment.name}" sudah diterima! Anda juga bisa mengetik singkat kendala Anda agar langsung saya pandu.`;
+      }
+      return isEn
+        ? `File "${attachment.name}" received! Tell me what you'd like to check or do with this file (e.g. Restore JSON backup in Profile, or Journal import in Finance).`
+        : `File "${attachment.name}" sudah diterima! Beri tahu apa yang ingin dibantu dengan file ini (mis. Restore backup .json di menu Profile, atau pencatatan jurnal di Keuangan).`;
+    }
+    return isEn
+      ? `Thank you for sharing "${attachment.name}"! For personalized makeup look consultation or direct booking with ${brand}, feel free to ask your question here or contact us via WhatsApp in the Profile section.`
+      : `Terima kasih sudah melampirkan "${attachment.name}"! Untuk konsultasi look makeup atau reservasi langsung dengan ${brand}, silakan tulis pertanyaan Anda atau hubungi WhatsApp kami di bagian Profile.`;
+  }
 
   if (props.mode === 'studio') {
     if (/(lagu|musik|music|youtube|audio|suara)/i.test(q)) {
@@ -111,6 +169,9 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
+  const [mediaNotice, setMediaNotice] = useState('');
+  const [recording, setRecording] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: 'welcome',
@@ -118,15 +179,19 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
       text:
         mode === 'studio'
           ? isEn
-            ? `Hi! I'm your ${brandName} Studio AI Assistant. Need help with Bookings, Finance, Music, or Settings?`
-            : `Halo! Saya Asisten AI Studio ${brandName}. Ada kendala di Booking, Keuangan, Musik, atau Pengaturan? Tanyakan di sini.`
+            ? `Hi! I'm your ${brandName} Studio AI Assistant. Type, upload a photo/file, or use voice if you need help.`
+            : `Halo! Saya Asisten AI Studio ${brandName}. Ketik pesan, unggah foto/file, atau gunakan suara (voice) jika ada kendala.`
           : isEn
-          ? `Hello! Welcome to ${brandName}. Ask me about packages, availability, DP policy, or studio contact.`
-          : `Halo! Selamat datang di ${brandName}. Tanyakan seputar paket & harga, jadwal reservasi, ketentuan DP, atau lokasi studio.`,
+          ? `Hello! Welcome to ${brandName}. Type, share a look photo/file, or use voice to ask about packages, availability, or booking.`
+          : `Halo! Selamat datang di ${brandName}. Ketik pesan, unggah foto/file inspirasi, atau gunakan suara untuk tanya paket, jadwal, atau reservasi.`,
     },
   ]);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   useEffect(() => {
     if (open && scrollRef.current) {
@@ -134,7 +199,23 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
     }
   }, [messages, open, loading]);
 
-  // Update welcome greeting if language changes and only welcome message exists
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore
+      }
+      try {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+        }
+      } catch {
+        // Ignore
+      }
+    };
+  }, []);
+
   useEffect(() => {
     setMessages((prev) => {
       if (prev.length === 1 && prev[0].id === 'welcome') {
@@ -145,11 +226,11 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
             text:
               mode === 'studio'
                 ? isEn
-                  ? `Hi! I'm your ${brandName} Studio AI Assistant. Need help with Bookings, Finance, Music, or Settings?`
-                  : `Halo! Saya Asisten AI Studio ${brandName}. Ada kendala di Booking, Keuangan, Musik, atau Pengaturan? Tanyakan di sini.`
+                  ? `Hi! I'm your ${brandName} Studio AI Assistant. Type, upload a photo/file, or use voice if you need help.`
+                  : `Halo! Saya Asisten AI Studio ${brandName}. Ketik pesan, unggah foto/file, atau gunakan suara (voice) jika ada kendala.`
                 : isEn
-                ? `Hello! Welcome to ${brandName}. Ask me about packages, availability, DP policy, or studio contact.`
-                : `Halo! Selamat datang di ${brandName}. Tanyakan seputar paket & harga, jadwal reservasi, ketentuan DP, atau lokasi studio.`,
+                ? `Hello! Welcome to ${brandName}. Type, share a look photo/file, or use voice to ask about packages, availability, or booking.`
+                : `Halo! Selamat datang di ${brandName}. Ketik pesan, unggah foto/file inspirasi, atau gunakan suara untuk tanya paket, jadwal, atau reservasi.`,
           },
         ];
       }
@@ -186,18 +267,233 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
           'Cek jadwal bentrok',
         ];
 
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setMediaNotice('');
+
+    if (file.size > 4_200_000) {
+      setMediaNotice(
+        isEn
+          ? 'File is larger than 4 MB. Please choose a smaller file.'
+          : 'Ukuran file melebihi 4 MB. Silakan pilih file yang lebih kecil.'
+      );
+      return;
+    }
+
+    const mime = file.type || 'application/octet-stream';
+    if (mime.startsWith('image/')) {
+      try {
+        const dataUrl = await compressFileToDataUrl(file, 900, 0.78);
+        setAttachment({
+          name: file.name,
+          mimeType: 'image/jpeg',
+          kind: 'image',
+          dataUrl,
+        });
+      } catch {
+        setMediaNotice(
+          isEn ? 'Unable to read image file.' : 'Gagal membaca file foto.'
+        );
+      }
+      return;
+    }
+
+    if (
+      mime === 'application/pdf' ||
+      mime.startsWith('audio/')
+    ) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setAttachment({
+          name: file.name,
+          mimeType: mime,
+          kind: mime.startsWith('audio/') ? 'audio' : 'file',
+          dataUrl: String(reader.result || ''),
+        });
+      };
+      reader.onerror = () => {
+        setMediaNotice(isEn ? 'Unable to read file.' : 'Gagal membaca file.');
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    // Plain text / CSV / JSON / Markdown
+    try {
+      const textContent = (await file.text()).slice(0, 12000);
+      setAttachment({
+        name: file.name,
+        mimeType: mime,
+        kind: 'file',
+        textContent,
+      });
+    } catch {
+      setMediaNotice(
+        isEn
+          ? 'Supported files: Photos (JPG/PNG), PDF, TXT, CSV, JSON, or Audio.'
+          : 'File yang didukung: Foto (JPG/PNG), PDF, TXT, CSV, JSON, atau Audio.'
+      );
+    }
+  };
+
+  const handleToggleVoice = async () => {
+    setMediaNotice('');
+
+    if (recording) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore
+      }
+      try {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+        }
+      } catch {
+        // Ignore
+      }
+      setRecording(false);
+      return;
+    }
+
+    // Primary: Browser Speech-to-Text (instant dictation in ID / EN)
+    const w = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionLike;
+      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+    };
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
+
+    if (SpeechRec) {
+      try {
+        const rec = new SpeechRec();
+        rec.lang = isEn ? 'en-US' : 'id-ID';
+        rec.interimResults = true;
+        rec.continuous = false;
+        const baseInput = input.trim();
+
+        rec.onresult = (ev) => {
+          let transcript = '';
+          for (let i = 0; i < ev.results.length; i++) {
+            transcript += ev.results[i][0].transcript;
+          }
+          const combined = baseInput ? `${baseInput} ${transcript.trim()}` : transcript.trim();
+          setInput(combined);
+        };
+        rec.onerror = (ev) => {
+          setRecording(false);
+          if (ev.error === 'not-allowed') {
+            setMediaNotice(
+              isEn
+                ? 'Microphone permission denied. Please allow mic access in browser settings.'
+                : 'Izin mikrofon ditolak. Aktifkan akses mikrofon di pengaturan browser.'
+            );
+          }
+        };
+        rec.onend = () => {
+          setRecording(false);
+        };
+
+        recognitionRef.current = rec;
+        rec.start();
+        setRecording(true);
+        return;
+      } catch {
+        // Fall through to MediaRecorder
+      }
+    }
+
+    // Fallback: Audio clip recording via MediaRecorder
+    if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const recorder = new MediaRecorder(stream);
+        audioChunksRef.current = [];
+        recorder.ondataavailable = (ev) => {
+          if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+        };
+        recorder.onstop = () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(audioChunksRef.current, {
+            type: recorder.mimeType || 'audio/webm',
+          });
+          const reader = new FileReader();
+          reader.onload = () => {
+            setAttachment({
+              name: isEn ? 'Voice message.webm' : 'Pesan suara.webm',
+              mimeType: blob.type || 'audio/webm',
+              kind: 'audio',
+              dataUrl: String(reader.result || ''),
+            });
+          };
+          reader.readAsDataURL(blob);
+          setRecording(false);
+        };
+        mediaRecorderRef.current = recorder;
+        recorder.start();
+        setRecording(true);
+        return;
+      } catch {
+        setMediaNotice(
+          isEn
+            ? 'Microphone permission denied or unavailable.'
+            : 'Izin mikrofon ditolak atau tidak tersedia di perangkat ini.'
+        );
+        return;
+      }
+    }
+
+    setMediaNotice(
+      isEn
+        ? 'Voice input is not supported on this browser.'
+        : 'Input suara tidak didukung di browser ini.'
+    );
+  };
+
   const handleSend = async (rawText?: string) => {
     const text = (rawText ?? input).trim();
-    if (!text || loading) return;
+    const currentAttachment = rawText ? null : attachment;
+    if ((!text && !currentAttachment) || loading) return;
+
+    if (recording) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore
+      }
+      setRecording(false);
+    }
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
       role: 'user',
-      text,
+      text:
+        text ||
+        (currentAttachment
+          ? isEn
+            ? `Sent ${currentAttachment.name}`
+            : `Mengirim ${currentAttachment.name}`
+          : ''),
+      ...(currentAttachment
+        ? {
+            attachment: {
+              name: currentAttachment.name,
+              kind: currentAttachment.kind,
+              previewUrl:
+                currentAttachment.kind === 'image' ? currentAttachment.dataUrl : undefined,
+            },
+          }
+        : {}),
     };
+
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
-    if (!rawText) setInput('');
+    if (!rawText) {
+      setInput('');
+      setAttachment(null);
+      setMediaNotice('');
+    }
     setLoading(true);
 
     try {
@@ -208,6 +504,14 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
           mode,
           lang,
           message: text,
+          attachment: currentAttachment
+            ? {
+                name: currentAttachment.name,
+                mimeType: currentAttachment.mimeType,
+                dataUrl: currentAttachment.dataUrl,
+                textContent: currentAttachment.textContent,
+              }
+            : undefined,
           history: nextHistory
             .filter((m) => m.id !== 'welcome')
             .slice(-8)
@@ -241,7 +545,7 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
       // Fallback below
     }
 
-    const fallbackText = getSmartFallbackReply(text, props);
+    const fallbackText = getSmartFallbackReply(text, props, currentAttachment);
     setMessages((prev) => [
       ...prev,
       { id: `a-${Date.now()}`, role: 'assistant', text: fallbackText },
@@ -250,6 +554,8 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
   };
 
   const handleReset = () => {
+    setAttachment(null);
+    setMediaNotice('');
     setMessages([
       {
         id: 'welcome',
@@ -257,11 +563,11 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
         text:
           mode === 'studio'
             ? isEn
-              ? `Hi! I'm your ${brandName} Studio AI Assistant. Need help with Bookings, Finance, Music, or Settings?`
-              : `Halo! Saya Asisten AI Studio ${brandName}. Ada kendala di Booking, Keuangan, Musik, atau Pengaturan? Tanyakan di sini.`
+              ? `Hi! I'm your ${brandName} Studio AI Assistant. Type, upload a photo/file, or use voice if you need help.`
+              : `Halo! Saya Asisten AI Studio ${brandName}. Ketik pesan, unggah foto/file, atau gunakan suara (voice) jika ada kendala.`
             : isEn
-            ? `Hello! Welcome to ${brandName}. Ask me about packages, availability, DP policy, or studio contact.`
-            : `Halo! Selamat datang di ${brandName}. Tanyakan seputar paket & harga, jadwal reservasi, ketentuan DP, atau lokasi studio.`,
+            ? `Hello! Welcome to ${brandName}. Type, share a look photo/file, or use voice to ask about packages, availability, or booking.`
+            : `Halo! Selamat datang di ${brandName}. Ketik pesan, unggah foto/file inspirasi, atau gunakan suara untuk tanya paket, jadwal, atau reservasi.`,
       },
     ]);
   };
@@ -286,11 +592,11 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
                 <div className="ai-chat-subtitle">
                   {mode === 'studio'
                     ? isEn
-                      ? 'Studio Help & Guide'
-                      : 'Bantuan & Panduan Studio'
+                      ? 'Studio Help · Photo, File & Voice'
+                      : 'Bantuan Studio · Foto, File & Suara'
                     : isEn
-                    ? 'Concierge & Booking Help'
-                    : 'Bantuan Layanan & Reservasi'}
+                    ? 'Concierge · Photo, File & Voice'
+                    : 'Bantuan · Foto, File & Suara'}
                 </div>
               </div>
             </div>
@@ -319,7 +625,29 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
           <div className="ai-chat-body" ref={scrollRef}>
             {messages.map((m) => (
               <div key={m.id} className={`ai-chat-msg is-${m.role}`}>
-                <div className="ai-chat-bubble">{m.text}</div>
+                <div className="ai-chat-bubble">
+                  {m.attachment && (
+                    <div className="ai-msg-attach">
+                      {m.attachment.previewUrl ? (
+                        <img
+                          src={m.attachment.previewUrl}
+                          alt={m.attachment.name}
+                          className="ai-msg-thumb"
+                        />
+                      ) : (
+                        <span className="ai-msg-file-pill">
+                          {m.attachment.kind === 'audio' ? (
+                            <Mic size={12} />
+                          ) : (
+                            <FileText size={12} />
+                          )}
+                          <span>{m.attachment.name}</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {m.text}
+                </div>
               </div>
             ))}
             {loading && (
@@ -345,6 +673,44 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
             ))}
           </div>
 
+          {(attachment || recording || mediaNotice) && (
+            <div className="ai-chat-attach-bar">
+              {recording && (
+                <span className="ai-voice-recording-pill">
+                  <span className="ai-voice-dot" />
+                  {isEn ? 'Listening... tap mic to stop' : 'Mendengarkan... klik mikrofon untuk berhenti'}
+                </span>
+              )}
+              {attachment && (
+                <div className="ai-pending-chip">
+                  {attachment.kind === 'image' && attachment.dataUrl ? (
+                    <img
+                      src={attachment.dataUrl}
+                      alt={attachment.name}
+                      className="ai-pending-thumb"
+                    />
+                  ) : attachment.kind === 'audio' ? (
+                    <Mic size={13} />
+                  ) : attachment.kind === 'image' ? (
+                    <ImageIcon size={13} />
+                  ) : (
+                    <FileText size={13} />
+                  )}
+                  <span className="ai-pending-name">{attachment.name}</span>
+                  <button
+                    type="button"
+                    className="ai-pending-remove"
+                    onClick={() => setAttachment(null)}
+                    aria-label={isEn ? 'Remove attachment' : 'Hapus lampiran'}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              )}
+              {mediaNotice && <div className="ai-media-notice">{mediaNotice}</div>}
+            </div>
+          )}
+
           <form
             className="ai-chat-form"
             onSubmit={(e) => {
@@ -353,10 +719,51 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
             }}
           >
             <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,application/pdf,.txt,.csv,.json,.md,audio/*"
+              onChange={(e) => void handleFileSelected(e)}
+              style={{ display: 'none' }}
+            />
+            <button
+              type="button"
+              className="ai-chat-tool-btn"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={loading}
+              title={isEn ? 'Upload photo or file' : 'Unggah foto atau file'}
+              aria-label={isEn ? 'Upload photo or file' : 'Unggah foto atau file'}
+            >
+              <Paperclip size={15} />
+            </button>
+            <button
+              type="button"
+              className={`ai-chat-tool-btn ${recording ? 'is-recording' : ''}`}
+              onClick={() => void handleToggleVoice()}
+              disabled={loading}
+              title={
+                recording
+                  ? isEn
+                    ? 'Stop voice input'
+                    : 'Hentikan suara'
+                  : isEn
+                  ? 'Voice input'
+                  : 'Input suara (Voice)'
+              }
+              aria-label={isEn ? 'Voice input' : 'Input suara'}
+            >
+              {recording ? <Square size={13} /> : <Mic size={15} />}
+            </button>
+            <input
               type="text"
               className="ai-chat-input"
               placeholder={
-                isEn ? 'Ask any question...' : 'Tulis pertanyaan atau kendala...'
+                recording
+                  ? isEn
+                    ? 'Speak now...'
+                    : 'Silakan bicara...'
+                  : isEn
+                  ? 'Ask, attach photo/file, or speak...'
+                  : 'Tanya, unggah foto/file, atau bicara...'
               }
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -365,7 +772,7 @@ export const AiAssistantWidget: React.FC<AiAssistantProps> = (props) => {
             <button
               type="submit"
               className="ai-chat-send-btn"
-              disabled={loading || !input.trim()}
+              disabled={loading || (!input.trim() && !attachment)}
               aria-label={isEn ? 'Send message' : 'Kirim pesan'}
             >
               <Send size={14} />

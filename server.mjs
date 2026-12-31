@@ -310,8 +310,10 @@ async function handleAiAssistant(req, res) {
   const lang = body?.lang === 'en' ? 'en' : 'id';
   const history = Array.isArray(body?.history) ? body.history.slice(-8) : [];
   const ctx = body?.context && typeof body.context === 'object' ? body.context : {};
+  const attachment =
+    body?.attachment && typeof body.attachment === 'object' ? body.attachment : null;
 
-  if (!message) {
+  if (!message && !attachment) {
     return sendJson(res, 400, { error: 'Empty message' });
   }
 
@@ -341,6 +343,7 @@ async function handleAiAssistant(req, res) {
     mode === 'studio'
       ? `You are the built-in AI Studio Assistant for "${ctx.brandName || 'Make Up Artist Byagnayu'}" Studio Admin.
 Reply concisely, helpfully, and clearly in ${lang === 'en' ? 'English' : 'Indonesian'}.
+You can also analyze uploaded photos/screenshots, PDF/text files, and voice messages from the user.
 Help the studio owner troubleshoot and use Studio Admin features:
 - Bookings: create bookings, automatic double-booking schedule conflict check, DP 50% & Final Payment status, Invoice PDF & WhatsApp send, manual "Posting" button to Finance Journal.
 - Inventory: stock tracking, restock alert when stock reaches 0 (min 1 pcs), PDF inventory report.
@@ -350,6 +353,7 @@ Help the studio owner troubleshoot and use Studio Admin features:
 ${studioInfo}`
       : `You are the luxury virtual concierge AI Assistant for "${ctx.brandName || 'Make Up Artist Byagnayu'}".
 Reply warmly, concisely, and professionally in ${lang === 'en' ? 'English' : 'Indonesian'}.
+You can also analyze uploaded makeup inspiration photos, documents, or voice messages from visitors.
 Help website visitors with:
 - Services & Packages:
 ${pkgSummary || '(Available on the Services section of this website)'}
@@ -358,6 +362,39 @@ ${pkgSummary || '(Available on the Services section of this website)'}
 - Navigation & controls: Portfolio, Pro Kit, Services, Reviews, Profile (with certificates & Google Maps), ID/EN language switcher, and background music toggle at top right.
 ${studioInfo}`;
 
+  const userParts = [];
+  const defaultPrompt = attachment
+    ? lang === 'en'
+      ? `Please inspect this attached file (${attachment.name || 'attachment'}) and help me with it.`
+      : `Tolong periksa lampiran ini (${attachment.name || 'lampiran'}) dan bantu jelaskan atau selesaikan kendala saya.`
+    : '';
+  const combinedText = [
+    message || defaultPrompt,
+    attachment?.textContent
+      ? `\n\n[Attached File: ${String(attachment.name || 'file')}]\n${String(attachment.textContent).slice(0, 12000)}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('');
+
+  if (combinedText) {
+    userParts.push({ text: combinedText.slice(0, 14000) });
+  }
+
+  if (attachment?.dataUrl && typeof attachment.dataUrl === 'string') {
+    const dataMatch = attachment.dataUrl.match(
+      /^data:((?:image|audio)\/[a-zA-Z0-9.+-]+|application\/pdf);base64,(.+)$/
+    );
+    if (dataMatch) {
+      userParts.push({
+        inline_data: {
+          mime_type: dataMatch[1],
+          data: dataMatch[2],
+        },
+      });
+    }
+  }
+
   const contents = [
     ...history
       .filter((h) => h && typeof h.text === 'string' && h.text.trim())
@@ -365,7 +402,7 @@ ${studioInfo}`;
         role: h.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: String(h.text).slice(0, 1200) }],
       })),
-    { role: 'user', parts: [{ text: message.slice(0, 1500) }] },
+    { role: 'user', parts: userParts },
   ];
 
   try {
