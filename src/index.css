@@ -6142,3 +6142,216 @@ img {
     padding: 14px;
   }
 }
+
+/* =========================================================
+   MONTHLY ACTIVITY CALENDAR (TASKS & WORK)
+   ========================================================= */
+.work-cal-card {
+  border: 1px solid #e6e6e6;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.work-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-bottom: 1px solid #efefef;
+  background: #fafafa;
+}
+
+.work-cal-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #111111;
+}
+
+.work-cal-title {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #111111;
+  text-transform: capitalize;
+}
+
+.work-cal-count {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #555555;
+  background: #eeeeee;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.work-cal-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.work-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid #efefef;
+  background: #ffffff;
+}
+
+.work-cal-wd {
+  text-align: center;
+  padding: 8px 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #777777;
+}
+
+.work-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: #efefef;
+  gap: 1px;
+}
+
+.work-cal-cell {
+  min-height: 78px;
+  padding: 6px;
+  background: #ffffff;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, box-shadow 0.14s ease;
+  min-width: 0;
+}
+
+.work-cal-cell:hover:not(.is-empty) {
+  background: #f7f7f7;
+}
+
+.work-cal-cell.is-empty {
+  background: #fbfbfb;
+  cursor: default;
+}
+
+.work-cal-cell.is-today .work-cal-day-num {
+  background: #111111;
+  color: #ffffff;
+}
+
+.work-cal-cell.is-selected {
+  background: #f2f2f2;
+  box-shadow: inset 0 0 0 1.5px #111111;
+}
+
+.work-cal-day-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #222222;
+}
+
+.work-cal-pills {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.work-cal-pill {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.25;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #1f1f1f;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-cal-pill.is-progress {
+  background: #7a5c36;
+  color: #ffffff;
+}
+
+.work-cal-pill.is-done {
+  background: #e6efe9;
+  color: #245738;
+  text-decoration: line-through;
+}
+
+.work-cal-more {
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: #666666;
+  padding-left: 2px;
+}
+
+.work-cal-dots {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin-top: auto;
+}
+
+.work-cal-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #111111;
+}
+
+.work-cal-dot.is-progress {
+  background: #7a5c36;
+}
+
+.work-cal-dot.is-done {
+  background: #2f6b47;
+}
+
+.work-agenda-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.work-agenda-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #111111;
+}
+
+@media (max-width: 680px) {
+  .work-cal-cell {
+    min-height: 52px;
+    padding: 5px 3px;
+    align-items: center;
+  }
+  .work-cal-pills {
+    display: none;
+  }
+  .work-cal-dots {
+    display: flex;
+  }
+}

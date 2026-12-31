@@ -4,6 +4,8 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Copy,
   ExternalLink,
@@ -93,6 +95,11 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
   // --- Schedule / Tasks State ---
   const [taskFilter, setTaskFilter] = useState<'all' | 'weekly' | 'open' | 'done'>('all');
   const [showTaskForm, setShowTaskForm] = useState(false);
+  const [calMonth, setCalMonth] = useState<Date>(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [newTask, setNewTask] = useState({
     title: '',
     category: 'Konten Muse' as StudioTaskCategory,
@@ -164,6 +171,78 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
         return (a.dueDate || '').localeCompare(b.dueDate || '');
       });
   }, [tasks, taskFilter]);
+
+  const todayIso = getTodayIso();
+
+  const calendarGrid = useMemo(() => {
+    const year = calMonth.getFullYear();
+    const month = calMonth.getMonth();
+    const firstDayWeekday = new Date(year, month, 1).getDay(); // 0=Sun
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const getWeekday = (iso: string): number => {
+      const [y, m, d] = iso.split('-').map(Number);
+      if (!y || !m || !d) return -1;
+      return new Date(y, m - 1, d).getDay();
+    };
+
+    const tasksByDate: Record<string, StudioTaskItem[]> = {};
+    const monthTaskIds = new Set<string>();
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const dayOfWeek = new Date(year, month, day).getDay();
+      const dayItems: StudioTaskItem[] = [];
+
+      for (const t of filteredTasks) {
+        if (t.dueDate === iso) {
+          dayItems.push(t);
+          monthTaskIds.add(t.id);
+        } else if (
+          t.repeatWeekly &&
+          t.dueDate &&
+          iso >= t.dueDate &&
+          getWeekday(t.dueDate) === dayOfWeek
+        ) {
+          dayItems.push(t);
+          monthTaskIds.add(t.id);
+        }
+      }
+      if (dayItems.length > 0) {
+        tasksByDate[iso] = dayItems;
+      }
+    }
+
+    const cells: Array<{ day: number | null; iso: string | null }> = [];
+    for (let i = 0; i < firstDayWeekday; i++) {
+      cells.push({ day: null, iso: null });
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      cells.push({ day, iso });
+    }
+    while (cells.length % 7 !== 0) {
+      cells.push({ day: null, iso: null });
+    }
+
+    return { cells, tasksByDate, monthTaskCount: monthTaskIds.size };
+  }, [calMonth, filteredTasks]);
+
+  const displayedTasks = useMemo(() => {
+    if (selectedDate) {
+      return calendarGrid.tasksByDate[selectedDate] || [];
+    }
+    return filteredTasks;
+  }, [selectedDate, calendarGrid.tasksByDate, filteredTasks]);
+
+  const calMonthLabel = calMonth.toLocaleDateString(isEn ? 'en-US' : 'id-ID', {
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const weekdays = isEn
+    ? ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
+    : ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
 
   const handleAddTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -671,11 +750,174 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
               </form>
             )}
 
+            {/* Monthly Activity Calendar */}
+            <div className="work-cal-card">
+              <div className="work-cal-head">
+                <div className="work-cal-title-wrap">
+                  <Calendar size={16} />
+                  <h3 className="work-cal-title">{calMonthLabel}</h3>
+                  <span className="work-cal-count">
+                    {calendarGrid.monthTaskCount}{' '}
+                    {isEn ? 'activities' : 'aktivitas'}
+                  </span>
+                </div>
+                <div className="work-cal-nav">
+                  <button
+                    type="button"
+                    className="btn-outline btn-sm"
+                    aria-label={isEn ? 'Previous month' : 'Bulan sebelumnya'}
+                    onClick={() =>
+                      setCalMonth(
+                        (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
+                      )
+                    }
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline btn-sm"
+                    onClick={() => {
+                      const now = new Date();
+                      setCalMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+                      setSelectedDate(todayIso);
+                    }}
+                  >
+                    {isEn ? 'Today' : 'Hari Ini'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline btn-sm"
+                    aria-label={isEn ? 'Next month' : 'Bulan berikutnya'}
+                    onClick={() =>
+                      setCalMonth(
+                        (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
+                      )
+                    }
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="work-cal-weekdays">
+                {weekdays.map((wd) => (
+                  <div key={wd} className="work-cal-wd">
+                    {wd}
+                  </div>
+                ))}
+              </div>
+
+              <div className="work-cal-grid">
+                {calendarGrid.cells.map((cell, idx) => {
+                  if (!cell.iso || cell.day === null) {
+                    return <div key={`empty-${idx}`} className="work-cal-cell is-empty" />;
+                  }
+                  const dayTasks = calendarGrid.tasksByDate[cell.iso] || [];
+                  const isToday = cell.iso === todayIso;
+                  const isSelected = cell.iso === selectedDate;
+                  return (
+                    <button
+                      key={cell.iso}
+                      type="button"
+                      className={`work-cal-cell ${isToday ? 'is-today' : ''} ${
+                        isSelected ? 'is-selected' : ''
+                      } ${dayTasks.length > 0 ? 'has-items' : ''}`}
+                      onClick={() =>
+                        setSelectedDate((prev) => (prev === cell.iso ? null : cell.iso))
+                      }
+                    >
+                      <div className="work-cal-day-num">{cell.day}</div>
+                      {dayTasks.length > 0 && (
+                        <>
+                          <div className="work-cal-pills">
+                            {dayTasks.slice(0, 2).map((dt) => (
+                              <span
+                                key={`${cell.iso}-${dt.id}`}
+                                className={`work-cal-pill ${
+                                  dt.status === 'Selesai'
+                                    ? 'is-done'
+                                    : dt.status === 'Proses'
+                                    ? 'is-progress'
+                                    : ''
+                                }`}
+                                title={dt.title}
+                              >
+                                {dt.title}
+                              </span>
+                            ))}
+                            {dayTasks.length > 2 && (
+                              <span className="work-cal-more">+{dayTasks.length - 2}</span>
+                            )}
+                          </div>
+                          <div className="work-cal-dots" aria-hidden="true">
+                            {dayTasks.slice(0, 3).map((dt) => (
+                              <span
+                                key={`dot-${cell.iso}-${dt.id}`}
+                                className={`work-cal-dot ${
+                                  dt.status === 'Selesai'
+                                    ? 'is-done'
+                                    : dt.status === 'Proses'
+                                    ? 'is-progress'
+                                    : ''
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Agenda List Header */}
+            <div className="work-agenda-bar">
+              <div className="work-agenda-title">
+                {selectedDate
+                  ? isEn
+                    ? `Activities on ${selectedDate}`
+                    : `Aktivitas Tanggal ${selectedDate}`
+                  : isEn
+                  ? 'All Scheduled Activities'
+                  : 'Semua Jadwal Aktivitas'}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {selectedDate && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      onClick={() => {
+                        setNewTask((prev) => ({ ...prev, dueDate: selectedDate }));
+                        setShowTaskForm(true);
+                      }}
+                    >
+                      <Plus size={13} />
+                      {isEn ? 'Add on This Date' : 'Tambah di Tanggal Ini'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      onClick={() => setSelectedDate(null)}
+                    >
+                      {isEn ? 'Show All' : 'Lihat Semua'}
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
             <div className="task-list">
-              {filteredTasks.length === 0 ? (
+              {displayedTasks.length === 0 ? (
                 <div className="work-empty-box">
                   <p style={{ margin: '0 0 10px' }}>
-                    {isEn
+                    {selectedDate
+                      ? isEn
+                        ? `No activities scheduled on ${selectedDate}.`
+                        : `Belum ada aktivitas terjadwal pada tanggal ${selectedDate}.`
+                      : isEn
                       ? 'No scheduled tasks in this view.'
                       : 'Belum ada jadwal tugas pada tampilan ini.'}
                   </p>
@@ -683,15 +925,26 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                     <button
                       type="button"
                       className="btn-outline btn-sm"
-                      onClick={() => setShowTaskForm(true)}
+                      onClick={() => {
+                        if (selectedDate) {
+                          setNewTask((prev) => ({ ...prev, dueDate: selectedDate }));
+                        }
+                        setShowTaskForm(true);
+                      }}
                     >
                       <Plus size={14} />
-                      {isEn ? 'Add First Task' : 'Tambah Tugas Pertama'}
+                      {selectedDate
+                        ? isEn
+                          ? 'Add Task on This Date'
+                          : 'Tambah Tugas di Tanggal Ini'
+                        : isEn
+                        ? 'Add First Task'
+                        : 'Tambah Tugas Pertama'}
                     </button>
                   )}
                 </div>
               ) : (
-                filteredTasks.map((t) => {
+                displayedTasks.map((t) => {
                   const isDone = t.status === 'Selesai';
                   return (
                     <div
