@@ -231,72 +231,6 @@ const BASE_SYNTH_GAIN = 0.95;
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
-interface YtPlayerLike {
-  playVideo: () => void;
-  pauseVideo: () => void;
-  stopVideo: () => void;
-  loadVideoById: (arg: { videoId: string }) => void;
-  setVolume: (vol: number) => void;
-  unMute: () => void;
-  destroy: () => void;
-}
-
-interface YtWindow extends Window {
-  YT?: {
-    Player: new (
-      el: HTMLElement | string,
-      opts: {
-        height: string | number;
-        width: string | number;
-        videoId: string;
-        playerVars?: Record<string, string | number>;
-        events?: {
-          onReady?: (e: { target: YtPlayerLike }) => void;
-          onStateChange?: (e: { data: number; target: YtPlayerLike }) => void;
-          onError?: (e: { data: number }) => void;
-        };
-      }
-    ) => YtPlayerLike;
-  };
-  onYouTubeIframeAPIReady?: () => void;
-}
-
-let ytApiPromise: Promise<void> | null = null;
-
-function loadYouTubeIframeApi(): Promise<void> {
-  if (typeof window === 'undefined') return Promise.reject(new Error('No window'));
-  const w = window as YtWindow;
-  if (w.YT && typeof w.YT.Player === 'function') return Promise.resolve();
-  if (ytApiPromise) return ytApiPromise;
-
-  ytApiPromise = new Promise<void>((resolve, reject) => {
-    const timeout = window.setTimeout(() => {
-      reject(new Error('YouTube Player API timeout'));
-    }, 10000);
-
-    const prevReady = w.onYouTubeIframeAPIReady;
-    w.onYouTubeIframeAPIReady = () => {
-      window.clearTimeout(timeout);
-      if (typeof prevReady === 'function') prevReady();
-      resolve();
-    };
-
-    if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
-      const tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      tag.async = true;
-      tag.onerror = () => {
-        window.clearTimeout(timeout);
-        ytApiPromise = null;
-        reject(new Error('Failed to load YouTube Player API'));
-      };
-      document.head.appendChild(tag);
-    }
-  });
-
-  return ytApiPromise;
-}
-
 class AmbientAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -304,9 +238,8 @@ class AmbientAudioEngine {
   private convolver: ConvolverNode | null = null;
   private htmlAudio: HTMLAudioElement | null = null;
   private iosUnlocker: HTMLAudioElement | null = null;
-  private ytPlayer: YtPlayerLike | null = null;
+  private ytIframe: HTMLIFrameElement | null = null;
   private ytVideoId: string | null = null;
-  private ytReady = false;
   private timerId: number | null = null;
   private chordIndex = 0;
   private stepInChord = 0;
@@ -371,13 +304,36 @@ class AmbientAudioEngine {
     }
   }
 
+  private postYouTubeCommand(func: string, args: unknown[] = []) {
+    if (!this.ytIframe?.contentWindow) return;
+    try {
+      this.ytIframe.contentWindow.postMessage(
+        JSON.stringify({ event: 'command', func, args }),
+        '*'
+      );
+    } catch {
+      // Ignore postMessage errors
+    }
+  }
+
   private stopYouTube() {
-    if (this.ytPlayer && this.ytReady) {
+    if (this.ytIframe) {
+      this.postYouTubeCommand('pauseVideo');
+      this.postYouTubeCommand('stopVideo');
       try {
-        this.ytPlayer.pauseVideo();
+        this.ytIframe.remove();
       } catch {
         // Ignore
       }
+      this.ytIframe = null;
+      this.ytVideoId = null;
+    }
+    const host =
+      typeof document !== 'undefined'
+        ? document.getElementById('byagnayu-yt-player-host')
+        : null;
+    if (host) {
+      host.innerHTML = '';
     }
   }
 
@@ -401,18 +357,14 @@ class AmbientAudioEngine {
       this.masterGain.gain.setTargetAtTime(
         BASE_SYNTH_GAIN * this.config.volume,
         now,
-        0.08
+        0.06
       );
     }
     if (this.htmlAudio) {
       this.htmlAudio.volume = Math.min(1, Math.max(0.05, this.config.volume));
     }
-    if (this.ytPlayer && this.ytReady) {
-      try {
-        this.ytPlayer.setVolume(Math.round(this.config.volume * 100));
-      } catch {
-        // Ignore
-      }
+    if (this.ytIframe) {
+      this.postYouTubeCommand('setVolume', [Math.round(this.config.volume * 100)]);
     }
 
     if (!merged.enabled) {
@@ -464,7 +416,7 @@ class AmbientAudioEngine {
     compressor.release.setValueAtTime(0.18, ctx.currentTime);
 
     const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    masterGain.gain.setValueAtTime(BASE_SYNTH_GAIN * this.config.volume, ctx.currentTime);
 
     const dryGain = ctx.createGain();
     dryGain.gain.setValueAtTime(0.85, ctx.currentTime);
@@ -559,7 +511,7 @@ class AmbientAudioEngine {
       const env = ctx.createGain();
       const peak = idx === 0 ? 0.19 : 0.095;
       env.gain.setValueAtTime(0.0001, startTime);
-      env.gain.linearRampToValueAtTime(peak, startTime + 0.9);
+      env.gain.linearRampToValueAtTime(peak, startTime + 0.7);
       env.gain.setValueAtTime(peak * 0.85, startTime + Math.max(1.2, duration - 1.2));
       env.gain.exponentialRampToValueAtTime(0.0008, startTime + duration + 0.35);
 
@@ -579,7 +531,7 @@ class AmbientAudioEngine {
   private scheduleTick() {
     if (!this.ctx || !this.isRunning || this.ctx.state !== 'running') return;
     const profile = this.getActiveSynthProfile();
-    const now = this.ctx.currentTime + 0.03;
+    const now = this.ctx.currentTime + 0.02;
     const chord = profile.chords[this.chordIndex % profile.chords.length];
 
     if (this.stepInChord === 0) {
@@ -589,7 +541,7 @@ class AmbientAudioEngine {
 
     const arpFreq = chord.arp[this.stepInChord % chord.arp.length];
     if (this.stepInChord !== 4 || this.chordIndex % 2 === 0) {
-      const velocity = this.stepInChord === 0 ? 0.42 : this.stepInChord === 2 ? 0.35 : 0.28;
+      const velocity = this.stepInChord === 0 ? 0.44 : this.stepInChord === 2 ? 0.36 : 0.3;
       this.playSynthNote(arpFreq, now, velocity, profile);
     }
 
@@ -646,138 +598,83 @@ class AmbientAudioEngine {
     }
   }
 
-  private async tryStartYouTube(videoId: string): Promise<boolean> {
-    if (typeof window === 'undefined') return false;
+  private startYouTubeSynchronously(videoId: string): boolean {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return false;
     this.stopSynthLoop();
     this.stopHtmlAudio();
     this.pauseIosMediaChannel();
     this.lastError = null;
 
-    try {
-      await loadYouTubeIframeApi();
-    } catch {
-      this.lastError = 'Gagal memuat YouTube Player. Periksa koneksi internet Anda.';
-      this.setState('blocked');
-      return false;
+    let host = document.getElementById('byagnayu-yt-player-host');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'byagnayu-yt-player-host';
+      // Must stay inside the viewport with >= 200x112 size so Chrome/Safari/YouTube allow autoplay
+      host.style.position = 'fixed';
+      host.style.left = '0px';
+      host.style.bottom = '0px';
+      host.style.width = '200px';
+      host.style.height = '112px';
+      host.style.opacity = '0.001';
+      host.style.pointerEvents = 'none';
+      host.style.zIndex = '-1';
+      host.style.overflow = 'hidden';
+      document.body.appendChild(host);
     }
 
-    const w = window as YtWindow;
-    if (!w.YT || typeof w.YT.Player !== 'function') {
-      this.lastError = 'YouTube Player belum siap.';
-      this.setState('blocked');
-      return false;
+    // If same video is already mounted, just send playVideo + unMute
+    if (this.ytIframe && this.ytVideoId === videoId) {
+      this.postYouTubeCommand('unMute');
+      this.postYouTubeCommand('setVolume', [Math.round(this.config.volume * 100)]);
+      this.postYouTubeCommand('playVideo');
+      this.setState('playing');
+      return true;
     }
 
-    // Reuse existing player if ready
-    if (this.ytPlayer && this.ytReady) {
-      try {
-        this.ytPlayer.unMute();
-        this.ytPlayer.setVolume(Math.round(this.config.volume * 100));
-        if (this.ytVideoId !== videoId) {
-          this.ytVideoId = videoId;
-          this.ytPlayer.loadVideoById({ videoId });
-        } else {
-          this.ytPlayer.playVideo();
-        }
-        this.setState('playing');
-        return true;
-      } catch {
-        // Recreate below
-      }
-    }
+    host.innerHTML = '';
+    const origin = encodeURIComponent(window.location.origin);
+    const src =
+      `https://www.youtube.com/embed/${encodeURIComponent(videoId)}` +
+      `?autoplay=1&mute=0&loop=1&playlist=${encodeURIComponent(videoId)}` +
+      `&playsinline=1&enablejsapi=1&controls=0&rel=0&modestbranding=1&origin=${origin}`;
 
-    let container = document.getElementById('byagnayu-yt-player-host');
-    if (!container) {
-      container = document.createElement('div');
-      container.id = 'byagnayu-yt-player-host';
-      container.style.position = 'fixed';
-      container.style.left = '-9999px';
-      container.style.top = '-9999px';
-      container.style.width = '1px';
-      container.style.height = '1px';
-      container.style.opacity = '0';
-      container.style.pointerEvents = 'none';
-      document.body.appendChild(container);
-    }
-    container.innerHTML = '<div id="byagnayu-yt-player-el"></div>';
+    const iframe = document.createElement('iframe');
+    iframe.width = '200';
+    iframe.height = '112';
+    iframe.src = src;
+    iframe.title = 'Background Music';
+    iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+    iframe.setAttribute('playsinline', 'true');
+    iframe.style.border = '0';
+    iframe.onload = () => {
+      const vol = Math.round(this.config.volume * 100);
+      this.postYouTubeCommand('unMute');
+      this.postYouTubeCommand('setVolume', [vol]);
+      this.postYouTubeCommand('playVideo');
+      window.setTimeout(() => {
+        this.postYouTubeCommand('unMute');
+        this.postYouTubeCommand('setVolume', [vol]);
+        this.postYouTubeCommand('playVideo');
+      }, 650);
+    };
 
-    return new Promise<boolean>((resolve) => {
-      let settled = false;
-      const done = (ok: boolean) => {
-        if (settled) return;
-        settled = true;
-        resolve(ok);
-      };
-
-      const failTimer = window.setTimeout(() => {
-        if (!settled) {
-          this.setState('blocked');
-          done(false);
-        }
-      }, 8000);
-
-      this.ytVideoId = videoId;
-      this.ytReady = false;
-      this.ytPlayer = new w.YT!.Player('byagnayu-yt-player-el', {
-        height: 1,
-        width: 1,
-        videoId,
-        playerVars: {
-          autoplay: 1,
-          controls: 0,
-          disablekb: 1,
-          fs: 0,
-          loop: 1,
-          modestbranding: 1,
-          playlist: videoId,
-          playsinline: 1,
-          rel: 0,
-        },
-        events: {
-          onReady: (ev) => {
-            this.ytReady = true;
-            try {
-              ev.target.unMute();
-              ev.target.setVolume(Math.round(this.config.volume * 100));
-              ev.target.playVideo();
-            } catch {
-              // Ignore
-            }
-          },
-          onStateChange: (ev) => {
-            // 1 = PLAYING, 0 = ENDED
-            if (ev.data === 1) {
-              window.clearTimeout(failTimer);
-              this.lastError = null;
-              this.setState('playing');
-              done(true);
-            } else if (ev.data === 0) {
-              try {
-                ev.target.playVideo();
-              } catch {
-                // Ignore
-              }
-            }
-          },
-          onError: (ev) => {
-            window.clearTimeout(failTimer);
-            this.lastError =
-              ev.data === 101 || ev.data === 150
-                ? 'Video YouTube ini tidak mengizinkan pemutaran di luar YouTube (embed dibatasi pemilik). Silakan coba link YouTube lain.'
-                : 'Link YouTube tidak dapat diputar. Pastikan video bersifat publik dan link benar.';
-            this.setState('blocked');
-            done(false);
-          },
-        },
-      });
-    });
+    host.appendChild(iframe);
+    this.ytIframe = iframe;
+    this.ytVideoId = videoId;
+    this.setState('playing');
+    return true;
   }
 
-  private async tryStartCustomAudio(url: string): Promise<boolean> {
+  private async tryStartCustomAudio(url: string, fromUserGesture: boolean): Promise<boolean> {
     if (typeof window === 'undefined' || !url.trim()) return false;
     const ytId = extractYouTubeVideoId(url);
     if (ytId) {
-      return this.tryStartYouTube(ytId);
+      if (!fromUserGesture) {
+        // Wait for first user gesture so browser allows unmuted YouTube autoplay
+        this.setState('blocked');
+        return false;
+      }
+      return this.startYouTubeSynchronously(ytId);
     }
 
     this.stopSynthLoop();
@@ -822,7 +719,7 @@ class AmbientAudioEngine {
     // Custom YouTube / audio URL mode
     if (this.config.preset === 'custom-audio') {
       if (this.config.customAudioUrl && this.config.customAudioUrl.trim()) {
-        return this.tryStartCustomAudio(this.config.customAudioUrl);
+        return this.tryStartCustomAudio(this.config.customAudioUrl, fromUserGesture);
       }
       this.lastError = 'Tempel link YouTube terlebih dahulu.';
       this.setState('blocked');
@@ -831,6 +728,13 @@ class AmbientAudioEngine {
 
     this.stopHtmlAudio();
     this.stopYouTube();
+
+    // Do not create a suspended AudioContext before user gesture (breaks Safari unlock)
+    if (!fromUserGesture && !this.ctx) {
+      this.setState('blocked');
+      return false;
+    }
+
     if (fromUserGesture) {
       this.unlockIosMediaChannel();
     }
@@ -839,6 +743,19 @@ class AmbientAudioEngine {
       this.lastError = 'Browser tidak mendukung Web Audio API.';
       this.setState('muted');
       return false;
+    }
+
+    // Synchronously play a 1-sample silent buffer + call resume() inside user gesture to unlock Safari/iOS
+    if (fromUserGesture) {
+      try {
+        const silentBuf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {
+        // Ignore
+      }
     }
 
     try {
@@ -852,12 +769,9 @@ class AmbientAudioEngine {
 
     if (ctx.state === 'running') {
       const now = ctx.currentTime;
+      const targetGain = BASE_SYNTH_GAIN * this.config.volume;
       this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-      this.masterGain.gain.linearRampToValueAtTime(
-        BASE_SYNTH_GAIN * this.config.volume,
-        now + 0.45
-      );
+      this.masterGain.gain.setValueAtTime(targetGain, now);
       this.startSynthLoop();
       this.setState('playing');
       return true;
@@ -876,7 +790,7 @@ class AmbientAudioEngine {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-      this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.25);
+      this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.2);
     }
     this.stopSynthLoop();
     this.setState('muted');

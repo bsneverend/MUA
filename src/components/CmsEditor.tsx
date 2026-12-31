@@ -2361,6 +2361,27 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                       </button>
                     )}
                   </div>
+
+                  {ytId && (
+                    <div
+                      style={{
+                        marginTop: 12,
+                        borderRadius: 'var(--radius-sm)',
+                        overflow: 'hidden',
+                        border: '1px solid var(--border-subtle)',
+                        background: '#111111',
+                      }}
+                    >
+                      <iframe
+                        width="100%"
+                        height="168"
+                        src={`https://www.youtube.com/embed/${encodeURIComponent(ytId)}?rel=0&modestbranding=1&playsinline=1`}
+                        title="YouTube Music Preview"
+                        allow="autoplay; encrypted-media; picture-in-picture"
+                        style={{ display: 'block', border: 0 }}
+                      />
+                    </div>
+                  )}
                 </div>
               );
             })()}
