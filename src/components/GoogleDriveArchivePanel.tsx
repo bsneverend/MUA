@@ -48,27 +48,27 @@ interface GoogleDriveArchivePanelProps {
   userEmail?: string;
 }
 
-type ArchiveCategoryKey = 'muse' | 'product' | 'financial' | 'class';
+type ArchiveCategoryKey = 'contentMuse' | 'contentProduct' | 'financialReports' | 'makeUpClass';
 
 interface PinnedFolderMap {
-  muse?: { id: string; name: string };
-  product?: { id: string; name: string };
-  financial?: { id: string; name: string };
-  class?: { id: string; name: string };
+  contentMuse?: { id: string; name: string };
+  contentProduct?: { id: string; name: string };
+  financialReports?: { id: string; name: string };
+  makeUpClass?: { id: string; name: string };
 }
 
 const PINNED_FOLDERS_STORAGE_KEY = 'byagnayu_drive_pinned_folders_v2';
 
 const CATEGORY_META: Array<{
   key: ArchiveCategoryKey;
-  driveFolderName: string;
+  defaultFolderName: string;
   labelId: string;
   labelEn: string;
 }> = [
-  { key: 'muse', driveFolderName: 'Content Muse', labelId: 'Content Muse', labelEn: 'Content Muse' },
-  { key: 'product', driveFolderName: 'Content Product', labelId: 'Content Product', labelEn: 'Content Product' },
-  { key: 'financial', driveFolderName: 'Financial Reports', labelId: 'Financial Reports', labelEn: 'Financial Reports' },
-  { key: 'class', driveFolderName: 'Make Up Class', labelId: 'Make Up Class', labelEn: 'Make Up Class' },
+  { key: 'contentMuse', defaultFolderName: 'Content Muse', labelId: 'Content Muse', labelEn: 'Content Muse' },
+  { key: 'contentProduct', defaultFolderName: 'Content Product', labelId: 'Content Product', labelEn: 'Content Product' },
+  { key: 'financialReports', defaultFolderName: 'Financial Reports', labelId: 'Financial Reports', labelEn: 'Financial Reports' },
+  { key: 'makeUpClass', defaultFolderName: 'Make Up Class', labelId: 'Make Up Class', labelEn: 'Make Up Class' },
 ];
 
 function loadPinnedFolders(): PinnedFolderMap {
@@ -108,8 +108,8 @@ export const GoogleDriveArchivePanel: React.FC<GoogleDriveArchivePanelProps> = (
   const [errorMsg, setErrorMsg] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
 
-  // Public OAuth Client ID optional runtime configuration (collapsed by default — 1-click Google Sign-In works directly)
-  const [showClientConfig, setShowClientConfig] = useState<boolean>(false);
+  // Public OAuth Client ID optional runtime configuration
+  const [showClientConfig, setShowClientConfig] = useState<boolean>(() => !getConfiguredClientId());
   const [clientIdInput, setClientIdInput] = useState<string>(() => getConfiguredClientId());
   const [clientIdSaved, setClientIdSaved] = useState(false);
 
@@ -160,18 +160,17 @@ export const GoogleDriveArchivePanel: React.FC<GoogleDriveArchivePanelProps> = (
     try {
       const folders = await listDriveFolders({ pageSize: 80, interactive: false });
       setAllFolders(folders);
-
-      // Auto-match existing MUA Drive folders (Content Muse, Content Product, Financial Reports, Make Up Class)
+      // Auto-match the 4 MUA folders (Content Muse, Content Product, Financial Reports, Make Up Class)
       setPinnedFolders((prev) => {
         const next: PinnedFolderMap = { ...prev };
         let changed = false;
         for (const cat of CATEGORY_META) {
           if (!next[cat.key]) {
-            const found = folders.find(
-              (f) => f.name.trim().toLowerCase() === cat.driveFolderName.toLowerCase()
+            const match = folders.find(
+              (f) => f.name.trim().toLowerCase() === cat.defaultFolderName.toLowerCase()
             );
-            if (found) {
-              next[cat.key] = { id: found.id, name: found.name };
+            if (match) {
+              next[cat.key] = { id: match.id, name: match.name };
               changed = true;
             }
           }
@@ -183,7 +182,7 @@ export const GoogleDriveArchivePanel: React.FC<GoogleDriveArchivePanelProps> = (
             // ignore
           }
         }
-        return next;
+        return changed ? next : prev;
       });
     } catch (err) {
       handleApiError(err);
@@ -381,6 +380,8 @@ export const GoogleDriveArchivePanel: React.FC<GoogleDriveArchivePanelProps> = (
     return items.filter((item) => item.name.toLowerCase().includes(q));
   }, [items, searchTerm]);
 
+  const hasClientId = Boolean(getConfiguredClientId());
+
   return (
     <section className="panel drive-archive-card">
       <div className="drive-archive-header">
@@ -538,11 +539,13 @@ export const GoogleDriveArchivePanel: React.FC<GoogleDriveArchivePanelProps> = (
                   : 'Hubungkan Google Drive'}
             </span>
           </button>
-          <p style={{ margin: '10px 0 0', fontSize: '0.73rem', color: '#666' }}>
-            {isEn
-              ? 'Folders auto-detected on connect: Content Muse · Content Product · Financial Reports · Make Up Class'
-              : 'Folder otomatis terdeteksi saat terhubung: Content Muse · Content Product · Financial Reports · Make Up Class'}
-          </p>
+          {!hasClientId && (
+            <p style={{ margin: '10px 0 0', fontSize: '0.73rem', color: '#7a5c36' }}>
+              {isEn
+                ? 'Tip: Enter your Google OAuth Web Client ID in the settings box above first.'
+                : 'Catatan: Masukkan Google OAuth Web Client ID di kotak pengaturan di atas terlebih dahulu.'}
+            </p>
+          )}
         </div>
       ) : (
         <div style={{ marginTop: 16 }}>

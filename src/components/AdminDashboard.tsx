@@ -46,8 +46,8 @@ import {
   type FinanceReportSelection,
 } from '../utils/financeReportPdf';
 import {
-  findOrCreateDriveFolderByName,
-  uploadFileToDrive,
+  STUDIO_DRIVE_FOLDERS,
+  archiveBlobToStudioFolder,
 } from '../services/googleDrive';
 import {
   INDONESIAN_COA,
@@ -352,12 +352,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     ).padStart(2, '0')}`;
   });
   const [exportingFinancePdf, setExportingFinancePdf] = useState(false);
-  const [archivingFinanceDrive, setArchivingFinanceDrive] = useState(false);
-  const [financeDriveNotice, setFinanceDriveNotice] = useState<{
-    ok: boolean;
-    text: string;
-    link?: string;
-  } | null>(null);
   const [exportingInvPdf, setExportingInvPdf] = useState(false);
 
   const [newInv, setNewInv] = useState({
@@ -1507,17 +1501,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return Object.values(groups).sort((a, b) => b.key.localeCompare(a.key));
   }, [ledgerEntries, periodEntries, financePeriod, adminLang]);
 
+  const [archivingFinanceDrive, setArchivingFinanceDrive] = useState(false);
+  const [financeDriveNotice, setFinanceDriveNotice] = useState<{
+    ok: boolean;
+    text: string;
+    webViewLink?: string;
+  } | null>(null);
+
   const handleExportFinancePdf = async (
     selection?: FinanceReportSelection,
-    options?: { archiveToDrive?: boolean; downloadPdf?: boolean }
+    options?: { archiveToDrive?: boolean; archiveOnly?: boolean }
   ) => {
-    const shouldDownload = options?.downloadPdf !== false;
-    const shouldArchive = Boolean(options?.archiveToDrive);
-    if (shouldDownload) setExportingFinancePdf(true);
-    if (shouldArchive) {
-      setArchivingFinanceDrive(true);
-      setFinanceDriveNotice(null);
-    }
+    const isArchiveOnly = Boolean(options?.archiveOnly);
+    const shouldArchive = isArchiveOnly || Boolean(options?.archiveToDrive);
+    if (isArchiveOnly) setArchivingFinanceDrive(true);
+    else setExportingFinancePdf(true);
+    if (shouldArchive) setFinanceDriveNotice(null);
     try {
       const hasCustomOverride = Boolean(
         selection?.customStartDate && selection?.customEndDate
@@ -1623,48 +1622,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         formatSettings: printSettings?.finance,
       };
 
-      if (shouldDownload) {
-        await downloadFinanceReportPdf(pdfPayload);
-      }
+      const pdfResult = isArchiveOnly
+        ? generateFinanceReportPdf(pdfPayload)
+        : await downloadFinanceReportPdf(pdfPayload);
 
       if (shouldArchive) {
         try {
-          const { blob, filename } = generateFinanceReportPdf(pdfPayload);
-          const folder = await findOrCreateDriveFolderByName('Financial Reports');
-          const uploaded = await uploadFileToDrive(blob, {
-            fileName: filename,
+          setArchivingFinanceDrive(true);
+          const { file, folder } = await archiveBlobToStudioFolder({
+            blob: pdfResult.blob,
+            fileName: pdfResult.filename,
+            folderName: STUDIO_DRIVE_FOLDERS.financialReports,
             mimeType: 'application/pdf',
-            parentFolderId: folder.id,
+            userHint: userEmail || 'makeupartistbyagungayu@gmail.com',
           });
           setFinanceDriveNotice({
             ok: true,
             text:
               adminLang === 'en'
-                ? `Archived "${uploaded.name}" to Google Drive → Financial Reports.`
-                : `Berhasil diarsipkan "${uploaded.name}" ke Google Drive → Financial Reports.`,
-            link: uploaded.webViewLink,
+                ? `Archived "${file.name}" to Google Drive → ${folder.name}.`
+                : `Berhasil diarsipkan "${file.name}" ke Google Drive → ${folder.name}.`,
+            webViewLink: file.webViewLink,
           });
         } catch (driveErr) {
+          const msg = driveErr instanceof Error ? driveErr.message : String(driveErr);
           setFinanceDriveNotice({
             ok: false,
             text:
-              driveErr instanceof Error
-                ? driveErr.message
-                : adminLang === 'en'
-                ? 'Failed to archive PDF to Google Drive.'
-                : 'Gagal mengarsipkan PDF ke Google Drive.',
+              adminLang === 'en'
+                ? `Google Drive archive failed: ${msg}`
+                : `Gagal arsip ke Google Drive: ${msg}`,
           });
         }
       }
     } catch {
-      alert(
-        adminLang === 'en'
-          ? 'Failed to generate financial report PDF. Please try again.'
-          : 'Gagal membuat PDF laporan keuangan. Silakan coba lagi.'
-      );
+      alert('Gagal membuat PDF laporan keuangan. Silakan coba lagi.');
     } finally {
-      if (shouldDownload) setExportingFinancePdf(false);
-      if (shouldArchive) setArchivingFinanceDrive(false);
+      setExportingFinancePdf(false);
+      setArchivingFinanceDrive(false);
     }
   };
 
@@ -3493,19 +3488,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onPreviewReceipt={setReceiptPreview}
             exportingPdf={exportingFinancePdf}
             archivingDrive={archivingFinanceDrive}
-            driveArchiveNotice={financeDriveNotice}
+            driveNotice={financeDriveNotice}
             onClearDriveNotice={() => setFinanceDriveNotice(null)}
             onExportCustomPdf={(sel, autoArchive) =>
-              void handleExportFinancePdf(sel, {
-                downloadPdf: true,
-                archiveToDrive: Boolean(autoArchive),
-              })
+              void handleExportFinancePdf(sel, { archiveToDrive: autoArchive })
             }
-            onArchiveToDrive={(sel) =>
-              void handleExportFinancePdf(sel, {
-                downloadPdf: false,
-                archiveToDrive: true,
-              })
+            onArchiveCustomPdf={(sel) =>
+              void handleExportFinancePdf(sel, { archiveOnly: true })
             }
           />
         )}

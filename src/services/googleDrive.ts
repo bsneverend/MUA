@@ -155,43 +155,6 @@ export async function trashDriveFile(fileId: string): Promise<void> {
   );
 }
 
-export async function findOrCreateDriveFolderByName(
-  folderName: string,
-  parentId?: string
-): Promise<DriveItem> {
-  const target = folderName.trim();
-  const parts: string[] = [
-    `mimeType = '${DRIVE_FOLDER_MIME}'`,
-    'trashed = false',
-    `name = '${escapeDriveQuery(target)}'`,
-  ];
-  if (parentId) {
-    parts.push(`'${escapeDriveQuery(parentId)}' in parents`);
-  }
-  const params = new URLSearchParams({
-    q: parts.join(' and '),
-    fields: 'files(id,name,mimeType,modifiedTime,webViewLink,parents)',
-    orderBy: 'modifiedTime desc',
-    pageSize: '10',
-  });
-  const data = await fetchWorkspaceApi<{ files?: DriveItem[] }>(
-    `https://www.googleapis.com/drive/v3/files?${params.toString()}`,
-    {},
-    { interactive: true }
-  );
-  if (data.files && data.files.length > 0) {
-    return data.files[0];
-  }
-
-  // Case-insensitive fallback scan of top folders
-  const all = await listDriveFolders({ parentId, pageSize: 80, interactive: true });
-  const normalized = target.toLowerCase();
-  const match = all.find((f) => f.name.trim().toLowerCase() === normalized);
-  if (match) return match;
-
-  return createDriveFolder(target, parentId);
-}
-
 export function formatDriveFileSize(sizeStr?: string): string {
   const bytes = Number(sizeStr || 0);
   if (!Number.isFinite(bytes) || bytes <= 0) return '';
@@ -199,4 +162,49 @@ export function formatDriveFileSize(sizeStr?: string): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+export const STUDIO_DRIVE_FOLDERS = {
+  contentMuse: 'Content Muse',
+  contentProduct: 'Content Product',
+  financialReports: 'Financial Reports',
+  makeUpClass: 'Make Up Class',
+} as const;
+
+export type StudioDriveFolderKey = keyof typeof STUDIO_DRIVE_FOLDERS;
+
+/**
+ * Finds an existing folder in My Drive matching folderName (case-insensitive),
+ * or creates it if it does not exist yet.
+ */
+export async function findOrCreateDriveFolder(folderName: string): Promise<DriveItem> {
+  const target = folderName.trim().toLowerCase();
+  const folders = await listDriveFolders({ pageSize: 100, interactive: true });
+  const exact = folders.find((f) => f.name.trim().toLowerCase() === target);
+  if (exact) return exact;
+  return createDriveFolder(folderName.trim());
+}
+
+/**
+ * Archives any Blob or File (PDF report, photo, video, etc.) directly into
+ * a named folder in the user's Google Drive (e.g. "Financial Reports").
+ */
+export async function archiveBlobToStudioFolder(params: {
+  blob: Blob | File;
+  fileName: string;
+  folderName: string;
+  mimeType?: string;
+  userHint?: string;
+}): Promise<{ file: DriveItem; folder: DriveItem }> {
+  await getAccessToken({
+    interactive: true,
+    hint: params.userHint || 'makeupartistbyagungayu@gmail.com',
+  });
+  const folder = await findOrCreateDriveFolder(params.folderName);
+  const file = await uploadFileToDrive(params.blob, {
+    fileName: params.fileName,
+    mimeType: params.mimeType || params.blob.type || 'application/octet-stream',
+    parentFolderId: folder.id,
+  });
+  return { file, folder };
 }

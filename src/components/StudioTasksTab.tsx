@@ -27,6 +27,10 @@ import type {
 } from '../data/studioData';
 import type { AdminLang } from '../utils/adminI18n';
 import { compressFileToDataUrl } from '../utils/cloudSync';
+import {
+  STUDIO_DRIVE_FOLDERS,
+  archiveBlobToStudioFolder,
+} from '../services/googleDrive';
 import { GoogleDriveArchivePanel } from './GoogleDriveArchivePanel';
 
 interface StudioTasksTabProps {
@@ -139,6 +143,8 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
     caption: '',
     linkedTaskId: '',
     autoPostIg: true,
+    archiveToDrive: false,
+    driveFolder: STUDIO_DRIVE_FOLDERS.contentMuse as string,
   });
   const [publishing, setPublishing] = useState(false);
   const [publishNotice, setPublishNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -356,26 +362,60 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
       );
     }
 
+    let driveArchiveNote = '';
+    if (postDraft.archiveToDrive && postDraft.mediaUrl.startsWith('data:')) {
+      try {
+        const res = await fetch(postDraft.mediaUrl);
+        const blob = await res.blob();
+        const ext = postDraft.mediaType === 'REELS' ? 'mp4' : 'jpg';
+        const safeName = (newPost.title || 'studio-content')
+          .replace(/[^a-zA-Z0-9-_ ]/g, '')
+          .trim()
+          .replace(/\s+/g, '-')
+          .slice(0, 60);
+        const { folder } = await archiveBlobToStudioFolder({
+          blob,
+          fileName: `${safeName || 'content'}-${Date.now()}.${ext}`,
+          folderName: postDraft.driveFolder || STUDIO_DRIVE_FOLDERS.contentMuse,
+          mimeType: blob.type || (postDraft.mediaType === 'REELS' ? 'video/mp4' : 'image/jpeg'),
+          userHint: userEmail || 'makeupartistbyagungayu@gmail.com',
+        });
+        driveArchiveNote = isEn
+          ? ` Archived to Drive → ${folder.name}.`
+          : ` Diarsipkan ke Drive → ${folder.name}.`;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        driveArchiveNote = isEn
+          ? ` Drive archive note: ${msg}`
+          : ` Catatan Drive: ${msg}`;
+      }
+    }
+
     if (newPost.igStatus === 'published') {
       setPublishNotice({
         ok: true,
-        text: isEn
-          ? 'Content saved & published directly to Instagram.'
-          : 'Konten berhasil disimpan & langsung terposting ke Instagram.',
+        text:
+          (isEn
+            ? 'Content saved & published directly to Instagram.'
+            : 'Konten berhasil disimpan & langsung terposting ke Instagram.') +
+          driveArchiveNote,
       });
     } else if (postDraft.autoPostIg && newPost.igError) {
       setPublishNotice({
         ok: false,
-        text: isEn
-          ? `Saved in Studio archive. Instagram note: ${newPost.igError}`
-          : `Tersimpan di arsip Studio. Catatan Instagram: ${newPost.igError}`,
+        text:
+          (isEn
+            ? `Saved in Studio archive. Instagram note: ${newPost.igError}`
+            : `Tersimpan di arsip Studio. Catatan Instagram: ${newPost.igError}`) +
+          driveArchiveNote,
       });
     } else {
       setPublishNotice({
         ok: true,
-        text: isEn
-          ? 'Content saved to Studio archive.'
-          : 'Konten berhasil disimpan ke arsip Studio.',
+        text:
+          (isEn
+            ? 'Content saved to Studio archive.'
+            : 'Konten berhasil disimpan ke arsip Studio.') + driveArchiveNote,
       });
     }
 
@@ -386,6 +426,8 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
       caption: '',
       linkedTaskId: '',
       autoPostIg: postDraft.autoPostIg,
+      archiveToDrive: postDraft.archiveToDrive,
+      driveFolder: postDraft.driveFolder,
     });
     setPublishing(false);
   };
@@ -996,20 +1038,53 @@ export const StudioTasksTab: React.FC<StudioTasksTabProps> = ({
                 )}
 
                 <div className="work-composer-footer">
-                  <label className="work-checkbox-label">
-                    <input
-                      type="checkbox"
-                      checked={postDraft.autoPostIg}
-                      onChange={(e) =>
-                        setPostDraft({ ...postDraft, autoPostIg: e.target.checked })
-                      }
-                    />
-                    <span>
-                      {isEn
-                        ? 'Auto-post to Instagram on save'
-                        : 'Otomatis posting ke Instagram saat disimpan'}
-                    </span>
-                  </label>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <label className="work-checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={postDraft.autoPostIg}
+                        onChange={(e) =>
+                          setPostDraft({ ...postDraft, autoPostIg: e.target.checked })
+                        }
+                      />
+                      <span>
+                        {isEn
+                          ? 'Auto-post to Instagram on save'
+                          : 'Otomatis posting ke Instagram saat disimpan'}
+                      </span>
+                    </label>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <label className="work-checkbox-label">
+                        <input
+                          type="checkbox"
+                          checked={postDraft.archiveToDrive}
+                          onChange={(e) =>
+                            setPostDraft({ ...postDraft, archiveToDrive: e.target.checked })
+                          }
+                        />
+                        <span>
+                          {isEn
+                            ? 'Also archive to Google Drive:'
+                            : 'Arsipkan juga ke Google Drive:'}
+                        </span>
+                      </label>
+                      {postDraft.archiveToDrive && (
+                        <select
+                          className="form-select"
+                          style={{ width: 'auto', padding: '4px 26px 4px 8px', fontSize: '0.76rem' }}
+                          value={postDraft.driveFolder}
+                          onChange={(e) =>
+                            setPostDraft({ ...postDraft, driveFolder: e.target.value })
+                          }
+                        >
+                          <option value={STUDIO_DRIVE_FOLDERS.contentMuse}>Content Muse</option>
+                          <option value={STUDIO_DRIVE_FOLDERS.contentProduct}>Content Product</option>
+                          <option value={STUDIO_DRIVE_FOLDERS.makeUpClass}>Make Up Class</option>
+                        </select>
+                      )}
+                    </div>
+                  </div>
 
                   <button
                     type="submit"

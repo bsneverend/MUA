@@ -1,5 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { ExternalLink, HardDrive, MoreVertical, Paperclip, Pencil, Plus, Printer, Trash2, X } from 'lucide-react';
+import {
+  ExternalLink,
+  HardDrive,
+  MoreVertical,
+  Paperclip,
+  Pencil,
+  Plus,
+  Printer,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   formatIDR,
   type AdminSectionLabel,
@@ -110,10 +120,10 @@ interface FinanceTabProps {
   onOpenJournalModal?: () => void;
   exportingPdf?: boolean;
   archivingDrive?: boolean;
-  driveArchiveNotice?: { ok: boolean; text: string; link?: string } | null;
+  driveNotice?: { ok: boolean; text: string; webViewLink?: string } | null;
   onClearDriveNotice?: () => void;
   onExportCustomPdf?: (selection: FinanceReportSelection, autoArchiveToDrive?: boolean) => void;
-  onArchiveToDrive?: (selection: FinanceReportSelection) => void;
+  onArchiveCustomPdf?: (selection: FinanceReportSelection) => void;
 }
 
 export const FinanceTab: React.FC<FinanceTabProps> = ({
@@ -155,10 +165,10 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
   onOpenJournalModal,
   exportingPdf,
   archivingDrive,
-  driveArchiveNotice,
+  driveNotice,
   onClearDriveNotice,
   onExportCustomPdf,
-  onArchiveToDrive,
+  onArchiveCustomPdf,
 }) => {
   const isEn = adminLang === 'en';
   const [chartType, setChartType] = useState<FinanceChartType>('donut');
@@ -260,13 +270,7 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
     printPajakFiskal ||
     printFakturPajak;
 
-  const [autoArchiveDrive, setAutoArchiveDrive] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('byagnayu_finance_auto_archive_drive_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [autoArchiveDrive, setAutoArchiveDrive] = useState(false);
 
   const buildPrintSelection = (): FinanceReportSelection => ({
     neracaKeuangan: printNeraca,
@@ -285,7 +289,11 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
 
   const handlePrintClick = () => {
     if (!canPrint) {
-      alert(isEn ? 'Select at least one report to print.' : 'Pilih minimal satu jenis laporan untuk dicetak.');
+      alert(
+        isEn
+          ? 'Please select at least one report section to print.'
+          : 'Pilih minimal satu jenis laporan untuk dicetak.'
+      );
       return;
     }
     onExportCustomPdf?.(buildPrintSelection(), autoArchiveDrive);
@@ -293,10 +301,14 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
 
   const handleArchiveDriveClick = () => {
     if (!canPrint) {
-      alert(isEn ? 'Select at least one report to archive.' : 'Pilih minimal satu jenis laporan untuk diarsipkan.');
+      alert(
+        isEn
+          ? 'Please select at least one report section to archive.'
+          : 'Pilih minimal satu jenis laporan untuk diarsipkan.'
+      );
       return;
     }
-    onArchiveToDrive?.(buildPrintSelection());
+    onArchiveCustomPdf?.(buildPrintSelection());
   };
 
   // Parse activePeriodKey into separate Year + Sub-period parts
@@ -2181,30 +2193,27 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             </p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn-outline btn-sm"
-              disabled={archivingDrive || !canPrint}
-              onClick={handleArchiveDriveClick}
-              title={
-                isEn
-                  ? 'Save this PDF report directly to Google Drive → Financial Reports'
-                  : 'Simpan PDF laporan ini langsung ke Google Drive → Financial Reports'
-              }
-            >
-              <HardDrive size={14} />
-              {archivingDrive
-                ? isEn
-                  ? 'Archiving...'
-                  : 'Mengarsipkan...'
-                : isEn
-                ? 'Archive to Drive'
-                : 'Arsip ke Drive'}
-            </button>
+            {onArchiveCustomPdf && (
+              <button
+                type="button"
+                className="btn-outline btn-sm"
+                disabled={archivingDrive || exportingPdf || !canPrint}
+                onClick={handleArchiveDriveClick}
+              >
+                <HardDrive size={14} />
+                {archivingDrive
+                  ? isEn
+                    ? 'Archiving...'
+                    : 'Mengarsipkan...'
+                  : isEn
+                  ? 'Archive to Drive'
+                  : 'Arsip ke Drive'}
+              </button>
+            )}
             <button
               type="button"
               className="btn-primary btn-sm"
-              disabled={exportingPdf || !canPrint}
+              disabled={exportingPdf || archivingDrive || !canPrint}
               onClick={handlePrintClick}
             >
               <Printer size={14} />
@@ -2220,54 +2229,37 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
         </div>
 
         <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Auto-archive to Drive toggle + status banner */}
-          <div className="print-date-bar" style={{ background: '#fafafa' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.79rem', fontWeight: 500, cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={autoArchiveDrive}
-                onChange={(e) => {
-                  const checked = e.target.checked;
-                  setAutoArchiveDrive(checked);
-                  try {
-                    localStorage.setItem('byagnayu_finance_auto_archive_drive_v1', checked ? '1' : '0');
-                  } catch {
-                    // ignore
-                  }
-                }}
-                style={{ accentColor: '#111111' }}
-              />
-              <HardDrive size={13} />
-              {isEn
-                ? 'Auto-archive PDF to Google Drive (Financial Reports) when printing'
-                : 'Otomatis arsipkan PDF ke Google Drive (Financial Reports) saat Cetak'}
-            </label>
-          </div>
-
-          {driveArchiveNotice && (
+          {driveNotice && (
             <div
-              role={driveArchiveNotice.ok ? 'status' : 'alert'}
-              className={`drive-alert ${driveArchiveNotice.ok ? 'success' : 'error'}`}
+              role={driveNotice.ok ? 'status' : 'alert'}
+              className={`drive-alert ${driveNotice.ok ? 'success' : 'error'}`}
             >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span>{driveArchiveNotice.text}</span>
-                {driveArchiveNotice.link && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span>{driveNotice.text}</span>
+                {driveNotice.webViewLink && (
                   <a
-                    href={driveArchiveNotice.link}
+                    href={driveNotice.webViewLink}
                     target="_blank"
                     rel="noreferrer"
-                    style={{ color: 'inherit', fontWeight: 700, textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      fontWeight: 700,
+                      color: 'inherit',
+                      textDecoration: 'underline',
+                    }}
                   >
                     <ExternalLink size={12} />
                     {isEn ? 'Open in Drive' : 'Buka di Drive'}
                   </a>
                 )}
-              </span>
+              </div>
               {onClearDriveNotice && (
                 <button
                   type="button"
                   className="btn-admin-outline"
-                  style={{ padding: '4px 8px', fontSize: '0.72rem' }}
+                  style={{ padding: '4px 8px' }}
                   onClick={onClearDriveNotice}
                 >
                   <X size={13} />
@@ -2276,6 +2268,31 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
             </div>
           )}
 
+          {onArchiveCustomPdf && (
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                fontSize: '0.78rem',
+                fontWeight: 500,
+                color: 'var(--text-secondary)',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={autoArchiveDrive}
+                onChange={(e) => setAutoArchiveDrive(e.target.checked)}
+                style={{ accentColor: '#111111' }}
+              />
+              <span>
+                {isEn
+                  ? 'Auto-archive PDF to Google Drive → Financial Reports when clicking Print'
+                  : 'Otomatis arsipkan PDF ke Google Drive → Financial Reports saat klik Cetak'}
+              </span>
+            </label>
+          )}
           {/* Custom Date Range for Print */}
           <div className="print-date-bar">
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>

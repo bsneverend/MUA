@@ -1282,7 +1282,9 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
   return { blob, filename };
 }
 
-export async function downloadFinanceReportPdf(payload: FinanceReportPayload): Promise<void> {
+export async function downloadFinanceReportPdf(
+  payload: FinanceReportPayload
+): Promise<{ blob: Blob; filename: string }> {
   const { blob, filename } = generateFinanceReportPdf(payload);
   const file = new File([blob], filename, { type: 'application/pdf' });
 
@@ -1293,7 +1295,7 @@ export async function downloadFinanceReportPdf(payload: FinanceReportPayload): P
         title: filename.replace(/\.pdf$/i, ''),
         files: [file],
       });
-      return;
+      return { blob, filename };
     } catch {
       // Fallback to direct download
     }
@@ -1307,4 +1309,5 @@ export async function downloadFinanceReportPdf(payload: FinanceReportPayload): P
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return { blob, filename };
 }
