@@ -666,15 +666,10 @@ class AmbientAudioEngine {
     return true;
   }
 
-  private async tryStartCustomAudio(url: string, fromUserGesture: boolean): Promise<boolean> {
+  private async tryStartCustomAudio(url: string): Promise<boolean> {
     if (typeof window === 'undefined' || !url.trim()) return false;
     const ytId = extractYouTubeVideoId(url);
     if (ytId) {
-      if (!fromUserGesture) {
-        // Wait for first user gesture so browser allows unmuted YouTube autoplay
-        this.setState('blocked');
-        return false;
-      }
       return this.startYouTubeSynchronously(ytId);
     }
 
@@ -717,10 +712,10 @@ class AmbientAudioEngine {
       this.isMutedByUser = false;
     }
 
-    // Custom YouTube / audio URL mode
+    // Custom YouTube / audio URL mode — attempt immediately on page open too
     if (this.config.preset === 'custom-audio') {
       if (this.config.customAudioUrl && this.config.customAudioUrl.trim()) {
-        return this.tryStartCustomAudio(this.config.customAudioUrl, fromUserGesture);
+        return this.tryStartCustomAudio(this.config.customAudioUrl);
       }
       this.lastError = 'Tempel link YouTube terlebih dahulu.';
       this.setState('blocked');
@@ -729,12 +724,6 @@ class AmbientAudioEngine {
 
     this.stopHtmlAudio();
     this.stopYouTube();
-
-    // Do not create a suspended AudioContext before user gesture (breaks Safari unlock)
-    if (!fromUserGesture && !this.ctx) {
-      this.setState('blocked');
-      return false;
-    }
 
     if (fromUserGesture) {
       this.unlockIosMediaChannel();
@@ -746,7 +735,7 @@ class AmbientAudioEngine {
       return false;
     }
 
-    // Synchronously play a 1-sample silent buffer + call resume() inside user gesture to unlock Safari/iOS
+    // Synchronously play a 1-sample silent buffer inside user gesture to unlock Safari/iOS
     if (fromUserGesture) {
       try {
         const silentBuf = ctx.createBuffer(1, 1, 22050);

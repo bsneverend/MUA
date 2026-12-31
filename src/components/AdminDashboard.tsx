@@ -238,6 +238,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const removeUnlockListeners = () => {
       window.removeEventListener('pointerdown', unlockOnInteraction);
+      window.removeEventListener('click', unlockOnInteraction);
       window.removeEventListener('touchstart', unlockOnInteraction);
       window.removeEventListener('keydown', unlockOnInteraction);
     };
@@ -256,15 +257,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     };
 
     if (musicConfig.enabled && musicConfig.autoplay) {
-      void ambientAudio.tryStart(false).then((started) => {
-        if (started) {
-          unlocked = true;
-        } else {
-          window.addEventListener('pointerdown', unlockOnInteraction, { passive: true });
-          window.addEventListener('touchstart', unlockOnInteraction, { passive: true });
-          window.addEventListener('keydown', unlockOnInteraction, { passive: true });
-        }
-      });
+      void ambientAudio.tryStart(false);
+      window.addEventListener('pointerdown', unlockOnInteraction, { passive: true });
+      window.addEventListener('click', unlockOnInteraction, { passive: true });
+      window.addEventListener('touchstart', unlockOnInteraction, { passive: true });
+      window.addEventListener('keydown', unlockOnInteraction, { passive: true });
     } else if (!musicConfig.enabled) {
       ambientAudio.stopAndRelease();
     }

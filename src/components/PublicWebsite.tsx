@@ -138,20 +138,18 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
 
     const removeUnlockListeners = () => {
       window.removeEventListener('pointerdown', unlockOnInteraction);
+      window.removeEventListener('click', unlockOnInteraction);
       window.removeEventListener('touchstart', unlockOnInteraction);
       window.removeEventListener('keydown', unlockOnInteraction);
     };
 
     if (musicConfig.enabled && musicConfig.autoplay) {
-      void ambientAudio.tryStart(false).then((started) => {
-        if (started) {
-          unlocked = true;
-        } else {
-          window.addEventListener('pointerdown', unlockOnInteraction, { passive: true });
-          window.addEventListener('touchstart', unlockOnInteraction, { passive: true });
-          window.addEventListener('keydown', unlockOnInteraction, { passive: true });
-        }
-      });
+      void ambientAudio.tryStart(false);
+      // Always listen for first user interaction to ensure unmuted playback if browser initially muted/blocked it
+      window.addEventListener('pointerdown', unlockOnInteraction, { passive: true });
+      window.addEventListener('click', unlockOnInteraction, { passive: true });
+      window.addEventListener('touchstart', unlockOnInteraction, { passive: true });
+      window.addEventListener('keydown', unlockOnInteraction, { passive: true });
     } else if (!musicConfig.enabled) {
       ambientAudio.stopAndRelease();
     }
