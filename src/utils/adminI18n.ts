@@ -62,6 +62,13 @@ export const DEFAULT_ADMIN_LABELS_EN: AdminLabels = {
     card3Label: 'Net Profit (Cash)',
     card4Label: 'Client Receivables',
   },
+  tasks: {
+    navLabel: 'Tasks & Work',
+    mobileLabel: 'Tasks',
+    pageTitle: 'Tasks & Work',
+    pageSubtitle:
+      'Weekly studio work schedule, Instagram publishing, and Google Drive archive for content, reports & makeup classes.',
+  },
   cms: {
     navLabel: 'Public Website',
     mobileLabel: 'Website',
@@ -97,6 +104,8 @@ const EXACT_ADMIN_ID_TO_EN: Record<string, string> = {
   keuangan: 'Finance',
   'laporan keuangan': 'Financial Reports',
   'piutang klien': 'Client Receivables',
+  tugas: 'Tasks',
+  'tugas & pekerjaan': 'Tasks & Work',
   'website publik': 'Public Website',
   'web publik': 'Public Website',
   website: 'Website',
@@ -240,6 +249,11 @@ export function resolveAdminLabels(
         DEFAULT_ADMIN_LABELS.finance,
         DEFAULT_ADMIN_LABELS_EN.finance
       ),
+      tasks: translateTabLabelsToEn(
+        custom?.tasks,
+        DEFAULT_ADMIN_LABELS.tasks,
+        DEFAULT_ADMIN_LABELS_EN.tasks
+      ),
       cms: translateTabLabelsToEn(
         custom?.cms,
         DEFAULT_ADMIN_LABELS.cms,
@@ -257,6 +271,7 @@ export function resolveAdminLabels(
     bookings: { ...DEFAULT_ADMIN_LABELS.bookings, ...(custom?.bookings || {}) },
     inventory: { ...DEFAULT_ADMIN_LABELS.inventory, ...(custom?.inventory || {}) },
     finance: { ...DEFAULT_ADMIN_LABELS.finance, ...(custom?.finance || {}) },
+    tasks: { ...DEFAULT_ADMIN_LABELS.tasks, ...(custom?.tasks || {}) },
     cms: { ...DEFAULT_ADMIN_LABELS.cms, ...(custom?.cms || {}) },
     profile: { ...DEFAULT_ADMIN_LABELS.profile, ...(custom?.profile || {}) },
   };

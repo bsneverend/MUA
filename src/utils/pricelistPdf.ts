@@ -833,7 +833,7 @@ export async function downloadBilingualPricelistPdf(
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.2);
     doc.setTextColor(115, 115, 115);
-    doc.text('PROFESSIONAL  ·  CERTIFICATED  ·  OFFICIAL RATE CARD (ID & EN)', marginX, 20.8);
+    doc.text('PROFESSIONAL  ·  CERTIFICATED  ·  OFFICIAL RATE CARD', marginX, 20.8);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.4);
@@ -875,7 +875,7 @@ export async function downloadBilingualPricelistPdf(
 
   packages.forEach((pkg, idx) => {
     const features = (pkg.features || []).filter((f) => f.trim());
-    const estTextH = 18 + features.length * 7.4;
+    const estTextH = 14 + features.length * 7.4;
     const cardH = Math.max(photoH, estTextH);
 
     if (y + cardH > pageH - 36) {
@@ -900,15 +900,7 @@ export async function downloadBilingualPricelistPdf(
     doc.setLineWidth(0.25);
     doc.rect(marginX, y, photoW, photoH, 'S');
 
-    let ty = y + 3.2;
-    const num = String(idx + 1).padStart(2, '0');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.6);
-    doc.setTextColor(130, 130, 130);
-    const metaLabel = pkg.tag ? `${num}  /  ${pkg.tag.toUpperCase()}` : `PACKAGE ${num}`;
-    doc.text(metaLabel, rightX, ty);
-    ty += 5.8;
-
+    let ty = y + 5.5;
     doc.setFont('times', 'bold');
     doc.setFontSize(13.5);
     doc.setTextColor(17, 17, 17);

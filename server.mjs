@@ -844,14 +844,92 @@ function loadServerImageDataUri(sampleImage, pkgIndex) {
   return null;
 }
 
-function buildBilingualPricelistPdfBuffer(origin) {
+const FIRESTORE_SITE_CONTENT_URL =
+  'https://firestore.googleapis.com/v1/projects/adept-shelter-1vg3r/databases/byagnayu-mua-db/documents/siteContent/main';
+
+function decodeFirestoreValue(val) {
+  if (!val || typeof val !== 'object') return undefined;
+  if ('stringValue' in val) return String(val.stringValue);
+  if ('integerValue' in val) return Number(val.integerValue);
+  if ('doubleValue' in val) return Number(val.doubleValue);
+  if ('booleanValue' in val) return Boolean(val.booleanValue);
+  if ('nullValue' in val) return null;
+  if ('arrayValue' in val) {
+    const arr = Array.isArray(val.arrayValue?.values) ? val.arrayValue.values : [];
+    return arr.map((item) => decodeFirestoreValue(item));
+  }
+  if ('mapValue' in val) {
+    const out = {};
+    const fields = val.mapValue?.fields || {};
+    for (const [k, v] of Object.entries(fields)) {
+      out[k] = decodeFirestoreValue(v);
+    }
+    return out;
+  }
+  return undefined;
+}
+
+async function fetchLiveSiteContentFromFirestore() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const resp = await fetch(FIRESTORE_SITE_CONTENT_URL, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!resp.ok) return null;
+    const json = await resp.json();
+    const fields = json?.fields;
+    if (!fields || typeof fields !== 'object') return null;
+
+    const rawPackages = decodeFirestoreValue(fields.packages);
+    const packages = Array.isArray(rawPackages)
+      ? rawPackages
+          .filter((p) => p && typeof p === 'object' && String(p.name || '').trim())
+          .map((p) => ({
+            name: String(p.name || '').trim(),
+            price: Number(p.price) || 0,
+            duration: String(p.duration || '').trim(),
+            sampleImage: String(p.sampleImage || '').trim(),
+            features: Array.isArray(p.features)
+              ? p.features.map((f) => String(f || '').trim()).filter(Boolean)
+              : [],
+          }))
+      : [];
+
+    return {
+      brandName: String(decodeFirestoreValue(fields.brandName) || '').trim(),
+      footerPhone: String(decodeFirestoreValue(fields.footerPhone) || '').trim(),
+      footerInstagram: String(decodeFirestoreValue(fields.footerInstagram) || '').trim(),
+      footerThreads: String(decodeFirestoreValue(fields.footerThreads) || '').trim(),
+      footerEmail: String(decodeFirestoreValue(fields.footerEmail) || '').trim(),
+      packages,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function buildBilingualPricelistPdfBuffer(_origin, liveSite = null) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const marginX = 16;
   const contentW = pageW - marginX * 2;
   const year = new Date().getFullYear();
-  const cleanOrigin = (origin || waRuntimeConfig.publicBaseUrl).replace(/\/+$/, '');
+
+  const brandName =
+    liveSite?.brandName || waRuntimeConfig.brandName || 'Makeupartist.Byagnayu';
+  const footerPhone =
+    liveSite?.footerPhone || waRuntimeConfig.footerPhone || '';
+  const footerInstagram =
+    liveSite?.footerInstagram || waRuntimeConfig.footerInstagram || '';
+  const footerThreads =
+    liveSite?.footerThreads || waRuntimeConfig.footerThreads || '';
+  const footerEmail =
+    liveSite?.footerEmail || waRuntimeConfig.footerEmail || '';
 
   const drawEditorialMasthead = () => {
     // Minimalist white editorial masthead with subtle top hairline
@@ -861,12 +939,12 @@ function buildBilingualPricelistPdfBuffer(origin) {
     doc.setFont('times', 'bold');
     doc.setFontSize(18);
     doc.setTextColor(17, 17, 17);
-    doc.text((waRuntimeConfig.brandName || 'Makeupartist.Byagnayu').toUpperCase(), marginX, 15.5);
+    doc.text(brandName.toUpperCase(), marginX, 15.5);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.2);
     doc.setTextColor(115, 115, 115);
-    doc.text('PROFESSIONAL  ·  CERTIFICATED  ·  OFFICIAL RATE CARD (ID & EN)', marginX, 20.8);
+    doc.text('PROFESSIONAL  ·  CERTIFICATED  ·  OFFICIAL RATE CARD', marginX, 20.8);
 
     // Right-aligned edition + bilingual price validity notice
     doc.setFont('helvetica', 'bold');
@@ -897,7 +975,9 @@ function buildBilingualPricelistPdfBuffer(origin) {
   let y = 31;
 
   const pkgs =
-    Array.isArray(waRuntimeConfig.packages) && waRuntimeConfig.packages.length > 0
+    Array.isArray(liveSite?.packages) && liveSite.packages.length > 0
+      ? liveSite.packages
+      : Array.isArray(waRuntimeConfig.packages) && waRuntimeConfig.packages.length > 0
       ? waRuntimeConfig.packages
       : DEFAULT_WA_PACKAGES;
 
@@ -938,14 +1018,7 @@ function buildBilingualPricelistPdfBuffer(origin) {
     doc.rect(marginX, y, photoW, photoH, 'S');
 
     // Right: Minimalist Editorial Typography
-    let ty = y + 3.2;
-    const num = String(idx + 1).padStart(2, '0');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.6);
-    doc.setTextColor(130, 130, 130);
-    const metaLabel = pkg.tag ? `${num}  /  ${String(pkg.tag).toUpperCase()}` : `PACKAGE ${num}`;
-    doc.text(metaLabel, rightX, ty);
-    ty += 5.8;
+    let ty = y + 5.5;
 
     // Package Title (Editorial Serif) + Price (Right-aligned)
     doc.setFont('times', 'bold');
@@ -1066,10 +1139,10 @@ function buildBilingualPricelistPdfBuffer(origin) {
   doc.setFontSize(7.0);
   doc.setTextColor(35, 35, 35);
   const contactLine = [
-    waRuntimeConfig.footerPhone ? `WA: ${waRuntimeConfig.footerPhone}` : '',
-    waRuntimeConfig.footerInstagram ? `IG: ${waRuntimeConfig.footerInstagram}` : '',
-    waRuntimeConfig.footerThreads ? `Threads: ${waRuntimeConfig.footerThreads}` : '',
-    waRuntimeConfig.footerEmail ? `Email: ${waRuntimeConfig.footerEmail}` : '',
+    footerPhone ? `WA: ${footerPhone}` : '',
+    footerInstagram ? `IG: ${footerInstagram}` : '',
+    footerThreads ? `Threads: ${footerThreads}` : '',
+    footerEmail ? `Email: ${footerEmail}` : '',
   ]
     .filter(Boolean)
     .join('   ·   ');
@@ -1079,16 +1152,17 @@ function buildBilingualPricelistPdfBuffer(origin) {
   return Buffer.from(arrayBuf);
 }
 
-function handleGetPricelistPdf(req, res) {
+async function handleGetPricelistPdf(req, res) {
   try {
     const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
     const host = String(req.headers.host || 'makeupartist-byagnayu.cloud.run');
     const origin = host.includes('localhost') ? waRuntimeConfig.publicBaseUrl : `${proto}://${host}`;
-    const pdfBuf = buildBilingualPricelistPdfBuffer(origin);
+    const liveSite = await fetchLiveSiteContentFromFirestore();
+    const pdfBuf = buildBilingualPricelistPdfBuffer(origin, liveSite);
     res.writeHead(200, {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': 'inline; filename="Pricelist-MakeUp-Artist-Byagnayu-ID-EN.pdf"',
-      'Cache-Control': 'public, max-age=300',
+      'Content-Disposition': 'inline; filename="Pricelist-MakeUp-Artist-Byagnayu.pdf"',
+      'Cache-Control': 'no-cache, max-age=0, must-revalidate',
       'Content-Length': pdfBuf.length,
     });
     res.end(pdfBuf);

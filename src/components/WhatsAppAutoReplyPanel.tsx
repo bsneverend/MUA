@@ -4,7 +4,6 @@ import {
   Copy,
   Download,
   ExternalLink,
-  FileText,
   Link2,
   MessageCircle,
   Settings,
@@ -192,7 +191,7 @@ export const WhatsAppAutoReplyPanel: React.FC<WhatsAppAutoReplyPanelProps> = ({
         <div>
           <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <MessageCircle size={16} />
-            {isEn ? 'WhatsApp Auto-Reply (ID & EN)' : 'Pesan Otomatis WhatsApp (ID & EN)'}
+            {isEn ? 'WhatsApp Auto-Reply' : 'Pesan Otomatis WhatsApp'}
           </h2>
           <p className="work-panel-sub">
             {isEn
@@ -214,19 +213,9 @@ export const WhatsAppAutoReplyPanel: React.FC<WhatsAppAutoReplyPanelProps> = ({
                 ? 'Creating PDF...'
                 : 'Membuat PDF...'
               : isEn
-              ? 'Download PDF (ID & EN)'
-              : 'Unduh PDF (ID & EN)'}
+              ? 'Download PDF'
+              : 'Unduh PDF'}
           </button>
-          <a
-            href={pricelistPdfUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="btn-outline btn-sm"
-            style={{ textDecoration: 'none' }}
-          >
-            <FileText size={14} />
-            {isEn ? 'Open Live PDF' : 'Buka Link PDF'}
-          </a>
         </div>
       </div>
 

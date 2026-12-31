@@ -292,6 +292,7 @@ export interface AdminLabels {
   bookings: AdminSectionLabel;
   inventory: AdminSectionLabel;
   finance: AdminSectionLabel;
+  tasks: AdminSectionLabel;
   cms: AdminSectionLabel;
   profile: AdminSectionLabel;
 }
@@ -333,6 +334,13 @@ export const DEFAULT_ADMIN_LABELS: AdminLabels = {
     card2Label: 'Pengeluaran (Jurnal)',
     card3Label: 'Laba Bersih (Kas)',
     card4Label: 'Piutang Klien',
+  },
+  tasks: {
+    navLabel: 'Tugas & Pekerjaan',
+    mobileLabel: 'Tugas',
+    pageTitle: 'Tugas & Pekerjaan',
+    pageSubtitle:
+      'Kelola jadwal tugas & pekerjaan mingguan, arsip Google Drive (konten, foto, video, laporan, class make up), dan posting Instagram.',
   },
   cms: {
     navLabel: 'Edit',

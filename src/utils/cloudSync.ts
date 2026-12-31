@@ -22,6 +22,7 @@ const ADMIN_LABEL_TABS: ReadonlyArray<keyof AdminLabels> = [
   'bookings',
   'inventory',
   'finance',
+  'tasks',
   'cms',
   'profile',
 ];

@@ -150,7 +150,7 @@ interface AdminDashboardProps {
   onDeleteExpense: (id: string) => void;
 }
 
-type AdminTab = 'overview' | 'bookings' | 'inventory' | 'finance' | 'cms' | 'profile';
+type AdminTab = 'overview' | 'bookings' | 'inventory' | 'finance' | 'tasks' | 'cms' | 'profile';
 
 function buildGoogleCalendarUrl(b: BookingItem): string {
   const [y, m, d] = b.eventDate.split('-').map(Number);
@@ -1780,7 +1780,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <span className="sidebar-link-left">
               <CheckSquare size={17} />
-              {adminLang === 'en' ? 'Tasks & Work' : 'Tugas & Pekerjaan'}
+              {labels.tasks.navLabel}
             </span>
           </button>
 
@@ -1843,20 +1843,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* Topbar */}
         <div className="admin-topbar">
           <div>
-            <h1 className="admin-page-title">
-              {activeTab === 'tasks'
-                ? adminLang === 'en'
-                  ? 'Tasks & Work'
-                  : 'Tugas & Pekerjaan'
-                : labels[activeTab].pageTitle}
-            </h1>
-            <p className="admin-page-sub">
-              {activeTab === 'tasks'
-                ? adminLang === 'en'
-                  ? 'Weekly studio work schedule, Instagram publishing, and Google Drive archive for content, reports & makeup classes.'
-                  : 'Kelola jadwal tugas & pekerjaan mingguan, arsip Google Drive (konten, foto, video, laporan, class make up), dan posting Instagram.'
-                : labels[activeTab].pageSubtitle}
-            </p>
+            <h1 className="admin-page-title">{labels[activeTab].pageTitle}</h1>
+            <p className="admin-page-sub">{labels[activeTab].pageSubtitle}</p>
           </div>
           <div className="toolbar">
             {musicConfig.enabled && (
@@ -1914,17 +1902,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 EN
               </button>
             </div>
-            {activeTab !== 'tasks' && (
-              <button
-                type="button"
-                className="btn-outline btn-sm"
-                title={`${ui.editDisplay} ${labels[activeTab].navLabel}`}
-                onClick={() => openEditLabelsModal(activeTab)}
-              >
-                <Pencil size={14} />
-                {ui.editDisplay}
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn-outline btn-sm"
+              title={`${ui.editDisplay} ${labels[activeTab].navLabel}`}
+              onClick={() => openEditLabelsModal(activeTab)}
+            >
+              <Pencil size={14} />
+              {ui.editDisplay}
+            </button>
             {activeTab === 'bookings' && (
               <button
                 type="button"
@@ -5510,6 +5496,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     ['bookings', 'Booking'],
                     ['inventory', 'Inventory'],
                     ['finance', 'Keuangan'],
+                    ['tasks', 'Tugas'],
                     ['cms', 'Edit'],
                     ['profile', 'Profile'],
                   ] as const
@@ -5772,7 +5759,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           onClick={() => setActiveTab('tasks')}
         >
           <CheckSquare size={18} />
-          <span>{adminLang === 'en' ? 'Tasks' : 'Tugas'}</span>
+          <span>{labels.tasks.mobileLabel}</span>
         </button>
         <button
           type="button"
