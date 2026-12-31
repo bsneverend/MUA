@@ -1728,11 +1728,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <CheckSquare size={17} />
               {adminLang === 'en' ? 'Tasks & Work' : 'Tugas & Pekerjaan'}
             </span>
-            {studioTasks.filter((t) => t.status !== 'Selesai').length > 0 && (
-              <span className="sidebar-count">
-                {studioTasks.filter((t) => t.status !== 'Selesai').length}
-              </span>
-            )}
           </button>
 
           <button
