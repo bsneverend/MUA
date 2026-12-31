@@ -1724,6 +1724,17 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                   />
                 </div>
                 <div className="form-group">
+                  <label className="form-label">Threads Handle</label>
+                  <input
+                    className="form-input"
+                    placeholder="@makeupartist.byagnayu"
+                    value={draft.footerThreads || ''}
+                    onChange={(e) => setDraft({ ...draft, footerThreads: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="form-grid">
+                <div className="form-group">
                   <label className="form-label">No. HP / WhatsApp Perusahaan</label>
                   <input
                     className="form-input"
@@ -1732,15 +1743,15 @@ export const CmsEditor: React.FC<CmsEditorProps> = ({
                     onChange={(e) => setDraft({ ...draft, footerPhone: e.target.value })}
                   />
                 </div>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Email Perusahaan</label>
-                <input
-                  type="email"
-                  className="form-input"
-                  value={draft.footerEmail}
-                  onChange={(e) => setDraft({ ...draft, footerEmail: e.target.value })}
-                />
+                <div className="form-group">
+                  <label className="form-label">Email Perusahaan</label>
+                  <input
+                    type="email"
+                    className="form-input"
+                    value={draft.footerEmail}
+                    onChange={(e) => setDraft({ ...draft, footerEmail: e.target.value })}
+                  />
+                </div>
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Teks Copyright</label>

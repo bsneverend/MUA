@@ -9,8 +9,9 @@ rules_version = '2';
 //
 // Access Matrix:
 // - siteContent/main -> get: public; list/create/update/delete: single verified studio owner (isAdmin()) with isValidSiteContent()
+// - siteContent/availability -> get: public (read-only booked slot conflict checks); list/create/update/delete: isAdmin() with isValidAvailability()
 // - studioSettings/print -> get/list/delete: isAdmin(); create/update: isAdmin() with isValidPrintSettings()
-// - bookings/{bookingId} -> get/list/delete: isAdmin(); create: isAdmin() && id == bookingId && isValidBooking(); update: isAdmin() && id immutable && isValidBooking()
+// - bookings/{bookingId} -> strictly admin-only (public website reservations are sent off-platform via WhatsApp, never written directly to Firestore)
 // - inventory/{itemId} -> get/list/delete: isAdmin(); create: isAdmin() && id == itemId && isValidInventory(); update: isAdmin() && id immutable && isValidInventory()
 // - expenses/{expenseId} -> get/list/delete: isAdmin(); create: isAdmin() && id == expenseId && isValidExpense(); update: isAdmin() && id immutable && isValidExpense()
 // - all other paths -> deny all
@@ -18,10 +19,10 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function isAdmin() {
-  return request.auth != null
-    && request.auth.token.get('email_verified', false) == true
-    && request.auth.token.get('email', '').lower() in ['makeupartistbyagungayu@gmail.com', 'bsampurna.ai@gmail.com'];
-}
+      return request.auth != null
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '').lower() == 'makeupartistbyagungayu@gmail.com';
+    }
 
     function isNonEmptyString(val, maxLen) {
       return val is string && val.size() > 0 && val.size() <= maxLen;
@@ -99,6 +100,7 @@ service cloud.firestore {
       let fa = data.get('footerAddress', '');
       let fh = data.get('footerHours', '');
       let fi = data.get('footerInstagram', '');
+      let ft = data.get('footerThreads', '');
       let fp = data.get('footerPhone', '');
       let fe = data.get('footerEmail', '');
       let fc = data.get('footerCopyright', '');
@@ -107,9 +109,51 @@ service cloud.firestore {
         && ((fa is string && fa.size() <= 300) || fa == null)
         && ((fh is string && fh.size() <= 200) || fh == null)
         && ((fi is string && fi.size() <= 200) || fi == null)
+        && ((ft is string && ft.size() <= 200) || ft == null)
         && ((fp is string && fp.size() <= 60) || fp == null)
         && ((fe is string && fe.size() <= 200) || fe == null)
         && ((fc is string && fc.size() <= 200) || fc == null);
+    }
+
+    function isValidArtistProfile(ap) {
+      return ap is map
+        && ap.size() <= 8
+        && ap.keys().hasOnly(['eyebrow', 'name', 'role', 'bio1', 'bio2', 'image', 'credentials', 'certificates'])
+        && isOptionalString(ap, 'eyebrow', 120)
+        && isOptionalString(ap, 'name', 150)
+        && isOptionalString(ap, 'role', 200)
+        && isOptionalString(ap, 'bio1', 1500)
+        && isOptionalString(ap, 'bio2', 1500)
+        && isOptionalString(ap, 'image', 500000)
+        && isOptionalList(ap, 'credentials', 20)
+        && isOptionalList(ap, 'certificates', 20);
+    }
+
+    function isValidMusicConfig(mc) {
+      let preset = mc.get('preset', 'atelier-piano');
+      let vol = mc.get('volume', 0.4);
+      return mc is map
+        && mc.size() <= 6
+        && mc.keys().hasOnly(['enabled', 'autoplay', 'preset', 'customAudioUrl', 'customTrackName', 'volume'])
+        && isOptionalBool(mc, 'enabled')
+        && isOptionalBool(mc, 'autoplay')
+        && ((preset is string && preset.size() <= 60) || preset == null)
+        && isOptionalString(mc, 'customAudioUrl', 500000)
+        && isOptionalString(mc, 'customTrackName', 200)
+        && (((vol is int || vol is float) && vol >= 0 && vol <= 1) || vol == null);
+    }
+
+    function isValidI18nConfig(ic) {
+      let dl = ic.get('defaultLang', 'id');
+      let idMap = ic.get('id', {});
+      let enMap = ic.get('en', {});
+      return ic is map
+        && ic.size() <= 4
+        && ic.keys().hasOnly(['defaultLang', 'showSwitcher', 'id', 'en'])
+        && ((dl is string && dl in ['id', 'en']) || dl == null)
+        && isOptionalBool(ic, 'showSwitcher')
+        && ((idMap is map && idMap.size() <= 80) || idMap == null)
+        && ((enMap is map && enMap.size() <= 80) || enMap == null);
     }
 
     function isValidSiteCollections(data) {
@@ -126,9 +170,9 @@ service cloud.firestore {
         && ((pk is list && pk.size() <= 50) || pk == null)
         && ((ts is list && ts.size() <= 100) || ts == null)
         && ((al is map && al.size() <= 6 && al.keys().hasOnly(['overview', 'bookings', 'inventory', 'finance', 'cms', 'profile'])) || al == null)
-        && ((ap is map && ap.size() <= 8 && ap.keys().hasOnly(['eyebrow', 'name', 'role', 'bio1', 'bio2', 'image', 'credentials', 'certificates'])) || ap == null)
-        && ((mc is map && mc.size() <= 6 && mc.keys().hasOnly(['enabled', 'autoplay', 'preset', 'customAudioUrl', 'customTrackName', 'volume'])) || mc == null)
-        && ((ic is map && ic.size() <= 4 && ic.keys().hasOnly(['defaultLang', 'showSwitcher', 'id', 'en'])) || ic == null);
+        && (ap == null || isValidArtistProfile(ap))
+        && (mc == null || isValidMusicConfig(mc))
+        && (ic == null || isValidI18nConfig(ic));
     }
 
     function isValidSiteContent(data) {
@@ -157,6 +201,7 @@ service cloud.firestore {
         'footerAddress',
         'footerHours',
         'footerInstagram',
+        'footerThreads',
         'footerPhone',
         'footerEmail',
         'footerCopyright',

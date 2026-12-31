@@ -25,13 +25,13 @@ const MIME = {
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) {
+      if (size > maxBytes) {
         reject(new Error('Payload too large'));
         req.destroy();
         return;
@@ -440,6 +440,191 @@ ${studioInfo}`;
   }
 }
 
+// Temporary in-memory media store (15 min TTL) so Meta Instagram Graph API can fetch uploaded photos/videos over HTTPS
+const tempMediaStore = new Map();
+
+function cleanupTempMedia() {
+  const now = Date.now();
+  for (const [id, item] of tempMediaStore.entries()) {
+    if (now - item.createdAt > 15 * 60 * 1000) {
+      tempMediaStore.delete(id);
+    }
+  }
+}
+
+function handleGetTempMedia(req, res, mediaId) {
+  cleanupTempMedia();
+  const item = tempMediaStore.get(mediaId);
+  if (!item) {
+    res.writeHead(404);
+    res.end('Not Found');
+    return;
+  }
+  res.writeHead(200, {
+    'Content-Type': item.mimeType,
+    'Content-Length': item.buffer.length,
+    'Cache-Control': 'public, max-age=300',
+  });
+  res.end(item.buffer);
+}
+
+function handleIgStatus(_req, res) {
+  const hasEnv = Boolean(
+    (process.env.IG_USER_ID || '').trim() && (process.env.IG_ACCESS_TOKEN || '').trim()
+  );
+  return sendJson(res, 200, { serverConfigured: hasEnv });
+}
+
+async function handleInstagramPublish(req, res) {
+  let body;
+  try {
+    body = await readJsonBody(req, 25 * 1024 * 1024);
+  } catch (err) {
+    return sendJson(res, 400, {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Invalid request payload',
+    });
+  }
+
+  const igUserId = String(body?.igUserId || process.env.IG_USER_ID || '').trim();
+  const igAccessToken = String(body?.igAccessToken || process.env.IG_ACCESS_TOKEN || '').trim();
+  const mediaType = body?.mediaType === 'REELS' ? 'REELS' : 'IMAGE';
+  const caption = String(body?.caption || '').trim().slice(0, 2200);
+  const rawMediaUrl = String(body?.mediaUrl || '').trim();
+
+  if (!igUserId || !igAccessToken) {
+    return sendJson(res, 200, {
+      ok: false,
+      needsConnection: true,
+      error:
+        'Akun Instagram Business belum terhubung. Masukkan Instagram Business Account ID & Meta Access Token di panel Koneksi Instagram.',
+    });
+  }
+
+  if (!rawMediaUrl) {
+    return sendJson(res, 400, { ok: false, error: 'Media foto/video belum dipilih.' });
+  }
+
+  let publicMediaUrl = rawMediaUrl;
+  let tempId = null;
+
+  if (rawMediaUrl.startsWith('data:')) {
+    const match = rawMediaUrl.match(/^data:((?:image|video)\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (!match) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: 'Format media tidak didukung. Gunakan foto (.jpg/.png) atau video (.mp4).',
+      });
+    }
+    cleanupTempMedia();
+    const mimeType = match[1];
+    const buffer = Buffer.from(match[2], 'base64');
+    tempId = `ig-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    tempMediaStore.set(tempId, { mimeType, buffer, createdAt: Date.now() });
+
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').trim();
+    const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
+    if (!host || host.startsWith('localhost') || host.startsWith('127.0.0.1')) {
+      return sendJson(res, 400, {
+        ok: false,
+        error:
+          'Upload langsung ke Instagram memerlukan domain HTTPS publik (Cloud Run) atau URL media publik.',
+      });
+    }
+    publicMediaUrl = `${proto}://${host}/api/temp-media/${encodeURIComponent(tempId)}`;
+  }
+
+  try {
+    // Step 1: Create IG Media Container
+    const createParams = new URLSearchParams();
+    createParams.set('access_token', igAccessToken);
+    if (caption) createParams.set('caption', caption);
+    if (mediaType === 'REELS') {
+      createParams.set('media_type', 'REELS');
+      createParams.set('video_url', publicMediaUrl);
+      createParams.set('share_to_feed', 'true');
+    } else {
+      createParams.set('image_url', publicMediaUrl);
+    }
+
+    const createRes = await fetch(
+      `https://graph.facebook.com/v21.0/${encodeURIComponent(igUserId)}/media`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: createParams.toString(),
+      }
+    );
+    const createJson = await createRes.json();
+    if (!createRes.ok || !createJson?.id) {
+      const msg =
+        createJson?.error?.message ||
+        'Gagal membuat container media di Instagram Graph API.';
+      return sendJson(res, 200, { ok: false, error: msg });
+    }
+
+    const creationId = String(createJson.id);
+
+    // Step 2: Poll processing status (especially important for Reels/Video)
+    const maxAttempts = mediaType === 'REELS' ? 18 : 6;
+    for (let i = 0; i < maxAttempts; i++) {
+      await new Promise((r) => setTimeout(r, mediaType === 'REELS' ? 2500 : 1200));
+      const statusRes = await fetch(
+        `https://graph.facebook.com/v21.0/${encodeURIComponent(creationId)}?fields=status_code,status&access_token=${encodeURIComponent(igAccessToken)}`
+      );
+      const statusJson = await statusRes.json();
+      const code = String(statusJson?.status_code || '').toUpperCase();
+      if (code === 'FINISHED' || code === 'PUBLISHED') break;
+      if (code === 'ERROR' || code === 'EXPIRED') {
+        return sendJson(res, 200, {
+          ok: false,
+          error: `Instagram gagal memproses media (${statusJson?.status || code}). Pastikan format JPG/MP4 sesuai standar IG.`,
+        });
+      }
+    }
+
+    // Step 3: Publish Container
+    const pubParams = new URLSearchParams();
+    pubParams.set('creation_id', creationId);
+    pubParams.set('access_token', igAccessToken);
+
+    const pubRes = await fetch(
+      `https://graph.facebook.com/v21.0/${encodeURIComponent(igUserId)}/media_publish`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: pubParams.toString(),
+      }
+    );
+    const pubJson = await pubRes.json();
+    if (!pubRes.ok || !pubJson?.id) {
+      return sendJson(res, 200, {
+        ok: false,
+        error: pubJson?.error?.message || 'Gagal mempublikasikan konten ke Instagram.',
+      });
+    }
+
+    const igMediaId = String(pubJson.id);
+    let igPermalink = '';
+    try {
+      const linkRes = await fetch(
+        `https://graph.facebook.com/v21.0/${encodeURIComponent(igMediaId)}?fields=permalink&access_token=${encodeURIComponent(igAccessToken)}`
+      );
+      const linkJson = await linkRes.json();
+      if (linkJson?.permalink) igPermalink = String(linkJson.permalink);
+    } catch {
+      // Optional permalink lookup
+    }
+
+    return sendJson(res, 200, { ok: true, igMediaId, igPermalink });
+  } catch (err) {
+    return sendJson(res, 200, {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Koneksi ke Instagram Graph API gagal.',
+    });
+  }
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
@@ -455,6 +640,22 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && urlPath === '/api/ai-assistant') {
     handleAiAssistant(req, res);
+    return;
+  }
+
+  if (req.method === 'GET' && urlPath === '/api/ig-status') {
+    handleIgStatus(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/instagram/publish') {
+    handleInstagramPublish(req, res);
+    return;
+  }
+
+  if (req.method === 'GET' && urlPath.startsWith('/api/temp-media/')) {
+    const mediaId = decodeURIComponent(urlPath.slice('/api/temp-media/'.length));
+    handleGetTempMedia(req, res, mediaId);
     return;
   }
 

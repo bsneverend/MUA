@@ -890,6 +890,39 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   </a>
                 )}
 
+                {content.footerThreads && (
+                  <a
+                    href={
+                      /^https?:\/\//i.test(content.footerThreads.trim())
+                        ? content.footerThreads.trim()
+                        : `https://www.threads.net/@${content.footerThreads
+                            .trim()
+                            .replace(/^@+/, '')}`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="profile-contact-tile"
+                    title={lang === 'en' ? 'Open Threads profile' : 'Buka akun Threads'}
+                  >
+                    <div className="profile-tile-left">
+                      <span
+                        className="profile-tile-icon"
+                        aria-hidden="true"
+                        style={{ fontWeight: 700, fontSize: '0.88rem' }}
+                      >
+                        @
+                      </span>
+                      <div className="profile-tile-copy">
+                        <div className="profile-tile-label">Threads</div>
+                        <div className="profile-tile-value is-singleline">
+                          {content.footerThreads}
+                        </div>
+                      </div>
+                    </div>
+                    <ArrowUpRight size={15} className="profile-tile-arrow" />
+                  </a>
+                )}
+
                 {content.footerEmail && (
                   <a
                     href={`mailto:${content.footerEmail.trim()}`}

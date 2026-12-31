@@ -548,14 +548,14 @@ export function generateFinanceReportPdf(payload: FinanceReportPayload): {
   const drawSubHeading = (
     label: string,
     categoryTag = 'LAPORAN',
-    accentBg: [number, number, number] = [24, 24, 24]
+    _accentBg: [number, number, number] = [20, 20, 20]
   ) => {
     ensureSpace(18);
     sectionIndex += 1;
     const numStr = String(sectionIndex).padStart(2, '0');
     const barH = 8.4;
 
-    doc.setFillColor(accentBg[0], accentBg[1], accentBg[2]);
+    doc.setFillColor(20, 20, 20);
     doc.roundedRect(marginX, y, contentW, barH, 1.2, 1.2, 'F');
 
     doc.setFont('helvetica', 'bold');

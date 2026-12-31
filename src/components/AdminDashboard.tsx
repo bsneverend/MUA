@@ -24,6 +24,7 @@ import {
   Database,
   Camera,
   VolumeX,
+  CheckSquare,
 } from 'lucide-react';
 import { ambientAudio, type AmbientAudioState } from '../utils/ambientAudio';
 import { AiAssistantWidget } from './AiAssistantWidget';
@@ -72,10 +73,13 @@ import {
   type StoredJournalLine,
   type SiteContent,
   type RestockEntry,
+  type StudioTaskItem,
+  type SocialContentPost,
 } from '../data/studioData';
 import { CmsEditor } from './CmsEditor';
 import { StudioCalendar } from './StudioCalendar';
 import { FinanceTab } from './FinanceTab';
+import { StudioTasksTab } from './StudioTasksTab';
 import {
   ADMIN_UI_COPY,
   getInitialAdminLang,
@@ -199,7 +203,41 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onUpdateExpense,
   onDeleteExpense,
 }) => {
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [activeTab, setActiveTab] = useState<AdminTab | 'tasks'>('overview');
+  const [studioTasks, setStudioTasks] = useState<StudioTaskItem[]>(() => {
+    try {
+      const raw = localStorage.getItem('byagnayu_studio_tasks_v1');
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // Ignore
+    }
+    return [];
+  });
+  const [socialPosts, setSocialPosts] = useState<SocialContentPost[]>(() => {
+    try {
+      const raw = localStorage.getItem('byagnayu_social_posts_v1');
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // Ignore
+    }
+    return [];
+  });
+  const handleSaveStudioTasks = (next: StudioTaskItem[]) => {
+    setStudioTasks(next);
+    try {
+      localStorage.setItem('byagnayu_studio_tasks_v1', JSON.stringify(next));
+    } catch {
+      // Ignore
+    }
+  };
+  const handleSaveSocialPosts = (next: SocialContentPost[]) => {
+    setSocialPosts(next);
+    try {
+      localStorage.setItem('byagnayu_social_posts_v1', JSON.stringify(next));
+    } catch {
+      // Ignore
+    }
+  };
   const [adminLang, setAdminLang] = useState<AdminLang>(getInitialAdminLang);
   const [labelModalOpen, setLabelModalOpen] = useState(false);
   const [labelEditTab, setLabelEditTab] = useState<AdminTab>('overview');
@@ -980,6 +1018,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     footerEmail: siteContent.footerEmail,
     footerPhone: siteContent.footerPhone || '',
     footerInstagram: siteContent.footerInstagram,
+    footerThreads: siteContent.footerThreads || '',
     footerAddress: siteContent.footerAddress,
     footerHours: siteContent.footerHours,
   });
@@ -1139,6 +1178,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       footerEmail: siteContent.footerEmail,
       footerPhone: siteContent.footerPhone || '',
       footerInstagram: siteContent.footerInstagram,
+      footerThreads: siteContent.footerThreads || '',
       footerAddress: siteContent.footerAddress,
       footerHours: siteContent.footerHours,
     });
@@ -1147,6 +1187,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     siteContent.footerEmail,
     siteContent.footerPhone,
     siteContent.footerInstagram,
+    siteContent.footerThreads,
     siteContent.footerAddress,
     siteContent.footerHours,
   ]);
@@ -1680,6 +1721,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           <button
             type="button"
+            className={`sidebar-link ${activeTab === 'tasks' ? 'active' : ''}`}
+            onClick={() => setActiveTab('tasks')}
+          >
+            <span className="sidebar-link-left">
+              <CheckSquare size={17} />
+              {adminLang === 'en' ? 'Tasks & IG' : 'Tugas & IG'}
+            </span>
+            {studioTasks.filter((t) => t.status !== 'Selesai').length > 0 && (
+              <span className="sidebar-count">
+                {studioTasks.filter((t) => t.status !== 'Selesai').length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             className={`sidebar-link ${activeTab === 'cms' ? 'active' : ''}`}
             onClick={() => setActiveTab('cms')}
           >
@@ -1737,8 +1794,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* Topbar */}
         <div className="admin-topbar">
           <div>
-            <h1 className="admin-page-title">{labels[activeTab].pageTitle}</h1>
-            <p className="admin-page-sub">{labels[activeTab].pageSubtitle}</p>
+            <h1 className="admin-page-title">
+              {activeTab === 'tasks'
+                ? adminLang === 'en'
+                  ? 'Tasks & Instagram Content'
+                  : 'Jadwal Tugas & Konten IG'
+                : labels[activeTab].pageTitle}
+            </h1>
+            <p className="admin-page-sub">
+              {activeTab === 'tasks'
+                ? adminLang === 'en'
+                  ? 'Plan weekly muse/product shoots and publish Feed Photos, Videos & Reels to Instagram.'
+                  : 'Kelola jadwal tugas mingguan (konten muse / foto produk) dan upload posting otomatis ke Instagram.'
+                : labels[activeTab].pageSubtitle}
+            </p>
           </div>
           <div className="toolbar">
             {musicConfig.enabled && (
@@ -1796,15 +1865,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 EN
               </button>
             </div>
-            <button
-              type="button"
-              className="btn-outline btn-sm"
-              title={`${ui.editDisplay} ${labels[activeTab].navLabel}`}
-              onClick={() => openEditLabelsModal(activeTab)}
-            >
-              <Pencil size={14} />
-              {ui.editDisplay}
-            </button>
+            {activeTab !== 'tasks' && (
+              <button
+                type="button"
+                className="btn-outline btn-sm"
+                title={`${ui.editDisplay} ${labels[activeTab].navLabel}`}
+                onClick={() => openEditLabelsModal(activeTab)}
+              >
+                <Pencil size={14} />
+                {ui.editDisplay}
+              </button>
+            )}
             {activeTab === 'bookings' && (
               <button
                 type="button"
@@ -3372,6 +3443,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         )}
 
         {/* =====================================================
+            TAB: TASKS & INSTAGRAM CONTENT
+           ===================================================== */}
+        {activeTab === 'tasks' && (
+          <StudioTasksTab
+            adminLang={adminLang}
+            instagramHandle={siteContent.footerInstagram}
+            tasks={studioTasks}
+            posts={socialPosts}
+            onSaveTasks={handleSaveStudioTasks}
+            onSavePosts={handleSaveSocialPosts}
+          />
+        )}
+
+        {/* =====================================================
             TAB: CMS (Content Management)
            ===================================================== */}
         {activeTab === 'cms' && (
@@ -3571,6 +3656,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       footerEmail: companyDraft.footerEmail.trim(),
                       footerPhone: companyDraft.footerPhone.trim(),
                       footerInstagram: companyDraft.footerInstagram.trim(),
+                      footerThreads: companyDraft.footerThreads.trim(),
                       footerAddress: companyDraft.footerAddress.trim(),
                       footerHours: companyDraft.footerHours.trim(),
                     });
@@ -3637,6 +3723,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         }
                       />
                     </div>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Threads</label>
+                    <input
+                      className="form-input"
+                      placeholder="@makeupartist.byagnayu"
+                      value={companyDraft.footerThreads}
+                      onChange={(e) =>
+                        setCompanyDraft({ ...companyDraft, footerThreads: e.target.value })
+                      }
+                    />
                   </div>
                   <div className="form-group">
                     <label className="form-label">
@@ -5609,6 +5706,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         >
           <Wallet size={19} />
           <span>{labels.finance.mobileLabel}</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-tab-btn ${activeTab === 'tasks' ? 'active' : ''}`}
+          onClick={() => setActiveTab('tasks')}
+        >
+          <CheckSquare size={18} />
+          <span>{adminLang === 'en' ? 'Tasks' : 'Tugas'}</span>
         </button>
         <button
           type="button"

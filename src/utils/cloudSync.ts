@@ -384,6 +384,7 @@ export async function sanitizeSiteContentForCloud(
       footerAddress: clampStr(merged.footerAddress, 300),
       footerHours: clampStr(merged.footerHours, 200),
       footerInstagram: clampStr(merged.footerInstagram, 200),
+      footerThreads: clampStr(merged.footerThreads ?? '', 200),
       footerPhone: clampStr(merged.footerPhone ?? '', 60),
       footerEmail: clampStr(merged.footerEmail, 200),
       footerCopyright: clampStr(merged.footerCopyright, 200),

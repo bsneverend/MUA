@@ -551,6 +551,7 @@ export interface SiteContent {
   footerAddress: string;
   footerHours: string;
   footerInstagram: string;
+  footerThreads?: string;
   footerPhone?: string;
   footerEmail: string;
   footerCopyright: string;
@@ -561,6 +562,40 @@ export interface SiteContent {
   artistProfile?: ArtistProfile;
   musicConfig?: WebsiteMusicConfig;
   i18nConfig?: WebsiteI18nConfig;
+}
+
+export type StudioTaskCategory =
+  | 'Konten Muse'
+  | 'Foto Produk'
+  | 'Reels / Video'
+  | 'Persiapan Klien'
+  | 'Admin & Lainnya';
+
+export interface StudioTaskItem {
+  id: string;
+  title: string;
+  category: StudioTaskCategory;
+  dueDate: string; // YYYY-MM-DD
+  dueTime?: string; // HH:mm
+  repeatWeekly?: boolean;
+  status: 'Belum' | 'Proses' | 'Selesai';
+  notes?: string;
+  createdAt?: number;
+}
+
+export interface SocialContentPost {
+  id: string;
+  title: string;
+  mediaType: 'IMAGE' | 'REELS';
+  mediaUrl: string; // data URL or public HTTPS URL
+  caption: string;
+  scheduledDate?: string;
+  linkedTaskId?: string;
+  igStatus: 'draft' | 'published' | 'failed';
+  igMediaId?: string;
+  igPermalink?: string;
+  igError?: string;
+  createdAt: number;
 }
 
 export const TESTIMONIALS: TestimonialItem[] = [
@@ -625,6 +660,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   footerAddress: 'Jl. Kemang Raya No. 28, Jakarta Selatan',
   footerHours: 'By Appointment Only · 05.00 – 21.00 WIB',
   footerInstagram: '@makeupartist.byagnayu',
+  footerThreads: '@makeupartist.byagnayu',
   footerPhone: '',
   footerEmail: 'makeupartistbyagungayu@gmail.com',
   footerCopyright: '© 2026 Makeupartist.byagnayu. Seluruh hak cipta dilindungi.',
