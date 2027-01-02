@@ -31,6 +31,7 @@ export interface BookingItem {
   service: string;
   location: string;
   totalPrice: number;
+  dpPercent?: number;
   dpPaid: number;
   dpPaidDate?: string;
   dpPaidTime?: string;
@@ -42,6 +43,27 @@ export interface BookingItem {
   settlementPosted?: boolean;
   lookNotes: string;
   reminderSent: boolean;
+}
+
+export const DP_PERCENT_OPTIONS = [15, 30, 50] as const;
+
+export function getBookingPaymentBreakdown(b: {
+  totalPrice: number;
+  dpPercent?: number;
+}): {
+  dpPercent: number;
+  settlementPercent: number;
+  dpAmount: number;
+  settlementAmount: number;
+} {
+  const rawPct = Number(b.dpPercent);
+  const dpPercent =
+    Number.isFinite(rawPct) && rawPct > 0 && rawPct < 100 ? Math.round(rawPct) : 50;
+  const settlementPercent = 100 - dpPercent;
+  const total = Math.max(0, Number(b.totalPrice) || 0);
+  const dpAmount = Math.round((total * dpPercent) / 100);
+  const settlementAmount = Math.max(0, total - dpAmount);
+  return { dpPercent, settlementPercent, dpAmount, settlementAmount };
 }
 
 export const BRAND_TIERS = [

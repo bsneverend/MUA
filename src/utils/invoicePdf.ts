@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import {
   DEFAULT_PRINT_SETTINGS,
   formatIDR,
+  getBookingPaymentBreakdown,
   type BookingItem,
   type InvoicePrintSettings,
 } from '../data/studioData';
@@ -68,19 +69,22 @@ export function generateInvoicePdfBlob(
     ...DEFAULT_PRINT_SETTINGS.invoice,
     ...(studio?.invoiceSettings || {}),
   };
-  const termsLines = (fmt.termsLines || [])
-    .map((line) => line.trim())
-    .filter(Boolean);
-
   const isDp = stage === 'dp';
-  const dpAmount = Math.round(b.totalPrice * 0.5);
-  const settlementAmount = b.totalPrice - dpAmount;
+  const { dpPercent, settlementPercent, dpAmount, settlementAmount } =
+    getBookingPaymentBreakdown(b);
+  const termsLines = (fmt.termsLines || [])
+    .map((line) => line.trim().replace(/\b50%\s+down\s+payment\b/gi, `${dpPercent}% down payment`))
+    .filter(Boolean);
   const amount = isDp ? dpAmount : settlementAmount;
   const isPaid = isDp
     ? Boolean(b.dpLunas || b.dpPosted)
     : Boolean(b.settlementLunas || b.settlementPosted);
-  const stageLabel = isDp ? '50% Down Payment (DP)' : '50% Final Payment';
-  const stageShort = isDp ? '50% Down Payment' : '50% Final Payment';
+  const stageLabel = isDp
+    ? `${dpPercent}% Down Payment (DP)`
+    : `${settlementPercent}% Final Payment`;
+  const stageShort = isDp
+    ? `${dpPercent}% Down Payment`
+    : `${settlementPercent}% Final Payment`;
   const invNo = `INV-${isDp ? 'DP' : 'LS'}-${bookingCode}`;
   const paymentDateEn = formatEnglishDate(isDp ? b.dpPaidDate : b.settlementPaidDate);
   const bookedDateEn = formatEnglishDate(b.bookingDate);
@@ -206,8 +210,8 @@ export function generateInvoicePdfBlob(
     doc.setTextColor(27, 77, 50);
     const dpText =
       b.dpLunas || b.dpPosted || b.dpPaidDate
-        ? `50% Down Payment (${formatIDR(dpAmount)}) received · ${dpDateEn}`
-        : '50% Down Payment not yet recorded.';
+        ? `${dpPercent}% Down Payment (${formatIDR(dpAmount)}) received · ${dpDateEn}`
+        : `${dpPercent}% Down Payment not yet recorded.`;
     doc.text(dpText, left + 4, y + 5.5);
     y += 8.5;
   }
@@ -265,12 +269,17 @@ export function generateInvoicePdfBlob(
   const blob = doc.output('blob');
   const filename = `${invNo}.pdf`;
   const waPhone = normalizeWaPhone(b.phone);
-  const rawTemplate =
+  const rawTemplateBase =
     stage === 'dp'
       ? (fmt.waGreetingDp || '').trim() || DEFAULT_PRINT_SETTINGS.invoice.waGreetingDp || ''
       : (fmt.waGreetingSettlement || '').trim() ||
         DEFAULT_PRINT_SETTINGS.invoice.waGreetingSettlement ||
         '';
+  const rawTemplate = isDp
+    ? rawTemplateBase.replace(/\b50%\s+Down\s+Payment/gi, `${dpPercent}% Down Payment`)
+    : rawTemplateBase
+        .replace(/\b50%\s+Final\s+Settlement/gi, `${settlementPercent}% Final Settlement`)
+        .replace(/\b50%\s+Final\s+Payment/gi, `${settlementPercent}% Final Payment`);
   const message = renderInvoiceWaGreeting(rawTemplate, {
     clientName: b.clientName,
     service: b.service,

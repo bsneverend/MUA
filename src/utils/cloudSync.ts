@@ -501,6 +501,10 @@ export function sanitizeBookingForCloud(b: BookingItem): Record<string, unknown>
     service: clampStr(b.service, 200),
     location: clampStr(b.location, 300),
     totalPrice: safeNonNegNum(b.totalPrice, 0),
+    dpPercent:
+      b.dpPercent !== undefined
+        ? Math.min(99, Math.max(1, Math.round(safeNonNegNum(b.dpPercent, 50))))
+        : undefined,
     dpPaid: safeNonNegNum(b.dpPaid, 0),
     dpPaidDate: clampOptStr(b.dpPaidDate, 40),
     dpPaidTime: clampOptStr(b.dpPaidTime, 40),

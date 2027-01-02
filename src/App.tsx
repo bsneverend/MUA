@@ -8,7 +8,6 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import {
-  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
@@ -16,7 +15,7 @@ import {
 } from 'firebase/auth';
 import { Lock, ArrowLeft } from 'lucide-react';
 import { auth, db, googleProvider } from './firebase';
-import { clearAccessToken, setAccessToken } from './services/googleAuth';
+import { clearAccessToken } from './services/googleAuth';
 import { PublicWebsite } from './components/PublicWebsite';
 import { AdminDashboard } from './components/AdminDashboard';
 import {
@@ -28,6 +27,7 @@ import {
   DEFAULT_SITE_CONTENT,
   INITIAL_BOOKINGS,
   INITIAL_EXPENSES,
+  getBookingPaymentBreakdown,
   type BookingItem,
   type ExpenseItem,
   type InventoryItem,
@@ -266,11 +266,7 @@ export function App() {
   const handleGoogleSignIn = async () => {
     setAuthError(null);
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const cred = GoogleAuthProvider.credentialFromResult(result);
-      if (cred?.accessToken) {
-        setAccessToken(cred.accessToken);
-      }
+      await signInWithPopup(auth, googleProvider);
     } catch (err) {
       setAuthError(
         err instanceof Error
@@ -631,7 +627,8 @@ export function App() {
   const handlePostPayment = (id: string, stage: 'dp' | 'settlement', paidDate?: string) => {
     const target = bookings.find((b) => b.id === id);
     if (!target) return;
-    const halfAmount = Math.round(target.totalPrice * 0.5);
+    const { dpPercent, settlementPercent, dpAmount, settlementAmount } =
+      getBookingPaymentBreakdown(target);
     const paymentDate =
       paidDate ||
       (stage === 'dp' ? target.dpPaidDate : target.settlementPaidDate) ||
@@ -641,8 +638,8 @@ export function App() {
     const nextSettlementPosted =
       stage === 'settlement' ? true : Boolean(target.settlementPosted);
     const nextDpPaid =
-      (nextDpPosted ? halfAmount : 0) +
-      (nextSettlementPosted ? target.totalPrice - halfAmount : 0);
+      (nextDpPosted ? dpAmount : 0) +
+      (nextSettlementPosted ? settlementAmount : 0);
     const nextStatus: BookingItem['status'] =
       nextDpPosted && nextSettlementPosted ? 'Selesai' : 'On Process';
 
@@ -652,6 +649,7 @@ export function App() {
     ).padStart(2, '0')}`;
 
     const bookingPatch: Partial<BookingItem> = {
+      dpPercent,
       dpPosted: nextDpPosted,
       settlementPosted: nextSettlementPosted,
       dpPaid: nextDpPaid,
@@ -674,7 +672,6 @@ export function App() {
     updateDoc(doc(db, 'bookings', id), bookingPatch).catch(() => {});
 
     const expId = `PAY-${Date.now().toString().slice(-6)}`;
-    const settlementAmount = target.totalPrice - halfAmount;
     const revCode = detectBookingRevenueAccount(target.service);
 
     let journalLines: ExpenseItem['journalLines'];
@@ -685,23 +682,23 @@ export function App() {
         // Jika pelunasan sudah diposting lebih dulu, akui DP langsung sebagai pendapatan jasa
         creditCode = revCode;
         journalLines = [
-          { accountCode: '1-102', debit: halfAmount, credit: 0 },
-          { accountCode: revCode, debit: 0, credit: halfAmount },
+          { accountCode: '1-102', debit: dpAmount, credit: 0 },
+          { accountCode: revCode, debit: 0, credit: dpAmount },
         ];
       } else {
         creditCode = '2-101';
         journalLines = [
-          { accountCode: '1-102', debit: halfAmount, credit: 0 },
-          { accountCode: '2-101', debit: 0, credit: halfAmount },
+          { accountCode: '1-102', debit: dpAmount, credit: 0 },
+          { accountCode: '2-101', debit: 0, credit: dpAmount },
         ];
       }
     } else if (target.dpPosted) {
-      // Pelunasan 50% dengan DP 50% yang sebelumnya dicatat di 2-101:
-      // Debit Bank Mandiri (50%) + Debit 2-101 DP Klien (50%) / Kredit 4-1xx Pendapatan Jasa (100%)
+      // Pelunasan dengan DP yang sebelumnya dicatat di 2-101:
+      // Debit Bank Mandiri (Pelunasan) + Debit 2-101 DP Klien (DP) / Kredit 4-1xx Pendapatan Jasa (100%)
       creditCode = revCode;
       journalLines = [
         { accountCode: '1-102', debit: settlementAmount, credit: 0 },
-        { accountCode: '2-101', debit: halfAmount, credit: 0 },
+        { accountCode: '2-101', debit: dpAmount, credit: 0 },
         { accountCode: revCode, debit: 0, credit: target.totalPrice },
       ];
     } else {
@@ -719,9 +716,9 @@ export function App() {
       category: 'Pemasukan Lainnya',
       description:
         stage === 'dp'
-          ? `DP 50% — ${target.clientName} (${target.service})`
-          : `Pelunasan 50% — ${target.clientName} (${target.service})`,
-      amount: stage === 'dp' ? halfAmount : settlementAmount,
+          ? `DP ${dpPercent}% — ${target.clientName} (${target.service})`
+          : `Pelunasan ${settlementPercent}% — ${target.clientName} (${target.service})`,
+      amount: stage === 'dp' ? dpAmount : settlementAmount,
       bookingId: id,
       debitAccountCode: '1-102',
       creditAccountCode: creditCode,

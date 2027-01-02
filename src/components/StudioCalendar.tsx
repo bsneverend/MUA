@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
-import type { BookingItem } from '../data/studioData';
+import { Calendar, CheckSquare, ChevronLeft, ChevronRight } from 'lucide-react';
+import type { BookingItem, StudioTaskItem } from '../data/studioData';
 import type { AdminLang } from '../utils/adminI18n';
 
 interface StudioCalendarProps {
   bookings: BookingItem[];
+  tasks?: StudioTaskItem[];
   buildGoogleCalendarUrl: (b: BookingItem) => string;
   adminLang?: AdminLang;
 }
@@ -44,6 +45,7 @@ const DAY_NAMES_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export const StudioCalendar: React.FC<StudioCalendarProps> = ({
   bookings,
+  tasks = [],
   buildGoogleCalendarUrl,
   adminLang = 'id',
 }) => {
@@ -67,6 +69,16 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
     return map;
   }, [bookings]);
 
+  const tasksByDate = useMemo(() => {
+    const map: Record<string, StudioTaskItem[]> = {};
+    for (const t of tasks) {
+      if (!t.dueDate) continue;
+      if (!map[t.dueDate]) map[t.dueDate] = [];
+      map[t.dueDate].push(t);
+    }
+    return map;
+  }, [tasks]);
+
   const firstDay = new Date(cursor.year, cursor.month, 1).getDay();
   const daysInMonth = new Date(cursor.year, cursor.month + 1, 0).getDate();
 
@@ -82,10 +94,12 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
     cells.push({ day: null, isSunday: cells.length % 7 === 0 });
   }
 
-  const monthBookingCount = useMemo(() => {
+  const monthTotalCount = useMemo(() => {
     const prefix = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}-`;
-    return bookings.filter((b) => b.eventDate?.startsWith(prefix)).length;
-  }, [bookings, cursor.year, cursor.month]);
+    const bCount = bookings.filter((b) => b.eventDate?.startsWith(prefix)).length;
+    const tCount = tasks.filter((t) => t.dueDate?.startsWith(prefix)).length;
+    return bCount + tCount;
+  }, [bookings, tasks, cursor.year, cursor.month]);
 
   const prevMonth = () => {
     setCursor((prev) =>
@@ -110,12 +124,16 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
   };
 
   const selectedBookings = bookingsByDate[selectedDate] || [];
+  const selectedTasks = tasksByDate[selectedDate] || [];
+  const hasAnySelected = selectedBookings.length > 0 || selectedTasks.length > 0;
 
   return (
     <div className="panel">
       <div className="panel-header">
         <h2 className="panel-title">
-          {isEn ? 'Booking Calendar' : 'Kalender Booking'}
+          {isEn
+            ? 'Overall Schedule (Bookings + Tasks & Work)'
+            : 'Jadwal Keseluruhan (Booking + Tugas & Pekerjaan)'}
         </h2>
       </div>
 
@@ -127,8 +145,8 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
                 <h3 className="work-cal-classic-title">
                   {monthNames[cursor.month]} {cursor.year}
                 </h3>
-                {monthBookingCount > 0 && (
-                  <span className="work-cal-classic-count">{monthBookingCount}</span>
+                {monthTotalCount > 0 && (
+                  <span className="work-cal-classic-count">{monthTotalCount}</span>
                 )}
               </div>
               <div className="work-cal-nav">
@@ -173,26 +191,27 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
                     return <div key={`empty-${idx}`} className="work-cal-cell is-empty" />;
                   }
                   const dayBookings = bookingsByDate[cell.dateStr] || [];
-                  const count = dayBookings.length;
+                  const dayTasks = tasksByDate[cell.dateStr] || [];
+                  const count = dayBookings.length + dayTasks.length;
                   const isSelected = selectedDate === cell.dateStr;
                   const isToday = todayStr === cell.dateStr;
+                  const tooltipParts = [
+                    ...dayBookings.map((b) => `[Booking] ${b.eventTime} ${b.clientName}`),
+                    ...dayTasks.map((t) => `[${isEn ? 'Task' : 'Tugas'}] ${t.dueTime || ''} ${t.title}`.trim()),
+                  ];
                   return (
                     <button
                       key={cell.dateStr}
                       type="button"
                       onClick={() => setSelectedDate(cell.dateStr!)}
-                      title={
-                        count > 0
-                          ? dayBookings.map((b) => `${b.eventTime} ${b.clientName}`).join(' · ')
-                          : undefined
-                      }
+                      title={count > 0 ? tooltipParts.join(' · ') : undefined}
                       className={`work-cal-cell ${cell.isSunday ? 'is-sun' : ''} ${
                         isToday ? 'is-today' : ''
                       } ${isSelected ? 'is-selected' : ''} ${count > 0 ? 'has-items' : ''}`}
                     >
                       <span className="work-cal-day-num">{cell.day}</span>
                       <span className="work-cal-dots" aria-hidden="true">
-                        {dayBookings.slice(0, 3).map((b) => (
+                        {dayBookings.slice(0, 2).map((b) => (
                           <span
                             key={`bdot-${b.id}`}
                             className={`work-cal-dot ${
@@ -204,6 +223,19 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
                             }`}
                           />
                         ))}
+                        {dayTasks.slice(0, 2).map((t) => (
+                          <span
+                            key={`tdot-${t.id}`}
+                            className={`work-cal-dot ${
+                              t.status === 'Selesai'
+                                ? 'is-done'
+                                : t.status === 'Proses'
+                                ? 'is-progress'
+                                : ''
+                            }`}
+                            style={{ opacity: 0.65 }}
+                          />
+                        ))}
                       </span>
                     </button>
                   );
@@ -212,7 +244,7 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
             </div>
           </div>
 
-          {/* Selected Date Events */}
+          {/* Selected Date Events (Bookings + Tasks & Work) */}
           <div className="work-agenda-col">
             <div className="work-agenda-bar">
               <div className="work-agenda-title">
@@ -220,11 +252,11 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
               </div>
             </div>
 
-            {selectedBookings.length === 0 ? (
+            {!hasAnySelected ? (
               <div className="work-empty-box">
                 {isEn
-                  ? 'No bookings scheduled on this date.'
-                  : 'Tidak ada jadwal booking di tanggal ini.'}
+                  ? 'No bookings or tasks scheduled on this date.'
+                  : 'Tidak ada jadwal booking maupun tugas di tanggal ini.'}
               </div>
             ) : (
               <div className="alert-list">
@@ -235,8 +267,24 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
                     style={{ flexWrap: 'wrap', gap: 10 }}
                   >
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>
-                        {b.eventTime} WIB — {b.clientName}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 2 }}>
+                        <span
+                          style={{
+                            fontSize: '0.62rem',
+                            fontWeight: 700,
+                            letterSpacing: '0.06em',
+                            textTransform: 'uppercase',
+                            padding: '1px 6px',
+                            borderRadius: 4,
+                            background: '#111111',
+                            color: '#ffffff',
+                          }}
+                        >
+                          Booking
+                        </span>
+                        <span style={{ fontWeight: 600, fontSize: '0.86rem' }}>
+                          {b.eventTime} WIB — {b.clientName}
+                        </span>
                       </div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                         {b.service} · {b.location}
@@ -251,6 +299,67 @@ export const StudioCalendar: React.FC<StudioCalendarProps> = ({
                     >
                       <Calendar size={12} /> Google Calendar
                     </a>
+                  </div>
+                ))}
+
+                {selectedTasks.map((t) => (
+                  <div
+                    key={t.id}
+                    className="alert-item"
+                    style={{ flexWrap: 'wrap', gap: 10 }}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 2 }}>
+                        <span
+                          style={{
+                            fontSize: '0.62rem',
+                            fontWeight: 700,
+                            letterSpacing: '0.06em',
+                            textTransform: 'uppercase',
+                            padding: '1px 6px',
+                            borderRadius: 4,
+                            background: 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                            border: '1px solid var(--border-subtle)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 3,
+                          }}
+                        >
+                          <CheckSquare size={10} />
+                          {isEn ? 'Task & Work' : 'Tugas & Kerja'}
+                        </span>
+                        <span style={{ fontWeight: 600, fontSize: '0.86rem' }}>
+                          {t.dueTime ? `${t.dueTime} WIB — ` : ''}
+                          {t.title}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                        {t.category}
+                        {t.notes ? ` · ${t.notes}` : ''}
+                      </div>
+                    </div>
+                    <span
+                      className={`badge ${
+                        t.status === 'Selesai'
+                          ? 'badge-ok'
+                          : t.status === 'Proses'
+                          ? 'badge-gold'
+                          : 'badge-warn'
+                      }`}
+                    >
+                      {t.status === 'Selesai'
+                        ? isEn
+                          ? 'Done'
+                          : 'Selesai'
+                        : t.status === 'Proses'
+                        ? isEn
+                          ? 'In Progress'
+                          : 'Proses'
+                        : isEn
+                        ? 'To Do'
+                        : 'Belum'}
+                    </span>
                   </div>
                 ))}
               </div>

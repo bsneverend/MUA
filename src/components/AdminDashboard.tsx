@@ -74,9 +74,11 @@ import {
   DEFAULT_MUSIC_CONFIG,
   DEFAULT_PRINT_SETTINGS,
   BRAND_TIERS,
+  DP_PERCENT_OPTIONS,
   PRODUCT_TYPES,
   WORLD_COUNTRIES,
   formatIDR,
+  getBookingPaymentBreakdown,
   type AdminLabels,
   type BookingItem,
   type PrintSettings,
@@ -500,15 +502,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handlePrintInvoice = (b: BookingItem, stage: 'dp' | 'settlement') => {
     const bookingCode = formatBookingCode(b);
-    const dpAmount = Math.round(b.totalPrice * 0.5);
-    const settlementAmount = b.totalPrice - dpAmount;
+    const { dpPercent, settlementPercent, dpAmount, settlementAmount } =
+      getBookingPaymentBreakdown(b);
     const isDp = stage === 'dp';
     const amount = isDp ? dpAmount : settlementAmount;
     const isPaid = isDp
       ? Boolean(b.dpLunas || b.dpPosted)
       : Boolean(b.settlementLunas || b.settlementPosted);
-    const stageLabel = isDp ? '50% Down Payment (DP)' : '50% Final Payment';
-    const stageShort = isDp ? '50% Down Payment' : '50% Final Payment';
+    const stageLabel = isDp
+      ? `${dpPercent}% Down Payment (DP)`
+      : `${settlementPercent}% Final Payment`;
+    const stageShort = isDp
+      ? `${dpPercent}% Down Payment`
+      : `${settlementPercent}% Final Payment`;
     const invNo = `INV-${isDp ? 'DP' : 'LS'}-${bookingCode}`;
     const paymentDateIso = isDp ? b.dpPaidDate : b.settlementPaidDate;
     const paymentDateEn = formatEnglishDate(paymentDateIso);
@@ -517,7 +523,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ...(printSettings?.invoice || {}),
     };
     const termsLines = (fmt.termsLines || [])
-      .map((line) => line.trim())
+      .map((line) => line.trim().replace(/\b50%\s+down\s+payment\b/gi, `${dpPercent}% down payment`))
       .filter(Boolean);
     const esc = (val: string) =>
       String(val || '')
@@ -748,8 +754,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <td colspan="2">
             ${
               b.dpLunas || b.dpPosted || b.dpPaidDate
-                ? `50% Down Payment (<strong>${formatIDR(dpAmount)}</strong>) received · ${formatEnglishDate(b.dpPaidDate)}`
-                : '50% Down Payment not yet recorded.'
+                ? `${dpPercent}% Down Payment (<strong>${formatIDR(dpAmount)}</strong>) received · ${formatEnglishDate(b.dpPaidDate)}`
+                : `${dpPercent}% Down Payment not yet recorded.`
             }
           </td>
         </tr>`
@@ -1284,6 +1290,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     service: 'Signature Bridal',
     location: '',
     totalPrice: 7500000,
+    dpPercent: 50,
     dpPaid: 3750000,
     status: 'DP Diterima' as BookingItem['status'],
     lookNotes: '',
@@ -2005,6 +2012,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     service: defaultPkg?.name || 'Signature Bridal',
                     location: '',
                     totalPrice: defaultPkg?.price ?? 0,
+                    dpPercent: 50,
                     dpPaid: 0,
                     status: 'On Process',
                     lookNotes: '',
@@ -2083,6 +2091,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <>
             <StudioCalendar
               bookings={bookings}
+              tasks={studioTasks}
               buildGoogleCalendarUrl={buildGoogleCalendarUrl}
               adminLang={adminLang}
             />
@@ -2369,8 +2378,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <tbody>
                   {filteredBookings.map((b) => {
                     const bookingCode = formatBookingCode(b);
-                    const dpAmount = Math.round(b.totalPrice * 0.5);
-                    const settlementAmount = b.totalPrice - dpAmount;
+                    const { dpPercent, settlementPercent, dpAmount, settlementAmount } =
+                      getBookingPaymentBreakdown(b);
                     return (
                     <tr key={b.id}>
                       <td style={{ wordBreak: 'break-word', borderRight: '1px solid var(--border-subtle)', padding: '12px 10px' }}>
@@ -2434,8 +2443,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexWrap: 'nowrap', fontSize: '0.71rem' }}>
-                              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                <span style={{ color: 'var(--text-muted)' }}>DP 50%:</span>{' '}
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                                <span style={{ color: 'var(--text-muted)' }}>DP</span>
+                                <select
+                                  className="form-select"
+                                  aria-label={`Persentase DP ${b.clientName}`}
+                                  value={dpPercent}
+                                  disabled={b.dpPosted}
+                                  onChange={(e) => {
+                                    const nextPct = Number(e.target.value);
+                                    onUpdateBooking(b.id, { dpPercent: nextPct });
+                                  }}
+                                  style={{
+                                    padding: '1px 14px 1px 4px',
+                                    fontSize: '0.64rem',
+                                    width: 'auto',
+                                    minWidth: 0,
+                                    height: 21,
+                                    borderRadius: 5,
+                                    fontWeight: 600,
+                                    background: 'var(--bg-surface)',
+                                    color: 'var(--text-primary)',
+                                    border: '1px solid var(--border-subtle)',
+                                  }}
+                                >
+                                  {DP_PERCENT_OPTIONS.map((pct) => (
+                                    <option key={pct} value={pct}>
+                                      {pct}%
+                                    </option>
+                                  ))}
+                                </select>
                                 <strong>{formatIDR(dpAmount)}</strong>
                               </span>
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
@@ -2552,7 +2589,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexWrap: 'nowrap', fontSize: '0.71rem' }}>
                               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 <span style={{ color: 'var(--text-muted)' }}>
-                                  {adminLang === 'en' ? 'Settlement 50%:' : 'Pelunasan 50%:'}
+                                  {adminLang === 'en'
+                                    ? `Settlement ${settlementPercent}%:`
+                                    : `Pelunasan ${settlementPercent}%:`}
                                 </span>{' '}
                                 <strong>{formatIDR(settlementAmount)}</strong>
                               </span>
@@ -2737,6 +2776,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     service: b.service,
                                     location: b.location,
                                     totalPrice: b.totalPrice,
+                                    dpPercent: b.dpPercent ?? 50,
                                     dpPaid: b.dpPaid,
                                     status: b.status,
                                     lookNotes: b.lookNotes,
@@ -2777,8 +2817,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="mobile-bk-list">
               {filteredBookings.map((b) => {
                 const bookingCode = formatBookingCode(b);
-                const dpAmount = Math.round(b.totalPrice * 0.5);
-                const settlementAmount = b.totalPrice - dpAmount;
+                const { dpPercent, settlementPercent, dpAmount, settlementAmount } =
+                  getBookingPaymentBreakdown(b);
                 return (
                 <div key={b.id} className="bk-card">
                   <div className="bk-card-top">
@@ -2861,6 +2901,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 service: b.service,
                                 location: b.location,
                                 totalPrice: b.totalPrice,
+                                dpPercent: b.dpPercent ?? 50,
                                 dpPaid: b.dpPaid,
                                 status: b.status,
                                 lookNotes: b.lookNotes,
@@ -2910,8 +2951,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', fontSize: '0.78rem' }}>
-                        <span>
-                          <span style={{ color: 'var(--text-muted)', marginRight: 4 }}>DP 50%:</span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          <span style={{ color: 'var(--text-muted)' }}>DP</span>
+                          <select
+                            className="form-select"
+                            aria-label={`Persentase DP ${b.clientName}`}
+                            value={dpPercent}
+                            disabled={b.dpPosted}
+                            onChange={(e) => {
+                              const nextPct = Number(e.target.value);
+                              onUpdateBooking(b.id, { dpPercent: nextPct });
+                            }}
+                            style={{
+                              padding: '1px 16px 1px 5px',
+                              fontSize: '0.7rem',
+                              width: 'auto',
+                              minWidth: 0,
+                              height: 24,
+                              borderRadius: 6,
+                              fontWeight: 600,
+                              background: 'var(--bg-surface)',
+                              color: 'var(--text-primary)',
+                              border: '1px solid var(--border-subtle)',
+                            }}
+                          >
+                            {DP_PERCENT_OPTIONS.map((pct) => (
+                              <option key={pct} value={pct}>
+                                {pct}%
+                              </option>
+                            ))}
+                          </select>
                           <strong>{formatIDR(dpAmount)}</strong>
                         </span>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -3009,7 +3078,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', fontSize: '0.78rem' }}>
                         <span>
                           <span style={{ color: 'var(--text-muted)', marginRight: 4 }}>
-                            {adminLang === 'en' ? 'Settlement 50%:' : 'Pelunasan 50%:'}
+                            {adminLang === 'en'
+                              ? `Settlement ${settlementPercent}%:`
+                              : `Pelunasan ${settlementPercent}%:`}
                           </span>
                           <strong>{formatIDR(settlementAmount)}</strong>
                         </span>
@@ -5456,9 +5527,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </option>
                       )}
                   </select>
-                  <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                    DP 50%: <strong>{formatIDR(Math.round((newBk.totalPrice || 0) * 0.5))}</strong>
-                    {' · '}Harga diambil dari menu <strong>Edit → Paket &amp; Harga</strong>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 6 }}>
+                    <span>{adminLang === 'en' ? 'DP Option:' : 'Pilihan DP:'}</span>
+                    <select
+                      className="form-select"
+                      aria-label={adminLang === 'en' ? 'DP Percentage' : 'Persentase DP'}
+                      value={newBk.dpPercent ?? 50}
+                      onChange={(e) => {
+                        const pct = Number(e.target.value);
+                        setNewBk({ ...newBk, dpPercent: pct });
+                      }}
+                      style={{ width: 'auto', padding: '3px 22px 3px 8px', fontSize: '0.74rem', height: 28 }}
+                    >
+                      {DP_PERCENT_OPTIONS.map((pct) => (
+                        <option key={pct} value={pct}>
+                          {pct}%
+                        </option>
+                      ))}
+                    </select>
+                    <span>
+                      DP {newBk.dpPercent ?? 50}%:{' '}
+                      <strong style={{ color: 'var(--text-primary)' }}>
+                        {formatIDR(
+                          Math.round(((newBk.totalPrice || 0) * (newBk.dpPercent ?? 50)) / 100)
+                        )}
+                      </strong>
+                    </span>
+                    <span>
+                      · {adminLang === 'en' ? 'Settlement' : 'Pelunasan'} {100 - (newBk.dpPercent ?? 50)}%:{' '}
+                      <strong style={{ color: 'var(--text-primary)' }}>
+                        {formatIDR(
+                          Math.max(
+                            0,
+                            (newBk.totalPrice || 0) -
+                              Math.round(((newBk.totalPrice || 0) * (newBk.dpPercent ?? 50)) / 100)
+                          )
+                        )}
+                      </strong>
+                    </span>
                   </div>
                 </div>
                 <div className="form-grid">
@@ -5521,10 +5627,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         );
       })()}
 
-      {/* Modal: Per-Booking Payment (DP 50% & Pelunasan 50%) */}
+      {/* Modal: Per-Booking Payment (DP & Pelunasan) */}
       {paymentItem && (() => {
-        const dpAmount = Math.round(paymentItem.totalPrice * 0.5);
-        const settlementAmount = paymentItem.totalPrice - dpAmount;
+        const { dpPercent, settlementPercent, dpAmount, settlementAmount } =
+          getBookingPaymentBreakdown(paymentItem);
         return (
           <div className="modal-overlay" onClick={() => setPaymentItem(null)}>
             <div className="modal-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
@@ -5550,7 +5656,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="alert-item" style={{ background: 'var(--bg-ivory)', flexWrap: 'wrap', gap: 10 }}>
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
-                      DP 50%
+                      DP {dpPercent}%
                     </div>
                     <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>
                       {formatIDR(dpAmount)}
@@ -5575,7 +5681,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="alert-item" style={{ background: 'var(--bg-ivory)', flexWrap: 'wrap', gap: 10 }}>
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
-                      Pelunasan 50%
+                      Pelunasan {settlementPercent}%
                     </div>
                     <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>
                       {formatIDR(settlementAmount)}
@@ -6151,13 +6257,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       border: '1px solid #BFD8C8',
                     }}
                   >
-                    {clientWaModal.stage === 'dp'
-                      ? adminLang === 'en'
-                        ? 'DP 50% Invoice'
-                        : 'Invoice DP 50%'
-                      : adminLang === 'en'
-                      ? 'Settlement 50% Invoice'
-                      : 'Invoice Pelunasan 50%'}
+                    {(() => {
+                      const { dpPercent, settlementPercent } = getBookingPaymentBreakdown(
+                        clientWaModal.booking
+                      );
+                      return clientWaModal.stage === 'dp'
+                        ? adminLang === 'en'
+                          ? `DP ${dpPercent}% Invoice`
+                          : `Invoice DP ${dpPercent}%`
+                        : adminLang === 'en'
+                        ? `Settlement ${settlementPercent}% Invoice`
+                        : `Invoice Pelunasan ${settlementPercent}%`;
+                    })()}
                   </span>
                 </div>
 

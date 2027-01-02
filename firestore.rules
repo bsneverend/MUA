@@ -233,6 +233,7 @@ service cloud.firestore {
         'service',
         'location',
         'totalPrice',
+        'dpPercent',
         'dpPaid',
         'dpPaidDate',
         'dpPaidTime',
@@ -258,6 +259,7 @@ service cloud.firestore {
       && isOptionalString(data, 'service', 200)
       && isOptionalString(data, 'location', 300)
       && isNumber(data.totalPrice, 0)
+      && isOptionalNumber(data, 'dpPercent', 0)
       && isNumber(data.dpPaid, 0)
       && isOptionalString(data, 'dpPaidDate', 40)
       && isOptionalString(data, 'dpPaidTime', 40)
