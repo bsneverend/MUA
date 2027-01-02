@@ -26,6 +26,8 @@ import {
   VolumeX,
   CheckSquare,
   MessageSquare,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { ambientAudio, type AmbientAudioState } from '../utils/ambientAudio';
 import { AiAssistantWidget } from './AiAssistantWidget';
@@ -36,6 +38,7 @@ import {
 import { compressFileToDataUrl } from '../utils/cloudSync';
 import {
   formatEnglishDate,
+  generateInvoicePdfBlob,
   renderInvoiceWaGreeting,
   sendInvoicePdfToWhatsApp,
 } from '../utils/invoicePdf';
@@ -288,6 +291,56 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         DEFAULT_INVOICE_WA_GREETING_SETTLEMENT
     );
     setWaGreetingModalOpen(true);
+  };
+
+  const [clientWaModal, setClientWaModal] = useState<{
+    booking: BookingItem;
+    bookingCode: string;
+    stage: 'dp' | 'settlement';
+    invNo: string;
+    message: string;
+    waPhone: string;
+  } | null>(null);
+  const [clientWaCopied, setClientWaCopied] = useState(false);
+
+  const openClientWaMessageModal = (
+    b: BookingItem,
+    bookingCode: string,
+    stage: 'dp' | 'settlement',
+    studio: {
+      brandName?: string;
+      phone?: string;
+      instagram?: string;
+      email?: string;
+      invoiceSettings?: Partial<PrintSettings['invoice']>;
+    }
+  ) => {
+    const { invNo, message, waPhone } = generateInvoicePdfBlob(
+      b,
+      bookingCode,
+      stage,
+      studio
+    );
+    setClientWaModal({
+      booking: b,
+      bookingCode,
+      stage,
+      invNo,
+      message,
+      waPhone,
+    });
+    setClientWaCopied(false);
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(message)
+        .then(() => {
+          setClientWaCopied(true);
+          setTimeout(() => setClientWaCopied(false), 2600);
+        })
+        .catch(() => {
+          // User can still click Copy button inside modal
+        });
+    }
   };
 
   // Ambient Background Music in Studio Admin (synced with Website musicConfig)
@@ -2471,15 +2524,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 />
                               </span>
                               {(b.dpLunas || b.dpPosted) && (
-                                <button
-                                  type="button"
-                                  className="btn-gold btn-sm"
-                                  title={adminLang === 'en' ? 'Send DP Invoice PDF to Client WhatsApp' : 'Kirim PDF Invoice DP ke WhatsApp Klien'}
-                                  style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                                  onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp', studioInfo)}
-                                >
-                                  <Send size={10} /> WA
-                                </button>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                                  <button
+                                    type="button"
+                                    className="btn-outline btn-sm"
+                                    title={adminLang === 'en' ? 'Copy / Edit DP WhatsApp message for this client' : 'Salin / Edit pesan WA DP untuk klien ini'}
+                                    style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                    onClick={() => openClientWaMessageModal(b, bookingCode, 'dp', studioInfo)}
+                                  >
+                                    <Copy size={10} /> {adminLang === 'en' ? 'Copy WA' : 'Salin WA'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-gold btn-sm"
+                                    title={adminLang === 'en' ? 'Send DP Invoice PDF to Client WhatsApp' : 'Kirim PDF Invoice DP ke WhatsApp Klien'}
+                                    style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                    onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp', studioInfo)}
+                                  >
+                                    <Send size={10} /> WA
+                                  </button>
+                                </span>
                               )}
                             </div>
                           </div>
@@ -2578,15 +2642,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 />
                               </span>
                               {(b.settlementLunas || b.settlementPosted) && (
-                                <button
-                                  type="button"
-                                  className="btn-gold btn-sm"
-                                  title={adminLang === 'en' ? 'Send Settlement Invoice PDF to Client WhatsApp' : 'Kirim PDF Invoice Pelunasan ke WhatsApp Klien'}
-                                  style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                                  onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement', studioInfo)}
-                                >
-                                  <Send size={10} /> WA
-                                </button>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                                  <button
+                                    type="button"
+                                    className="btn-outline btn-sm"
+                                    title={adminLang === 'en' ? 'Copy / Edit Settlement WhatsApp message for this client' : 'Salin / Edit pesan WA Pelunasan untuk klien ini'}
+                                    style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                    onClick={() => openClientWaMessageModal(b, bookingCode, 'settlement', studioInfo)}
+                                  >
+                                    <Copy size={10} /> {adminLang === 'en' ? 'Copy WA' : 'Salin WA'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-gold btn-sm"
+                                    title={adminLang === 'en' ? 'Send Settlement Invoice PDF to Client WhatsApp' : 'Kirim PDF Invoice Pelunasan ke WhatsApp Klien'}
+                                    style={{ padding: '1px 6px', fontSize: '0.62rem', height: 20, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                    onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement', studioInfo)}
+                                  >
+                                    <Send size={10} /> WA
+                                  </button>
+                                </span>
                               )}
                             </div>
                           </div>
@@ -2889,15 +2964,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <Printer size={12} /> Inv
                           </button>
                           {(b.dpLunas || b.dpPosted) && (
-                            <button
-                              type="button"
-                              className="btn-gold btn-sm"
-                              title={adminLang === 'en' ? 'Send DP Invoice PDF to Client WhatsApp' : 'Kirim PDF Invoice DP ke WhatsApp Klien'}
-                              style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                              onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp', studioInfo)}
-                            >
-                              <Send size={11} /> WA
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                className="btn-outline btn-sm"
+                                title={adminLang === 'en' ? 'Copy / Edit DP WhatsApp message for this client' : 'Salin / Edit pesan WA DP untuk klien ini'}
+                                style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                onClick={() => openClientWaMessageModal(b, bookingCode, 'dp', studioInfo)}
+                              >
+                                <Copy size={11} /> {adminLang === 'en' ? 'Copy' : 'Salin'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-gold btn-sm"
+                                title={adminLang === 'en' ? 'Send DP Invoice PDF to Client WhatsApp' : 'Kirim PDF Invoice DP ke WhatsApp Klien'}
+                                style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'dp', studioInfo)}
+                              >
+                                <Send size={11} /> WA
+                              </button>
+                            </>
                           )}
                         </div>
                       </div>
@@ -2977,15 +3063,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <Printer size={12} /> Inv
                           </button>
                           {(b.settlementLunas || b.settlementPosted) && (
-                            <button
-                              type="button"
-                              className="btn-gold btn-sm"
-                              title={adminLang === 'en' ? 'Send Settlement Invoice PDF to Client WhatsApp' : 'Kirim PDF Invoice Pelunasan ke WhatsApp Klien'}
-                              style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                              onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement', studioInfo)}
-                            >
-                              <Send size={11} /> WA
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                className="btn-outline btn-sm"
+                                title={adminLang === 'en' ? 'Copy / Edit Settlement WhatsApp message for this client' : 'Salin / Edit pesan WA Pelunasan untuk klien ini'}
+                                style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                onClick={() => openClientWaMessageModal(b, bookingCode, 'settlement', studioInfo)}
+                              >
+                                <Copy size={11} /> {adminLang === 'en' ? 'Copy' : 'Salin'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-gold btn-sm"
+                                title={adminLang === 'en' ? 'Send Settlement Invoice PDF to Client WhatsApp' : 'Kirim PDF Invoice Pelunasan ke WhatsApp Klien'}
+                                style={{ padding: '4px 8px', fontSize: '0.7rem', height: 26, display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                                onClick={() => sendInvoicePdfToWhatsApp(b, bookingCode, 'settlement', studioInfo)}
+                              >
+                                <Send size={11} /> WA
+                              </button>
+                            </>
                           )}
                         </div>
                       </div>
@@ -5963,6 +6060,188 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
                 </form>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Modal: Pesan WA Per-Klien (Salin / Edit / Download PDF / Kirim WA) */}
+      {clientWaModal && (() => {
+        const studioForModal = {
+          brandName: siteContent.brandName,
+          phone: siteContent.footerPhone,
+          instagram: siteContent.footerInstagram,
+          email: siteContent.footerEmail,
+          invoiceSettings: printSettings.invoice,
+        };
+        const handleCopyClientMsg = async () => {
+          try {
+            await navigator.clipboard.writeText(clientWaModal.message);
+            setClientWaCopied(true);
+            setTimeout(() => setClientWaCopied(false), 2600);
+          } catch {
+            // Fallback select
+          }
+        };
+        const handleDownloadClientInvPdf = () => {
+          const { blob, filename } = generateInvoicePdfBlob(
+            clientWaModal.booking,
+            clientWaModal.bookingCode,
+            clientWaModal.stage,
+            studioForModal
+          );
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+        return (
+          <div className="modal-backdrop" onClick={() => setClientWaModal(null)}>
+            <div
+              className="modal-card"
+              style={{ maxWidth: 560 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="modal-header">
+                <h3 className="modal-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <MessageSquare size={17} />
+                  {adminLang === 'en' ? 'Client WhatsApp Message' : 'Pesan WA Klien'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setClientWaModal(null)}
+                  aria-label={adminLang === 'en' ? 'Close' : 'Tutup'}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="modal-body">
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                    marginBottom: 12,
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--border-subtle)',
+                    fontSize: '0.76rem',
+                  }}
+                >
+                  <div>
+                    <strong>{clientWaModal.booking.clientName}</strong>{' '}
+                    <span style={{ color: 'var(--text-muted)' }}>· {clientWaModal.invNo}</span>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 600,
+                      padding: '2px 8px',
+                      borderRadius: 999,
+                      background: '#EAF4EE',
+                      color: '#245A3A',
+                      border: '1px solid #BFD8C8',
+                    }}
+                  >
+                    {clientWaModal.stage === 'dp'
+                      ? adminLang === 'en'
+                        ? 'DP 50% Invoice'
+                        : 'Invoice DP 50%'
+                      : adminLang === 'en'
+                      ? 'Settlement 50% Invoice'
+                      : 'Invoice Pelunasan 50%'}
+                  </span>
+                </div>
+
+                {clientWaCopied && (
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      color: '#245A3A',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <Check size={14} />
+                    {adminLang === 'en'
+                      ? 'Copied to clipboard! Ready to paste into WhatsApp.'
+                      : 'Pesan sudah tersalin! Siap ditempel (paste) ke WhatsApp.'}
+                  </div>
+                )}
+
+                <div className="form-group">
+                  <label className="form-label">
+                    {adminLang === 'en'
+                      ? 'Message for this client (editable before copying):'
+                      : 'Pesan khusus klien ini (bisa diedit sebelum disalin):'}
+                  </label>
+                  <textarea
+                    className="form-textarea"
+                    rows={10}
+                    style={{ fontFamily: 'inherit', fontSize: '0.8rem', lineHeight: 1.5 }}
+                    value={clientWaModal.message}
+                    onChange={(e) =>
+                      setClientWaModal({ ...clientWaModal, message: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+                  <button
+                    type="button"
+                    className="btn-outline btn-sm"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                    onClick={handleDownloadClientInvPdf}
+                  >
+                    <Download size={14} />
+                    {adminLang === 'en' ? 'Download PDF' : 'Download PDF'}
+                  </button>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn-primary btn-sm"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                      onClick={() => void handleCopyClientMsg()}
+                    >
+                      {clientWaCopied ? <Check size={14} /> : <Copy size={14} />}
+                      {clientWaCopied
+                        ? adminLang === 'en'
+                          ? 'Copied!'
+                          : 'Tersalin!'
+                        : adminLang === 'en'
+                        ? 'Copy Message'
+                        : 'Salin Pesan'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-gold btn-sm"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                      onClick={() =>
+                        void sendInvoicePdfToWhatsApp(
+                          clientWaModal.booking,
+                          clientWaModal.bookingCode,
+                          clientWaModal.stage,
+                          studioForModal,
+                          clientWaModal.message
+                        )
+                      }
+                    >
+                      <Send size={14} />
+                      {adminLang === 'en' ? 'Open WA' : 'Kirim WA'}
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

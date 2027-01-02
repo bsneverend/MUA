@@ -316,7 +316,8 @@ export async function sendInvoicePdfToWhatsApp(
   b: BookingItem,
   bookingCode: string,
   stage: 'dp' | 'settlement',
-  studio?: InvoiceStudioInfo
+  studio?: InvoiceStudioInfo,
+  customMessageOverride?: string
 ): Promise<void> {
   const { blob, filename, invNo, message, waPhone } = generateInvoicePdfBlob(
     b,
@@ -324,6 +325,10 @@ export async function sendInvoicePdfToWhatsApp(
     stage,
     studio
   );
+  const finalMessage =
+    typeof customMessageOverride === 'string' && customMessageOverride.trim()
+      ? customMessageOverride
+      : message;
   const pdfFile = new File([blob], filename, { type: 'application/pdf' });
 
   // Mobile / PWA: native share sheet attaches the real PDF directly into WhatsApp
@@ -336,7 +341,7 @@ export async function sendInvoicePdfToWhatsApp(
     try {
       await navigator.share({
         title: invNo,
-        text: message,
+        text: finalMessage,
         files: [pdfFile],
       });
       return;
@@ -357,7 +362,7 @@ export async function sendInvoicePdfToWhatsApp(
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 
   if (waPhone) {
-    const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
+    const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(finalMessage)}`;
     window.open(waUrl, '_blank', 'noopener,noreferrer');
   }
 }
