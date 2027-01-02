@@ -374,6 +374,8 @@ export interface InvoicePrintSettings {
   footerNote: string;
   paidLabel: string;
   unpaidLabel: string;
+  waGreetingDp?: string;
+  waGreetingSettlement?: string;
 }
 
 export interface FinanceReportPrintSettings {
@@ -391,6 +393,32 @@ export interface PrintSettings {
   invoice: InvoicePrintSettings;
   finance: FinanceReportPrintSettings;
 }
+
+export const DEFAULT_INVOICE_WA_GREETING_DP = [
+  'Hello {clientName},',
+  '',
+  'Thank you for your 50% Down Payment (DP) for {service} (Booking ID: {bookingId}).',
+  'Invoice No: {invoiceNo}',
+  'Amount: {amount}',
+  'Status: {status}',
+  'Payment Date: {paymentDate}',
+  '',
+  'Please find your invoice PDF attached.',
+  'Thank you for trusting {brandName}!',
+].join('\n');
+
+export const DEFAULT_INVOICE_WA_GREETING_SETTLEMENT = [
+  'Hello {clientName},',
+  '',
+  'Thank you for your 50% Final Settlement for {service} (Booking ID: {bookingId}).',
+  'Invoice No: {invoiceNo}',
+  'Amount: {amount}',
+  'Status: {status}',
+  'Payment Date: {paymentDate}',
+  '',
+  'Please find your invoice PDF attached.',
+  'Thank you for trusting {brandName}!',
+].join('\n');
 
 export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
   invoice: {
@@ -413,6 +441,8 @@ export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
       'Thank you for trusting Makeupartist.byagnayu with your special moment.',
     paidLabel: 'PAID',
     unpaidLabel: 'UNPAID',
+    waGreetingDp: DEFAULT_INVOICE_WA_GREETING_DP,
+    waGreetingSettlement: DEFAULT_INVOICE_WA_GREETING_SETTLEMENT,
   },
   finance: {
     reportTitlePrefix: 'LAPORAN KEUANGAN',

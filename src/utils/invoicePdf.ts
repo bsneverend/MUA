@@ -265,20 +265,51 @@ export function generateInvoicePdfBlob(
   const blob = doc.output('blob');
   const filename = `${invNo}.pdf`;
   const waPhone = normalizeWaPhone(b.phone);
-  const message = [
-    `Hello ${b.clientName},`,
-    '',
-    `Thank you for your ${stageLabel} for ${b.service} (Booking ID: ${bookingCode}).`,
-    `Invoice No: ${invNo}`,
-    `Amount: ${formatIDR(amount)}`,
-    `Status: ${badgeText}`,
-    `Payment Date: ${paymentDateEn}`,
-    '',
-    'Please find your invoice PDF attached.',
-    `Thank you for trusting ${studioBrand}!`,
-  ].join('\n');
+  const rawTemplate =
+    stage === 'dp'
+      ? (fmt.waGreetingDp || '').trim() || DEFAULT_PRINT_SETTINGS.invoice.waGreetingDp || ''
+      : (fmt.waGreetingSettlement || '').trim() ||
+        DEFAULT_PRINT_SETTINGS.invoice.waGreetingSettlement ||
+        '';
+  const message = renderInvoiceWaGreeting(rawTemplate, {
+    clientName: b.clientName,
+    service: b.service,
+    bookingId: bookingCode,
+    invoiceNo: invNo,
+    amount: formatIDR(amount),
+    status: badgeText,
+    paymentDate: paymentDateEn,
+    stageLabel,
+    brandName: studioBrand,
+  });
 
   return { blob, filename, invNo, message, waPhone };
+}
+
+export function renderInvoiceWaGreeting(
+  template: string,
+  vars: {
+    clientName: string;
+    service: string;
+    bookingId: string;
+    invoiceNo: string;
+    amount: string;
+    status: string;
+    paymentDate: string;
+    stageLabel: string;
+    brandName: string;
+  }
+): string {
+  return String(template || '')
+    .replace(/\{clientName\}/g, vars.clientName)
+    .replace(/\{service\}/g, vars.service)
+    .replace(/\{bookingId\}/g, vars.bookingId)
+    .replace(/\{invoiceNo\}/g, vars.invoiceNo)
+    .replace(/\{amount\}/g, vars.amount)
+    .replace(/\{status\}/g, vars.status)
+    .replace(/\{paymentDate\}/g, vars.paymentDate)
+    .replace(/\{stageLabel\}/g, vars.stageLabel)
+    .replace(/\{brandName\}/g, vars.brandName);
 }
 
 export async function sendInvoicePdfToWhatsApp(

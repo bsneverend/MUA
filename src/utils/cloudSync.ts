@@ -465,6 +465,8 @@ export function sanitizePrintSettingsForCloud(ps: PrintSettings): PrintSettings 
       footerNote: clampStr(inv.footerNote, 500),
       paidLabel: clampStr(inv.paidLabel, 40),
       unpaidLabel: clampStr(inv.unpaidLabel, 40),
+      waGreetingDp: clampStr(inv.waGreetingDp, 2000),
+      waGreetingSettlement: clampStr(inv.waGreetingSettlement, 2000),
     },
     finance: {
       reportTitlePrefix: clampStr(fin.reportTitlePrefix, 120),

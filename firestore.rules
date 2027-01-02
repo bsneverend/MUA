@@ -355,7 +355,9 @@ service cloud.firestore {
           'termsLines',
           'footerNote',
           'paidLabel',
-          'unpaidLabel'
+          'unpaidLabel',
+          'waGreetingDp',
+          'waGreetingSettlement'
         ])
         && isOptionalString(inv, 'docTitle', 100)
         && isOptionalString(inv, 'studioTagline', 200)
@@ -369,7 +371,9 @@ service cloud.firestore {
         && isOptionalList(inv, 'termsLines', 30)
         && isOptionalString(inv, 'footerNote', 500)
         && isOptionalString(inv, 'paidLabel', 40)
-        && isOptionalString(inv, 'unpaidLabel', 40);
+        && isOptionalString(inv, 'unpaidLabel', 40)
+        && isOptionalString(inv, 'waGreetingDp', 2000)
+        && isOptionalString(inv, 'waGreetingSettlement', 2000);
     }
 
     function isValidFinancePrint(fin) {

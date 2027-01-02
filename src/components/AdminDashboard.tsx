@@ -25,6 +25,7 @@ import {
   Camera,
   VolumeX,
   CheckSquare,
+  MessageSquare,
 } from 'lucide-react';
 import { ambientAudio, type AmbientAudioState } from '../utils/ambientAudio';
 import { AiAssistantWidget } from './AiAssistantWidget';
@@ -35,6 +36,7 @@ import {
 import { compressFileToDataUrl } from '../utils/cloudSync';
 import {
   formatEnglishDate,
+  renderInvoiceWaGreeting,
   sendInvoicePdfToWhatsApp,
 } from '../utils/invoicePdf';
 import {
@@ -64,6 +66,8 @@ import {
 import { downloadInventoryReportPdf } from '../utils/inventoryPdf';
 import {
   DEFAULT_ADMIN_LABELS,
+  DEFAULT_INVOICE_WA_GREETING_DP,
+  DEFAULT_INVOICE_WA_GREETING_SETTLEMENT,
   DEFAULT_MUSIC_CONFIG,
   DEFAULT_PRINT_SETTINGS,
   BRAND_TIERS,
@@ -263,6 +267,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setLabelEditTab(tab);
     setDraftLabels(labels);
     setLabelModalOpen(true);
+  };
+
+  const [waGreetingModalOpen, setWaGreetingModalOpen] = useState(false);
+  const [waGreetingTab, setWaGreetingTab] = useState<'dp' | 'settlement'>('dp');
+  const [waGreetingDraftDp, setWaGreetingDraftDp] = useState(
+    DEFAULT_INVOICE_WA_GREETING_DP
+  );
+  const [waGreetingDraftSettlement, setWaGreetingDraftSettlement] = useState(
+    DEFAULT_INVOICE_WA_GREETING_SETTLEMENT
+  );
+
+  const openWaGreetingModal = (initialTab: 'dp' | 'settlement' = 'dp') => {
+    setWaGreetingTab(initialTab);
+    setWaGreetingDraftDp(
+      printSettings.invoice.waGreetingDp ?? DEFAULT_INVOICE_WA_GREETING_DP
+    );
+    setWaGreetingDraftSettlement(
+      printSettings.invoice.waGreetingSettlement ??
+        DEFAULT_INVOICE_WA_GREETING_SETTLEMENT
+    );
+    setWaGreetingModalOpen(true);
   };
 
   // Ambient Background Music in Studio Admin (synced with Website musicConfig)
@@ -2203,6 +2228,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="panel-header">
               <h2 className="panel-title">{labels.bookings.panelTitle} ({filteredBookings.length})</h2>
               <div className="toolbar">
+                <button
+                  type="button"
+                  className="btn-outline btn-sm"
+                  onClick={() => openWaGreetingModal('dp')}
+                  title={
+                    adminLang === 'en'
+                      ? 'Edit WhatsApp greeting template for DP & Settlement invoices'
+                      : 'Edit template pesan WA untuk Invoice DP & Pelunasan'
+                  }
+                >
+                  <MessageSquare size={14} />
+                  {adminLang === 'en' ? 'WA Greeting' : 'Template Pesan WA'}
+                </button>
                 <select
                   className="form-select"
                   style={{ padding: '8px 12px', fontSize: '0.8rem', width: 'auto' }}
@@ -5715,6 +5753,221 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         </div>
       )}
+
+      {/* Modal: Template Pesan WA Invoice (DP & Pelunasan) */}
+      {waGreetingModalOpen && (() => {
+        const isDp = waGreetingTab === 'dp';
+        const activeTemplate = isDp ? waGreetingDraftDp : waGreetingDraftSettlement;
+        const setActiveTemplate = isDp ? setWaGreetingDraftDp : setWaGreetingDraftSettlement;
+        const sampleBooking = bookings[0];
+        const sampleCode = sampleBooking ? formatBookingCode(sampleBooking) : 'BK-001-XII-26-234';
+        const sampleInvNo = isDp ? `INV-DP-${sampleCode}` : `INV-PL-${sampleCode}`;
+        const sampleAmount = sampleBooking
+          ? formatIDR(
+              isDp
+                ? Math.round((sampleBooking.totalPrice || 0) * 0.5)
+                : Math.max(0, (sampleBooking.totalPrice || 0) - Math.round((sampleBooking.totalPrice || 0) * 0.5))
+            )
+          : formatIDR(600000);
+        const samplePreview = renderInvoiceWaGreeting(activeTemplate, {
+          clientName: sampleBooking?.clientName || 'AYU',
+          service: sampleBooking?.service || 'Graduation & Party',
+          bookingId: sampleCode,
+          invoiceNo: sampleInvNo,
+          amount: sampleAmount,
+          status: printSettings.invoice.paidLabel || 'PAID',
+          paymentDate: formatEnglishDate(
+            (isDp ? sampleBooking?.dpPaidDate : sampleBooking?.settlementPaidDate) || '2026-12-27'
+          ),
+          stageLabel: isDp ? '50% Down Payment (DP)' : '50% Final Settlement',
+          brandName: siteContent.brandName || 'Makeupartist.byagnayu',
+        });
+        const placeholders = [
+          { token: '{clientName}', label: adminLang === 'en' ? 'Client Name' : 'Nama Klien' },
+          { token: '{service}', label: adminLang === 'en' ? 'Package' : 'Paket' },
+          { token: '{bookingId}', label: 'Booking ID' },
+          { token: '{invoiceNo}', label: 'Invoice No' },
+          { token: '{amount}', label: adminLang === 'en' ? 'Amount' : 'Nominal' },
+          { token: '{status}', label: 'Status' },
+          { token: '{paymentDate}', label: adminLang === 'en' ? 'Payment Date' : 'Tgl Bayar' },
+          { token: '{brandName}', label: 'Brand' },
+        ];
+        return (
+          <div className="modal-backdrop" onClick={() => setWaGreetingModalOpen(false)}>
+            <div
+              className="modal-card"
+              style={{ maxWidth: 640 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="modal-header">
+                <h3 className="modal-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <MessageSquare size={17} />
+                  {adminLang === 'en'
+                    ? 'WhatsApp Invoice Greeting Template'
+                    : 'Template Pesan WA Invoice'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setWaGreetingModalOpen(false)}
+                  aria-label={adminLang === 'en' ? 'Close' : 'Tutup'}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="modal-body">
+                <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 14, lineHeight: 1.5 }}>
+                  {adminLang === 'en'
+                    ? 'This message is sent automatically together with the PDF when you click WA on a client’s DP or Settlement invoice.'
+                    : 'Pesan ini otomatis terisi bersama file PDF saat Anda klik tombol WA di kolom Invoice DP atau Pelunasan klien.'}
+                </p>
+
+                <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+                  <button
+                    type="button"
+                    className={`filter-btn ${waGreetingTab === 'dp' ? 'active' : ''}`}
+                    style={{ padding: '7px 14px', fontSize: '0.78rem' }}
+                    onClick={() => setWaGreetingTab('dp')}
+                  >
+                    {adminLang === 'en' ? 'DP Invoice (50%)' : 'Invoice DP (50%)'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`filter-btn ${waGreetingTab === 'settlement' ? 'active' : ''}`}
+                    style={{ padding: '7px 14px', fontSize: '0.78rem' }}
+                    onClick={() => setWaGreetingTab('settlement')}
+                  >
+                    {adminLang === 'en' ? 'Settlement Invoice (50%)' : 'Invoice Pelunasan (50%)'}
+                  </button>
+                </div>
+
+                <div style={{ marginBottom: 10 }}>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                    {adminLang === 'en'
+                      ? 'Auto-fill variables (click to insert):'
+                      : 'Variabel otomatis (klik untuk sisipkan):'}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    {placeholders.map((p) => (
+                      <button
+                        key={p.token}
+                        type="button"
+                        className="btn-outline btn-sm"
+                        style={{ padding: '3px 8px', fontSize: '0.68rem', height: 'auto' }}
+                        onClick={() =>
+                          setActiveTemplate((prev) =>
+                            prev ? `${prev}${prev.endsWith(' ') || prev.endsWith('\n') ? '' : ' '}${p.token}` : p.token
+                          )
+                        }
+                        title={p.label}
+                      >
+                        {p.token}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    onSavePrintSettings({
+                      ...printSettings,
+                      invoice: {
+                        ...printSettings.invoice,
+                        waGreetingDp: waGreetingDraftDp.trim() || DEFAULT_INVOICE_WA_GREETING_DP,
+                        waGreetingSettlement:
+                          waGreetingDraftSettlement.trim() || DEFAULT_INVOICE_WA_GREETING_SETTLEMENT,
+                      },
+                    });
+                    setWaGreetingModalOpen(false);
+                  }}
+                >
+                  <div className="form-group">
+                    <label className="form-label">
+                      {isDp
+                        ? adminLang === 'en'
+                          ? 'Greeting Message — 50% DP Invoice'
+                          : 'Pesan Sambutan — Invoice DP 50%'
+                        : adminLang === 'en'
+                        ? 'Greeting Message — 50% Settlement Invoice'
+                        : 'Pesan Sambutan — Invoice Pelunasan 50%'}
+                    </label>
+                    <textarea
+                      className="form-textarea"
+                      rows={9}
+                      style={{ fontFamily: 'inherit', fontSize: '0.8rem', lineHeight: 1.5 }}
+                      value={activeTemplate}
+                      onChange={(e) => setActiveTemplate(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div
+                    style={{
+                      background: 'var(--bg-surface)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 10,
+                      padding: '10px 12px',
+                      marginBottom: 16,
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        letterSpacing: '0.08em',
+                        textTransform: 'uppercase',
+                        color: 'var(--text-muted)',
+                        marginBottom: 6,
+                      }}
+                    >
+                      {adminLang === 'en' ? 'Live WhatsApp Preview' : 'Pratinjau Pesan WhatsApp'}
+                    </div>
+                    <pre
+                      style={{
+                        margin: 0,
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-word',
+                        fontFamily: 'inherit',
+                        fontSize: '0.76rem',
+                        lineHeight: 1.5,
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      {samplePreview}
+                    </pre>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      onClick={() =>
+                        setActiveTemplate(
+                          isDp ? DEFAULT_INVOICE_WA_GREETING_DP : DEFAULT_INVOICE_WA_GREETING_SETTLEMENT
+                        )
+                      }
+                    >
+                      {adminLang === 'en' ? 'Reset Default' : 'Reset Default'}
+                    </button>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        className="btn-outline btn-sm"
+                        onClick={() => setWaGreetingModalOpen(false)}
+                      >
+                        {adminLang === 'en' ? 'Cancel' : 'Batal'}
+                      </button>
+                      <button type="submit" className="btn-primary btn-sm">
+                        {adminLang === 'en' ? 'Save Template' : 'Simpan Template'}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Fixed Mobile PWA Bottom Icon Navigation */}
       <nav className="mobile-bottom-nav" aria-label="Navigasi bawah mobile">
